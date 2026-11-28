@@ -77,6 +77,10 @@
     .section-arrow { font-size: 11px; margin-right: 6px; }
     .section-header.section-header-invalid { background-color: #b03030; }
     body.dark-mode .section-header.section-header-invalid { background-color: #8a2a2a; }
+    /* a tool picker with no tool where one is needed -- by Claude 11/28/2026 */
+    /* span.tool-missing# beats the stylesheet's #ToolNameField colour */
+    span#ToolNameField.tool-missing, span#RoundoverToolNameField.tool-missing { color: #cc3333; font-weight: bold; }
+    body.dark-mode span#ToolNameField.tool-missing, body.dark-mode span#RoundoverToolNameField.tool-missing { color: #ff7b7b; }
     /* Divider grid: top view of the compartments, a table (IE7-safe, normal flow).
        Column widths over the top, row depths down the left, the dividers as dark
        strips. Built by renderDividerGrid.              -- by Claude 11/28/2026 (hardi) */
@@ -86,7 +90,9 @@
     table.dgrid-layout td { vertical-align: top; padding: 0; }
     table.dgrid-layout td.dgrid-colctl { padding-left: 64px; }   /* over the grid's columns, past the row boxes */
     table.dgrid-layout td.dgrid-rowctl { vertical-align: middle; padding-right: 8px; text-align: center; }
-    .dgrid-rowctl-item { margin: 3px 0; text-align: center; }
+    div.dgrid-rowctl-item { margin: 3px 0; text-align: center; }   /* div. so it beats .field-row's margin -- by Claude 11/28/2026 */
+    .dgrid-rowctl-item input, .dgrid-rowctl-item select { margin-left: 0; }   /* centred, no field-row gap */
+    .dgrid-rowctl-item label.dgrid-rowlabel { width: auto; }
     .dgrid-rowctl-item select.divider-mode-select { margin-left: 0; }
     .dgrid-rowctl-item input.divider-even-button { margin-left: 0; }
     .dgrid-rowctl-item input.divider-small-field { width: 58px; }   /* the minimum gap box (Spacing), as in the Columns row -- by Claude 11/28/2026 (hardi) */
@@ -295,7 +301,8 @@
   </div>
 
   <!-- ── Tools ─────────────────────────────────────────────────────────── -->
-  <div class="section-header">Tools</div>
+  <!-- id: turns red while a needed tool is missing (updateFoldedSectionFlags) -- by Claude 11/28/2026 -->
+  <div class="section-header" id="ToolsSectionHeader">Tools</div>
   <div class="card">
     <div class="card-body clearfix">
 
@@ -397,10 +404,13 @@
           </tr>
           <tr>
             <td class="dgrid-rowctl">
-              <div class="dgrid-rowctl-item"><label for="DividerGridRowsField" class="dgrid-rowlabel" title="Compartments from Front to Back. 1 = no dividers across the width.">Rows</label></div>
-              <div class="dgrid-rowctl-item" id="DividerRowsCtl"></div>
-              <div class="dgrid-rowctl-item"><input type="text" id="DividerGridRowsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Front to Back (1 to 51). 1 = no dividers across the width. Changing this spaces them evenly." onchange="onDividerGridCountChanged('rows')"/></div>
-              <div class="dgrid-rowctl-item" id="DividerRowsCtl2"></div>
+              <!-- field-row on each, so the Count dropdown, box and Space Evenly get the
+                   same Tahoma / 15px styling as the Columns row (without it IE7 used
+                   its own default font, far too big when zoomed). -- by Claude 11/28/2026 -->
+              <div class="dgrid-rowctl-item field-row"><label for="DividerGridRowsField" class="dgrid-rowlabel" title="Compartments from Front to Back. 1 = no dividers across the width.">Rows</label></div>
+              <div class="dgrid-rowctl-item field-row" id="DividerRowsCtl"></div>
+              <div class="dgrid-rowctl-item field-row"><input type="text" id="DividerGridRowsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Front to Back (1 to 51). 1 = no dividers across the width. Changing this spaces them evenly." onchange="onDividerGridCountChanged('rows')"/></div>
+              <div class="dgrid-rowctl-item field-row" id="DividerRowsCtl2"></div>
             </td>
             <td class="dgrid-boxcell"><div id="DividerGridBox"></div></td>
           </tr>
@@ -1044,11 +1054,44 @@
     return true;
   }
 
+  // A tool picker whose name is still empty / "No Tool Selected" has no tool.
+  function toolPickerEmpty(id) {
+    var el = document.getElementById(id);
+    if (!el) { return false; }
+    var text = el.innerHTML.replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/gi, " ").replace(/^\s+|\s+$/g, "");
+    return text === "" || /no tool selected/i.test(text);
+  }
+
+  // The same rule as OK (DisplayDialog.xlua): a cutting tool unless No toolpath is
+  // ticked, and the Roundover tool too while its row is shown. Each missing tool's
+  // name goes red; true when any is missing.                  -- by Claude 11/28/2026
+  function updateToolMissingFlags() {
+    var noTp = document.getElementById("NoToolpath");
+    var need = !(noTp && noTp.checked);
+    var roRow = document.getElementById("showHideRoundoverTool");
+    var needRo = need && roRow && roRow.style.display !== "none";
+    var any = false;
+    var mark = function (id, missing) {
+      var el = document.getElementById(id);
+      if (!el) { return; }
+      var cls = missing ? "tool-missing" : "";
+      if (el.className !== cls) { el.className = cls; }
+      var tip = missing ? "Pick a tool here, or tick No toolpath to make only the vectors" : "";
+      if (el.title !== tip) { el.title = tip; }
+      if (missing) { any = true; }
+    };
+    mark("ToolNameField", need && toolPickerEmpty("ToolNameField"));
+    mark("RoundoverToolNameField", needRo && toolPickerEmpty("RoundoverToolNameField"));
+    return any;
+  }
+
   // red title on a folded section whose card holds an invalid field the user
-  // would see on unfolding it
+  // would see on unfolding it - and on Tools, folded or not, while a needed tool
+  // is missing                                                -- by Claude 11/28/2026
   function updateFoldedSectionFlags() {
+    var toolMissing = updateToolMissingFlags();
     for (var i = 0; i < g_sections.length; i++) {
-      var s = g_sections[i], bad = false;
+      var s = g_sections[i], bad = (s.header.id === "ToolsSectionHeader") && toolMissing;
       if (g_folded[s.key]) {
         var inputs = s.body.getElementsByTagName("input");
         for (var k = 0; k < inputs.length && !bad; k++) {
@@ -1572,17 +1615,20 @@
 
   // Every space the same size, so all compartments (including the one behind
   // the last divider) come out equal, rounded to 3 places.
-  function dividerSpaceEvenly() {
-    var dt = dividerDepthAndThickness();
-    if (!dt) { return; }
-    var n = dividerCount();
+  // The even space for n dividers of thickness dt.td in dt.inside, into every one
+  // of the 50 boxes "<prefix>k Field". No events - the callers update the rest.
+  //                                                           -- by Claude 11/28/2026
+  function fillEvenSpaces(prefix, dt, n) {
     var even = (dt.inside - n * dt.td) / (n + 1);
     if (even < 0) { even = 0; }
     var text = calcFormat(Math.floor(even * 1000) / 1000);
-    for (var k = 1; k <= MAX_DIVIDERS; k++) {
-      var el = document.getElementById("DividerSpace" + k + "Field");
-      if (el && el.value !== text) { el.value = text; }
-    }
+    for (var k = 1; k <= MAX_DIVIDERS; k++) { setFieldText(prefix + k + "Field", text); }
+  }
+
+  function dividerSpaceEvenly() {
+    var dt = dividerDepthAndThickness();
+    if (!dt) { return; }
+    fillEvenSpaces("DividerSpace", dt, dividerCount());
     syncDividerSpacesList();   // what Lua reads - at once, OK may come next -- by Claude 11/27/2026
     updateDividerInfo();
     onGeometryFieldChanged();
@@ -1610,9 +1656,13 @@
     dividerSpaceEvenly();
   }
 
-  // Thickness: the spacing reading follows it.
+  // Thickness: the spaces are spread evenly again for the new thickness (rows and
+  // columns in Count mode; Spacing mode follows it anyway). -- by Claude 11/28/2026
   function onDividerThicknessChanged() {
-    onDividerFieldChanged();
+    var respaced = false;
+    if (dividerAcrossOn() && !dividerSpacingMode()) { dividerSpaceEvenly(); respaced = true; }
+    if (dividerAlongOn() && !dividerAlongSpacingMode()) { dividerAlongSpaceEvenly(); respaced = true; }
+    if (!respaced) { onDividerFieldChanged(); }
   }
 
   // (also each Space box's onchange - after the calculator has computed it - so
@@ -1690,7 +1740,24 @@
   // and the along block stay hidden.               -- by Claude 11/28/2026 (hardi)
   function updateDividerAlongSection() {
     initDividerGrid();
-    syncDividerDirection();
+    var changed = syncDividerDirection();
+    // Rows / Columns really changed (however it got noticed - the box's onchange
+    // can be lost in IE, e.g. when a slow redraw hands focus back to it while the
+    // user is typing): spread that axis evenly again, before the grid is drawn.
+    //                                                         -- by Claude 11/28/2026
+    var respaced = false, dtA, dtB;
+    if (changed.rows && gridCount("DividerGridRowsField") >= 2 && !dividerSpacingMode() && (dtA = dividerDepthAndThickness())) {
+      fillEvenSpaces("DividerSpace", dtA, dividerCount());
+      respaced = true;
+    }
+    if (changed.cols && gridCount("DividerGridColsField") >= 2 && !dividerAlongSpacingMode() && (dtB = dividerWidthAndThickness())) {
+      fillEvenSpaces("DividerAlongSpace", dtB, dividerAlongCount());
+      respaced = true;
+    }
+    if (respaced) {
+      syncDividerSpacesList();   // both lists Lua reads
+      onGeometryFieldChanged();  // deferred - Lua and the preview follow
+    }
     var show = function (id, visible) {
       var el = document.getElementById(id), want = visible ? "" : "none";
       if (el && el.style.display !== want) { el.style.display = want; }
@@ -1725,7 +1792,10 @@
   // left. Roughly to scale; a column or row never narrower than its box.
   //                                                     -- by Claude 11/28/2026 (hardi)
   var MAX_GRID = 51;   // MAX_DIVIDERS + 1 compartments
-  var g_dgrid = { inited: false, sig: null, homes: {} };
+  // lastRows / lastCols: the Rows / Columns the spaces were last laid out for
+  // (null until known), so a change is caught however it arrives. struct: the
+  // grid's current shape - only a new one rebuilds the table. -- by Claude 11/28/2026
+  var g_dgrid = { inited: false, sig: null, homes: {}, lastRows: null, lastCols: null, struct: null, rowKinds: [] };
 
   function setSelectValue(id, value) {
     var el = document.getElementById(id), i;
@@ -1788,10 +1858,13 @@
     var cols = (dir === "Along" || dir === "Both") ? (dividerAlongSpacingMode() ? 2 : dividerAlongCount() + 1) : 1;
     setFieldText("DividerGridRowsField", String(rows));
     setFieldText("DividerGridColsField", String(cols));
+    g_dgrid.lastRows = rows;   // what Lua loaded: no re-spacing for it -- by Claude 11/28/2026
+    g_dgrid.lastCols = cols;
   }
 
   // Rows / Columns (and Spacing mode, which needs its axis on) -> the hidden
   // counts and the Direction Lua reads. At least one of them is 2 or more.
+  // Returns which of them changed since last time ({rows, cols}). -- by Claude 11/28/2026
   function syncDividerDirection() {
     var rows = gridCount("DividerGridRowsField"), cols = gridCount("DividerGridColsField");
     if (dividerSpacingMode() && rows < 2) { rows = 2; }
@@ -1802,6 +1875,13 @@
     if (rows >= 2) { setFieldText("DividerCountField", String(rows - 1)); }
     if (cols >= 2) { setFieldText("DividerAlongCountField", String(cols - 1)); }
     setSelectValue("DividerDirectionSelect", (rows >= 2 && cols >= 2) ? "Both" : (cols >= 2 ? "Along" : "Across"));
+    var changed = {
+      rows: g_dgrid.lastRows !== null && rows !== g_dgrid.lastRows,
+      cols: g_dgrid.lastCols !== null && cols !== g_dgrid.lastCols
+    };
+    g_dgrid.lastRows = rows;
+    g_dgrid.lastCols = cols;
+    return changed;
   }
 
   // Rows or Columns typed: a whole number 1..51, then spaced evenly (like
@@ -1813,12 +1893,10 @@
     var n = gridCount(id);
     if (n < 2 && gridCount(other) < 2) { n = 2; }   // something has to divide the box
     setFieldText(id, String(n));
-    updateDividerSection();   // -> syncDividerDirection, shown fields, grid
-    if (which === "cols") {
-      if (n >= 2) { dividerAlongSpaceEvenly(); } else { onGeometryFieldChanged(); }
-    } else {
-      if (n >= 2) { dividerSpaceEvenly(); } else { onGeometryFieldChanged(); }
-    }
+    // -> syncDividerDirection, which re-spaces the axis whose count changed, the
+    // shown fields and the grid (drawn once, already evenly spaced) -- by Claude 11/28/2026
+    updateDividerSection();
+    onGeometryFieldChanged();
   }
 
   // n + 1 sizes for one axis: the n gaps, then what is left after the last divider
@@ -1838,9 +1916,16 @@
     return isFinite(v) ? calcFormat(Math.round(v * 1000) / 1000) : "?";
   }
 
-  // (Re)draws the grid when anything it shows changed. The Space boxes are moved
-  // back to their homes first, so rebuilding never destroys them; the focused one
-  // keeps the keyboard (captureFocus / restoreFocus).
+  // (Re)draws the grid when anything it shows changed.
+  // Only a new shape (Rows / Columns / Count-or-Spacing) rebuilds the table - as
+  // one HTML string, much quicker in IE7 than a createElement per cell - with the
+  // Space boxes moved back to their homes first so the rebuild never destroys them
+  // (the focused one keeps the keyboard: captureFocus / restoreFocus). Anything
+  // else - a space, the width, depth or thickness - only resizes the columns and
+  // rows and rewrites the size labels in place: the boxes stay where they are.
+  // Sizes sit on the header row (column widths) and on each row's left wall cell
+  // (row heights); IE7's auto table layout takes the rest from them.
+  //                                       -- by Claude 11/28/2026 (hardi), reworked 11/28/2026
   function renderDividerGrid() {
     var box = document.getElementById("DividerGridBox");
     var cb = document.getElementById("MakeDividers");
@@ -1857,84 +1942,88 @@
     if (sig === g_dgrid.sig) { return; }
     g_dgrid.sig = sig;
 
-    var keep = captureFocus();
-    var id;
-    for (id in g_dgrid.homes) {
-      if (g_dgrid.homes.hasOwnProperty(id)) {
-        var inp = document.getElementById(id);
-        if (inp && inp.parentNode !== g_dgrid.homes[id]) { g_dgrid.homes[id].appendChild(inp); }
+    var r, c, k;
+    var struct = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing;
+    if (struct !== g_dgrid.struct || !document.getElementById("dgHw0")) {
+      g_dgrid.struct = struct;
+      var keep = captureFocus();
+      var id;
+      for (id in g_dgrid.homes) {
+        if (g_dgrid.homes.hasOwnProperty(id)) {
+          var inp = document.getElementById(id);
+          if (inp && inp.parentNode !== g_dgrid.homes[id]) { g_dgrid.homes[id].appendChild(inp); }
+        }
       }
+      var H = [], kinds = [], li = 0;
+      var cell = function (cls, cid) {
+        H.push('<td' + (cls ? ' class="' + cls + '"' : '') + (cid ? ' id="' + cid + '"' : '') + '>' + (cls === "dgrid-lab" || cls === "dgrid-lab dgrid-rest" ? '' : '&nbsp;') + '</td>');
+      };
+      // one table row across: the left wall cell carries the row's height
+      var line = function (kind, cls, labId, labCls) {
+        H.push('<tr>');
+        cell(labCls || "dgrid-lab", labId);
+        cell("dgrid-wall", "dgL" + li);
+        kinds.push(kind);
+        li++;
+        for (c = 0; c <= m; c++) {
+          cell(cls);
+          if (c < m) { cell(cls === "dgrid-wall" ? "dgrid-wall" : "dgrid-div"); }
+        }
+        cell("dgrid-wall");
+        H.push('</tr>');
+      };
+      H.push('<table class="dgrid" cellpadding="0" cellspacing="0"><tbody>');
+      // header: each column's width (Left to Right) - these cells set the widths
+      H.push('<tr>');
+      cell("dgrid-lab");
+      cell("", "dgHw0");
+      for (c = 0; c <= m; c++) {
+        cell((c === m || alay.spacing) ? "dgrid-lab dgrid-rest" : "dgrid-lab", "dgHc" + c);
+        if (c < m) { cell("", "dgHd" + c); }
+      }
+      cell("", "dgHw1");
+      H.push('</tr>');
+      line("w", "dgrid-wall");                         // Back
+      for (r = n; r >= 0; r--) {                       // Back row first, Front row last
+        line(r, "dgrid-cell", "dgR" + r, (r === n || lay.spacing) ? "dgrid-lab dgrid-rest" : "dgrid-lab");
+        if (r > 0) { line("d", "dgrid-div"); }         // the across divider in front of it
+      }
+      line("w", "dgrid-wall");                         // Front
+      H.push('</tbody></table>');
+      box.innerHTML = H.join("");
+      g_dgrid.rowKinds = kinds;
+      // the Space boxes into their cells (Count mode); the rest show text
+      for (c = 0; c < m && !alay.spacing; c++) {
+        var cf = document.getElementById("DividerAlongSpace" + (c + 1) + "Field");
+        if (cf) { document.getElementById("dgHc" + c).appendChild(cf); }
+      }
+      for (r = 0; r < n && !lay.spacing; r++) {
+        var rf = document.getElementById("DividerSpace" + (r + 1) + "Field");
+        if (rf) { document.getElementById("dgR" + r).appendChild(rf); }
+      }
+      restoreFocus(keep);
     }
-    while (box.firstChild) { box.removeChild(box.firstChild); }
 
+    // sizes and labels, in place
     var px = function (v, min) { var p = Math.round(v * s); return Math.max(min, isFinite(p) ? p : min); };
     var divPx = Math.max(2, Math.round(lay.dt.td * s)), wallPx = Math.max(3, Math.round(lay.dt.t * s));
-    var table = document.createElement("table");
-    table.className = "dgrid";
-    table.cellPadding = "0";
-    table.cellSpacing = "0";
-    var body = document.createElement("tbody");
-    table.appendChild(body);
-    var td = function (tr, cls, wpx, hpx) {
-      var c = document.createElement("td");
-      c.className = cls;
-      if (wpx) { c.style.width = wpx + "px"; }
-      if (hpx) { c.style.height = hpx + "px"; }
-      if (cls !== "dgrid-lab") { c.innerHTML = "&nbsp;"; }
-      tr.appendChild(c);
-      return c;
-    };
-    // a label cell: the Space box `fieldId` (Count mode), or the size as text
-    var lab = function (tr, fieldId, value, rest, wpx) {
-      var c = td(tr, "dgrid-lab" + (rest ? " dgrid-rest" : ""), wpx, 0);
-      var f = fieldId ? document.getElementById(fieldId) : null;
-      if (f) { c.appendChild(f); }
-      else { c.appendChild(document.createTextNode(dividerGridFmt(value))); }
-      return c;
-    };
-    var colW = [], c, r, tr;
-    for (c = 0; c <= m; c++) { colW.push(px(colsS[c], 58)); }
-    // the line across a whole row: wall / divider strip (cls), or the cells
-    var strip = function (cls, hpx) {
-      tr = document.createElement("tr");
-      body.appendChild(tr);
-      td(tr, "dgrid-lab", 0, 0);
-      td(tr, "dgrid-wall", wallPx, hpx);
-      for (c = 0; c <= m; c++) {
-        td(tr, cls, colW[c], hpx);
-        if (c < m) { td(tr, cls === "dgrid-wall" ? "dgrid-wall" : "dgrid-div", divPx, hpx); }
-      }
-      td(tr, "dgrid-wall", wallPx, hpx);
-    };
-
-    // header: each column's width (Left to Right)
-    tr = document.createElement("tr");
-    body.appendChild(tr);
-    td(tr, "dgrid-lab", 0, 0);
-    td(tr, "dgrid-lab", 0, 0);
+    var setW = function (cid, v) { var e = document.getElementById(cid), t = v + "px"; if (e && e.style.width !== t) { e.style.width = t; } };
+    var setH = function (e, v) { var t = v + "px"; if (e && e.style.height !== t) { e.style.height = t; } };
+    var setText = function (cid, v) { var e = document.getElementById(cid), t = dividerGridFmt(v); if (e && e.innerHTML !== t) { e.innerHTML = t; } };
+    setW("dgHw0", wallPx);
+    setW("dgHw1", wallPx);
     for (c = 0; c <= m; c++) {
-      lab(tr, (c < m && !alay.spacing) ? "DividerAlongSpace" + (c + 1) + "Field" : null, colsS[c], c === m || alay.spacing, colW[c]);
-      if (c < m) { td(tr, "dgrid-lab", 0, 0); }
+      setW("dgHc" + c, px(colsS[c], 58));
+      if (c < m) { setW("dgHd" + c, divPx); }
+      if (c === m || alay.spacing) { setText("dgHc" + c, colsS[c]); }
     }
-    td(tr, "dgrid-lab", 0, 0);
-
-    strip("dgrid-wall", wallPx);   // Back
-    for (r = n; r >= 0; r--) {     // Back row first, Front row last
-      tr = document.createElement("tr");
-      body.appendChild(tr);
-      lab(tr, (r < n && !lay.spacing) ? "DividerSpace" + (r + 1) + "Field" : null, rowsS[r], r === n || lay.spacing, 0);
-      var hpx = px(rowsS[r], 24);
-      td(tr, "dgrid-wall", wallPx, hpx);
-      for (c = 0; c <= m; c++) {
-        td(tr, "dgrid-cell", colW[c], hpx);
-        if (c < m) { td(tr, "dgrid-div", divPx, hpx); }
-      }
-      td(tr, "dgrid-wall", wallPx, hpx);
-      if (r > 0) { strip("dgrid-div", divPx); }   // the across divider in front of it
+    for (k = 0; k < g_dgrid.rowKinds.length; k++) {
+      var kind = g_dgrid.rowKinds[k];
+      setH(document.getElementById("dgL" + k), kind === "w" ? wallPx : (kind === "d" ? divPx : px(rowsS[kind], 24)));
     }
-    strip("dgrid-wall", wallPx);   // Front
-    box.appendChild(table);
-    restoreFocus(keep);
+    for (r = 0; r <= n; r++) {
+      if (r === n || lay.spacing) { setText("dgR" + r, rowsS[r]); }
+    }
   }
 
   function onDividerDirectionChanged() {
@@ -2035,14 +2124,7 @@
   function dividerAlongSpaceEvenly() {
     var dt = dividerWidthAndThickness();
     if (!dt) { return; }
-    var n = dividerAlongCount();
-    var even = (dt.inside - n * dt.td) / (n + 1);
-    if (even < 0) { even = 0; }
-    var text = calcFormat(Math.floor(even * 1000) / 1000);
-    for (var k = 1; k <= MAX_DIVIDERS; k++) {
-      var el = document.getElementById("DividerAlongSpace" + k + "Field");
-      if (el && el.value !== text) { el.value = text; }
-    }
+    fillEvenSpaces("DividerAlongSpace", dt, dividerAlongCount());
     syncDividerAlongSpacesList();
     updateDividerInfo();
     onGeometryFieldChanged();
@@ -2155,6 +2237,7 @@
       if (g_iso && g_iso.mode) { isoUpdate(); }
       pollInvalidFieldFlags();
       updateLidTabLabels();
+      updateFoldedSectionFlags();   // No toolpath / Roundover row -> Tools red or not -- by Claude 11/28/2026
       updateDividerInfo();   // depth / spaces changed -- by Claude 11/26/2026
       renderDividerGrid();   // the grid follows the sizes -- by Claude 11/28/2026 (hardi)
       restoreFocus(keepFocus);
@@ -3144,12 +3227,15 @@
   // big box stays quick in IE7's slow JScript.               -- by Claude 11/26/2026
   var ISO_EPS = 0.05;
 
-  function isoPiece(pts, col) {
+  // rect: an edge strip - always a rectangle, so convex without checking (most
+  // pieces are strips).                                       -- by Claude 11/28/2026
+  function isoPiece(pts, col, rect) {
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, k, n = pts.length, sgn = 0, convex = true, cr, a, b, c;
     for (k = 0; k < n; k++) {
       a = pts[k];
       if (a[0] < x0) { x0 = a[0]; } if (a[0] > x1) { x1 = a[0]; }
       if (a[1] < y0) { y0 = a[1]; } if (a[1] > y1) { y1 = a[1]; }
+      if (rect) { continue; }
       b = pts[(k + 1) % n]; c = pts[(k + 2) % n];
       cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
       if (Math.abs(cr) > 1e-9) {
@@ -3186,17 +3272,53 @@
     return true;
   }
 
+  // Each batch keeps its pieces in a coarse grid of ISO_CELL px cells as well, so
+  // a piece is only tested against the batch's pieces in the cells it covers -
+  // not all of them (a batch of edge strips spans the whole box, so its bounding
+  // box overlaps nearly everything). Two pieces whose boxes overlap always share
+  // a cell, so the batches come out exactly as before; it was half the time of a
+  // redraw with dividers.                                    -- by Claude 11/28/2026
+  var ISO_CELL = 32;
+
+  function isoBatchHit(B, piece, stamp) {
+    if (!isoBoxesOverlap(B.bb, piece.bb)) { return false; }
+    var pb = piece.bb, cx0 = Math.floor(pb[0] / ISO_CELL), cx1 = Math.floor(pb[2] / ISO_CELL);
+    var cy0 = Math.floor(pb[1] / ISO_CELL), cy1 = Math.floor(pb[3] / ISO_CELL), cx, cy, list, j, q;
+    for (cy = cy0; cy <= cy1; cy++) {
+      for (cx = cx0; cx <= cx1; cx++) {
+        list = B.grid[cy * 4096 + cx];
+        if (!list) { continue; }
+        for (j = 0; j < list.length; j++) {
+          q = list[j];
+          if (q.stamp === stamp) { continue; }   // already tested from another cell
+          q.stamp = stamp;
+          if (isoPiecesOverlap(q, piece)) { return true; }
+        }
+      }
+    }
+    return false;
+  }
+
+  function isoBatchAdd(B, piece) {
+    var pb = piece.bb, cx0 = Math.floor(pb[0] / ISO_CELL), cx1 = Math.floor(pb[2] / ISO_CELL);
+    var cy0 = Math.floor(pb[1] / ISO_CELL), cy1 = Math.floor(pb[3] / ISO_CELL), cx, cy, key;
+    for (cy = cy0; cy <= cy1; cy++) {
+      for (cx = cx0; cx <= cx1; cx++) {
+        key = cy * 4096 + cx;
+        if (B.grid[key]) { B.grid[key].push(piece); } else { B.grid[key] = [piece]; }
+      }
+    }
+  }
+
   function isoBatchPieces(items) {
-    var batches = [], i, b, B, k, hit, joined, LOOKBACK = 60, piece;
+    var batches = [], i, b, B, hit, joined, LOOKBACK = 60, piece, stamp = 0;
     for (i = 0; i < items.length; i++) {
       piece = items[i];
       joined = false;
       for (b = batches.length - 1; b >= 0 && b >= batches.length - LOOKBACK; b--) {
         B = batches[b];
-        hit = false;
-        if (isoBoxesOverlap(B.bb, piece.bb)) {
-          for (k = 0; k < B.pieces.length && !hit; k++) { hit = isoPiecesOverlap(B.pieces[k], piece); }
-        }
+        stamp++;
+        hit = isoBatchHit(B, piece, stamp);
         if (hit) {
           // a different colour painted in between: can't move in front of it.
           // The same colour: can't join it (even-odd), but passing it changes
@@ -3206,13 +3328,18 @@
         }
         if (B.col === piece.col) {
           B.pieces.push(piece);
+          isoBatchAdd(B, piece);
           if (piece.bb[0] < B.bb[0]) { B.bb[0] = piece.bb[0]; } if (piece.bb[1] < B.bb[1]) { B.bb[1] = piece.bb[1]; }
           if (piece.bb[2] > B.bb[2]) { B.bb[2] = piece.bb[2]; } if (piece.bb[3] > B.bb[3]) { B.bb[3] = piece.bb[3]; }
           joined = true;
           break;
         }
       }
-      if (!joined) { batches.push({ col: piece.col, pieces: [piece], bb: piece.bb.slice(0) }); }
+      if (!joined) {
+        B = { col: piece.col, pieces: [piece], bb: piece.bb.slice(0), grid: {} };
+        isoBatchAdd(B, piece);
+        batches.push(B);
+      }
     }
     return batches;
   }
@@ -4223,6 +4350,8 @@
       var aFront = d - t;   // front end of the next along pieces to draw (going forwards)
 
       var dk, dy0, dy1, q, sp;
+      // read once, not once per divider (a field read is slow in IE7) -- by Claude 11/28/2026
+      var dvAllow = isoNum("AllowanceField"), dvToolR = isoNum("ToolDiameterInfo") / 2;
       for (dk = dvs.ys.length - 1; dk >= 0; dk--) {
         dy0 = dvs.ys[dk]; dy1 = dy0 + dvs.td;   // the dividers' own thickness -- by Claude 11/27/2026
         if (dy1 > d - t + 1e-9) { continue; }   // doesn't fit - the dialog flags it
@@ -4231,7 +4360,7 @@
         // the allowance, like MakeGroovedDividerFace) - into Right / Left, and up
         // into the lid's groove when it joints into the lid (Fingers / Flat / Inset,
         // no Top inset): then its middle stands that much taller. -- by Claude 11/26/2026
-        var tongue = dvGroove ? Math.max(0, t / 2 - isoNum("AllowanceField")) : 0;
+        var tongue = dvGroove ? Math.max(0, t / 2 - dvAllow) : 0;
         var tR = (dvGroove && dJRight) ? tongue : 0, tL = (dvGroove && dJLeft) ? tongue : 0;
         var tT = (dvGroove && dJL) ? tongue : 0;
         var dzTop = dz1 + tT;   // top of the divider's middle
@@ -4260,7 +4389,7 @@
         // their notches have to follow them there.         -- by Claude 11/26/2026
         var overRims = (lid.type === "Grooved") ? OUTER - 1 : LIDS - 2000;
         var gThrough = dvGroove && (lid.type === "None" || lid.type === "OpenChamfer") && !(dvs.inset > 1e-9);
-        var gTopZ = gThrough ? zT : dz1 + isoNum("AllowanceField") + isoNum("ToolDiameterInfo") / 2;
+        var gTopZ = gThrough ? zT : dz1 + dvAllow + dvToolR;
         if (dvGroove && fc.right && !(gThrough && lid.type === "OpenChamfer")) {
           var gStrip = Math.min(gTopZ, zT);
           if (gStrip - dz1 > EPSB) { F([[t,dy0,dz1],[t,dy1,dz1],[t,dy1,gStrip],[t,dy0,gStrip]], holeCol, dPin()); }
@@ -4680,7 +4809,7 @@
           if (dl < 1e-6) { continue; }
           dx = dx / dl * hw; dy = dy / dl * hw;
           items.push(isoPiece([[ax - dx - dy, ay - dy + dx], [bx + dx - dy, by + dy + dx],
-                               [bx + dx + dy, by + dy - dx], [ax - dx + dy, ay - dy - dx]], line));
+                               [bx + dx + dy, by + dy - dx], [ax - dx + dy, ay - dy - dx]], line, true));
         }
       }
       // One v:shape per batch of pieces instead of one per piece - typically a
@@ -4759,6 +4888,7 @@
     var currentName = toolNameField.innerHTML;
     if (currentName !== g_lastToolName) {
       g_lastToolName = currentName;
+      updateFoldedSectionFlags();   // Tools red / not red at once -- by Claude 11/28/2026
       onGeometryFieldChanged();
     }
   }
