@@ -78,6 +78,8 @@
     .section-header.section-header-invalid { background-color: #b03030; }
     body.dark-mode .section-header.section-header-invalid { background-color: #8a2a2a; }
     /* a tool picker with no tool where one is needed -- by Claude 11/28/2026 */
+    /* folded Tools: the cutting tool after the title, as written (not upper case) -- by Claude 11/28/2026 */
+    .section-header-info { text-transform: none; letter-spacing: 0; font-weight: normal; }
     /* span.tool-missing# beats the stylesheet's #ToolNameField colour */
     span#ToolNameField.tool-missing, span#RoundoverToolNameField.tool-missing { color: #cc3333; font-weight: bold; }
     body.dark-mode span#ToolNameField.tool-missing, body.dark-mode span#RoundoverToolNameField.tool-missing { color: #ff7b7b; }
@@ -302,7 +304,9 @@
 
   <!-- ── Tools ─────────────────────────────────────────────────────────── -->
   <!-- id: turns red while a needed tool is missing (updateFoldedSectionFlags) -- by Claude 11/28/2026 -->
-  <div class="section-header" id="ToolsSectionHeader">Tools</div>
+  <!-- ToolsHeaderInfo: the cutting tool, shown only while the section is folded
+       (updateFoldedSectionFlags)                                 -- by Claude 11/28/2026 -->
+  <div class="section-header" id="ToolsSectionHeader">Tools<span id="ToolsHeaderInfo" class="section-header-info"></span></div>
   <div class="card">
     <div class="card-body clearfix">
 
@@ -1085,11 +1089,36 @@
     return any;
   }
 
+  // Folded Tools: "— Cutting: <tool>" after the title (or why there is none), so
+  // the tool can be checked without unfolding it. Empty while unfolded.
+  //                                                           -- by Claude 11/28/2026
+  function updateToolsHeaderInfo(toolMissing) {
+    var info = document.getElementById("ToolsHeaderInfo");
+    if (!info) { return; }
+    var folded = false, i;
+    for (i = 0; i < g_sections.length; i++) {
+      if (g_sections[i].header.id === "ToolsSectionHeader") { folded = !!g_folded[g_sections[i].key]; }
+    }
+    var html = "";
+    if (folded) {
+      var noTp = document.getElementById("NoToolpath");
+      var name = document.getElementById("ToolNameField");
+      if (noTp && noTp.checked) { html = "&nbsp; &#8212; No toolpath (vectors only)"; }
+      else if (toolMissing && toolPickerEmpty("ToolNameField")) { html = "&nbsp; &#8212; No cutting tool selected"; }
+      else if (toolMissing) { html = "&nbsp; &#8212; No roundover tool selected"; }
+      else if (name) { html = "&nbsp; &#8212; Cutting: " + name.innerHTML; }
+    }
+    // against what was last written: IE reads &#8212; back as the dash itself
+    if (html !== g_toolsHeaderInfoLast) { g_toolsHeaderInfoLast = html; info.innerHTML = html; }
+  }
+  var g_toolsHeaderInfoLast = "";
+
   // red title on a folded section whose card holds an invalid field the user
   // would see on unfolding it - and on Tools, folded or not, while a needed tool
   // is missing                                                -- by Claude 11/28/2026
   function updateFoldedSectionFlags() {
     var toolMissing = updateToolMissingFlags();
+    updateToolsHeaderInfo(toolMissing);
     for (var i = 0; i < g_sections.length; i++) {
       var s = g_sections[i], bad = (s.header.id === "ToolsSectionHeader") && toolMissing;
       if (g_folded[s.key]) {
