@@ -1821,6 +1821,9 @@
   // left. Roughly to scale; a column or row never narrower than its box.
   //                                                     -- by Claude 11/28/2026 (hardi)
   var MAX_GRID = 51;   // MAX_DIVIDERS + 1 compartments
+  // Size of the grid drawing: 1 = full size (about 440 x 300 px), 0.5 = half -
+  // trying half size (user, 11/28/2026); set back to 1 to undo. -- by Claude 11/28/2026
+  var DGRID_SCALE = 0.5;
   // lastRows / lastCols: the Rows / Columns the spaces were last laid out for
   // (null until known), so a change is caught however it arrives. struct: the
   // grid's current shape - only a new one rebuilds the table. -- by Claude 11/28/2026
@@ -1964,9 +1967,9 @@
     var n = dividerAcrossOn() ? lay.n : 0, m = dividerAlongOn() ? alay.n : 0;
     var rowsS = dividerGridSizes(lay, n), colsS = dividerGridSizes(alay, m);
     var D = Math.max(lay.dt.inside, 1e-6), W = Math.max(alay.dt.inside, 1e-6);
-    // about 440 x 300 px at most; a column is never narrower than its box (58 px),
-    // so only then is the drawing off scale
-    var s = Math.min(440 / W, 300 / D);
+    // about 440 x 300 px at most (times DGRID_SCALE); a column is never narrower
+    // than its box (58 px), so only then is the drawing off scale
+    var s = Math.min(440 / W, 300 / D) * DGRID_SCALE;
     var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t;
     if (sig === g_dgrid.sig) { return; }
     g_dgrid.sig = sig;
@@ -3407,7 +3410,6 @@
     // darker as it lies in the box's shadow            -- by Claude 11/1/2026
     var floor = "#e6cfa6";
     var text = dark ? "#e3e8f2" : "#1f3b63";
-    var gapCol = "#c2410c";   // divider gap numbers: stand out on the box in either mode -- by Claude 11/27/2026
     var lidTop = "#f3e2c4";
     var lidFront = "#e3c99c";
     var lidSide = "#d2b07a";
@@ -4359,17 +4361,53 @@
       // notched from the top), so its top runs on over the across divider. Their
       // joints into Front / Back are not drawn.          -- by Claude 11/27/2026 (hardi)
       var alongX = function (ai) { return [w - dvs.xs[ai] - dvs.td, w - dvs.xs[ai]]; };
+      // read once, not once per divider (a field read is slow in IE7) -- by Claude 11/28/2026
+      var dvAllow = isoNum("AllowanceField"), dvToolR = isoNum("ToolDiameterInfo") / 2;
+      // Grooved: the along dividers sit in grooves in Front and Back the way the
+      // across ones sit in Right / Left - the same rules as those below: the top
+      // runs on into each groove by the tongue (groove depth less the allowance),
+      // Back's groove strip is drawn BEFORE the piece so the tongue lies over it,
+      // the rim notches show only the gap beyond the tongue, and a top level with
+      // the rims is laid over them (aTopPin).                  -- by Claude 11/28/2026
+      var aJF = fc.front || fc.tabs, aJBk = fc.back || fc.tabs;
+      var aTongue = dvGroove ? Math.max(0, t / 2 - dvAllow) : 0;
+      var aTF = (dvGroove && aJF) ? aTongue : 0, aTB = (dvGroove && aJBk) ? aTongue : 0;
+      var aThrough = dvGroove && (lid.type === "None" || lid.type === "OpenChamfer") && !(dvs.inset > 1e-9);
+      var aTopZ = aThrough ? zT : dz1 + dvAllow + dvToolR;
+      var aOverRims = (lid.type === "Grooved") ? OUTER - 1 : LIDS - 2000;
+      var aAtRim = dz1 >= zT - 1e-9;
+      var aTopOver = dvGroove && aAtRim && aTopZ >= zT - 1e-9 && lid.type !== "OpenChamfer";
       var alongPieces = function (ya, yb, frontEnd) {
         if (!(yb - ya > EPSB)) { return; }
+        var atFront = ya <= t + 1e-9, atBack = yb >= d - t - 1e-9;
+        var ya2 = atFront ? t - aTF : ya, yb2 = atBack ? d - t + aTB : yb;
         for (var ai = dvs.xs.length - 1; ai >= 0; ai--) {   // farthest (nearest Right) first
           var ax = alongX(ai);
           if (ax[0] < t - 1e-9) { continue; }   // doesn't fit - the dialog flags it
-          if (frontEnd) { F([[ax[0],ya,dz0],[ax[1],ya,dz0],[ax[1],ya,dz1],[ax[0],ya,dz1]], front, dPin()); }
+          // the groove above it in Back's inside face (it faces the camera)
+          if (atBack && dvGroove && fc.back && aJBk && lid.type !== "OpenChamfer") {
+            var aStrip = Math.min(aTopZ, lid.type === "Grooved" ? lidZ0 : zT);
+            if (aStrip - dz1 > EPSB) { F([[ax[0],d-t,dz1],[ax[1],d-t,dz1],[ax[1],d-t,aStrip],[ax[0],d-t,aStrip]], holeCol, dPin()); }
+          }
+          if (frontEnd) { F([[ax[0],ya2,dz0],[ax[1],ya2,dz0],[ax[1],ya2,dz1],[ax[0],ya2,dz1]], front, dPin()); }
           F([[ax[1],ya,dz0],[ax[1],yb,dz0],[ax[1],yb,dz1],[ax[1],ya,dz1]], side, dPin());
-          F([[ax[0],ya,dz1],[ax[1],ya,dz1],[ax[1],yb,dz1],[ax[0],yb,dz1]], top, dPin());
+          if (!aTopOver) { F([[ax[0],ya2,dz1],[ax[1],ya2,dz1],[ax[1],yb2,dz1],[ax[0],yb2,dz1]], top, dPin()); }
+        }
+      };
+      // Over the rims, the tops all sort in the order they are added, so each along
+      // top goes in as ONE piece after the across ones (alongTopsOverRims) - in
+      // pieces, every piece outlined itself and each crossing showed a little
+      // diamond.                                                 -- by Claude 11/28/2026
+      var alongTopsOverRims = function () {
+        for (var ai = dvs.xs.length - 1; ai >= 0; ai--) {
+          var ax = alongX(ai);
+          if (ax[0] < t - 1e-9) { continue; }
+          var ya2 = t - aTF, yb2 = d - t + aTB;
+          F([[ax[0],ya2,dz1],[ax[1],ya2,dz1],[ax[1],yb2,dz1],[ax[0],yb2,dz1]], top, aOverRims);
         }
       };
       var alongCells = function (ya, yb) {
+        if (aTopOver) { return; }   // the one-piece tops cover the crossings
         for (var ai = dvs.xs.length - 1; ai >= 0; ai--) {
           var ax = alongX(ai);
           if (ax[0] < t - 1e-9) { continue; }
@@ -4379,8 +4417,6 @@
       var aFront = d - t;   // front end of the next along pieces to draw (going forwards)
 
       var dk, dy0, dy1, q, sp;
-      // read once, not once per divider (a field read is slow in IE7) -- by Claude 11/28/2026
-      var dvAllow = isoNum("AllowanceField"), dvToolR = isoNum("ToolDiameterInfo") / 2;
       for (dk = dvs.ys.length - 1; dk >= 0; dk--) {
         dy0 = dvs.ys[dk]; dy1 = dy0 + dvs.td;   // the dividers' own thickness -- by Claude 11/27/2026
         if (dy1 > d - t + 1e-9) { continue; }   // doesn't fit - the dialog flags it
@@ -4506,6 +4542,7 @@
       // the along pieces in front of the first across divider (or the whole
       // length when there are none), their front end showing if Front isn't there
       alongPieces(t, aFront, !fc.front);
+      if (aTopOver) { alongTopsOverRims(); }   // after the across tops -- by Claude 11/28/2026
 
       // Along dividers' joints into Front / Back (and the lid), as far as they can
       // be seen - the same rules as the across ones into Right / Left above:
@@ -4515,24 +4552,21 @@
       // groove leaves in the rims of Front and Back where it reaches the top.
       //                                                  -- by Claude 11/28/2026 (hardi)
       if (dvs.xs.length) {
-        var aJF = fc.front || fc.tabs, aJBk = fc.back || fc.tabs;
+        // (aJF / aJBk, aTopZ, aOverRims and the tongues aTF / aTB are worked out
+        // with the along pieces above; Back's groove strip is drawn there too)
         var aSide = dvGroove ? [] : isoDividerSpans(dz1 - dz0, isoNum("SideTabWidthField"), dz0);
         var aLid = (dJL && !dvGroove) ? isoDividerSpans(d - 2 * t, isoJointWidth("lid"), t) : [];
-        var aThrough = dvGroove && (lid.type === "None" || lid.type === "OpenChamfer") && !(dvs.inset > 1e-9);
-        var aTopZ = aThrough ? zT : dz1 + isoNum("AllowanceField") + isoNum("ToolDiameterInfo") / 2;
-        var aOverRims = (lid.type === "Grooved") ? OUTER - 1 : LIDS - 2000;
         var aGd = t / 2, ai2, ax2, q2;
         for (ai2 = dvs.xs.length - 1; ai2 >= 0; ai2--) {
           ax2 = alongX(ai2);
           if (ax2[0] < t - 1e-9) { continue; }
           if (dvGroove) {
-            if (fc.back && aJBk && lid.type !== "OpenChamfer") {
-              var aStrip = Math.min(aTopZ, lid.type === "Grooved" ? lidZ0 : zT);
-              if (aStrip - dz1 > EPSB) { F([[ax2[0],d-t,dz1],[ax2[1],d-t,dz1],[ax2[1],d-t,aStrip],[ax2[0],d-t,aStrip]], holeCol, dPin()); }
-            }
+            // the notches in the rims; level with the rims, the tongue fills its
+            // part of the groove, so only the gap beyond it shows dark -- by Claude 11/28/2026
             if (aTopZ >= zT - 1e-9 && lid.type !== "OpenChamfer") {
-              if (fc.front && aJF) { F([[ax2[0],t-aGd,zT],[ax2[1],t-aGd,zT],[ax2[1],t,zT],[ax2[0],t,zT]], holeCol, aOverRims); }
-              if (fc.back && aJBk) { F([[ax2[0],d-t,zT],[ax2[1],d-t,zT],[ax2[1],d-t+aGd,zT],[ax2[0],d-t+aGd,zT]], holeCol, aOverRims); }
+              var nF1 = aAtRim ? t - aTF : t, nB0 = aAtRim ? d - t + aTB : d - t;
+              if (fc.front && aJF && nF1 - (t - aGd) > EPSB) { F([[ax2[0],t-aGd,zT],[ax2[1],t-aGd,zT],[ax2[1],nF1,zT],[ax2[0],nF1,zT]], holeCol, aOverRims); }
+              if (fc.back && aJBk && (d - t + aGd) - nB0 > EPSB) { F([[ax2[0],nB0,zT],[ax2[1],nB0,zT],[ax2[1],d-t+aGd,zT],[ax2[0],d-t+aGd,zT]], holeCol, aOverRims); }
             }
           } else {
             // through Front: end grain on its outer face (outer plane, after the wall)
@@ -4768,21 +4802,8 @@
       [ isoFmt(h), q0[0] + 6, (q0[1] + q4[1]) / 2 - 8 ]
     ];
 
-    // Divider gaps: each Space's number, over the middle of its gap at the top of
-    // the walls, so a gap in the picture can be matched to its Space field. The gap
-    // behind the last divider is what's left, so it has no number. Drawn as labels
-    // (on top, in their own colour), so they show even under a lid.
-    //                                                         -- by Claude 11/27/2026
-    if (open && dvs && dvs.ys.length) {
-      var gy0 = t;
-      for (var gk = 0; gk < dvs.ys.length; gk++) {
-        var gy1 = dvs.ys[gk];
-        if (gy1 + dvs.td > d - t + 1e-9) { break; }   // doesn't fit - not drawn
-        var gp = Q(w / 2, (gy0 + gy1) / 2, zT);
-        labels.push([ "" + (gk + 1), gp[0], gp[1] - 10, "center", "gap" ]);
-        gy0 = gy1 + dvs.td;
-      }
-    }
+    // (The red divider gap numbers that were drawn here are gone: the grid in
+    // Divider Options shows every space now.)                 -- by Claude 11/28/2026
 
     var zf = isoZoomFix(view);
     var html = "";
@@ -4864,13 +4885,9 @@
       var lb = labels[i];
       var align = lb[3] === "right";
       var zd = zf.div;   // zoom fix for the labels, see isoZoomFix
-      // gap numbers: centred on their point, smaller, in an accent colour -- by Claude 11/27/2026
-      var gapLabel = lb[4] === "gap";
-      var place = gapLabel
-        ? ('left:' + Math.round((lb[1] - 15) * zd) + 'px; width:' + Math.round(30 * zd) + 'px; text-align:center;')
-        : (align ? ('left:' + Math.round((lb[1] - 60) * zd) + 'px; width:' + Math.round(60 * zd) + 'px; text-align:right;') : ('left:' + Math.round(lb[1] * zd) + 'px;'));
+      var place = align ? ('left:' + Math.round((lb[1] - 60) * zd) + 'px; width:' + Math.round(60 * zd) + 'px; text-align:right;') : ('left:' + Math.round(lb[1] * zd) + 'px;');
       html += '<div style="position:absolute; top:' + Math.round(lb[2] * zd) + 'px; ' + place +
-              ' font: bold ' + Math.round((gapLabel ? 13 : 14) * zd) + 'px Tahoma, Arial, sans-serif; color:' + (gapLabel ? gapCol : text) + '; white-space:nowrap;">' + lb[0] + '</div>';
+              ' font: bold ' + Math.round(14 * zd) + 'px Tahoma, Arial, sans-serif; color:' + text + '; white-space:nowrap;">' + lb[0] + '</div>';
     }
     // Everything goes into one wrapper the size of the drawing, so that if it lands
     // in the wrong place the whole drawing can be moved back in one go - see

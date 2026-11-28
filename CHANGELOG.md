@@ -2,6 +2,37 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-11-28 (collapsible sections)
+
+Branch `users/hardiagithub/collapsible-sections`, after `3dbbc75`.
+
+- **Foldable dialog sections** (`046b311`)
+  A click on a blue section title folds its card away; the arrow shows which way and the folded sections are remembered (`CollapsedSections`). A folded section's title turns red while its card holds an invalid field.
+
+- **Divider grid: Rows controls styled like Columns**
+  The Rows Count dropdown, box and Space Evenly button had no `field-row` styling, so IE7 drew them in its default font - far too big when zoomed, pushing the Columns row (and its Space Evenly button) off to the right.
+
+- **Re-spacing follows the count and the thickness**
+  Changing Rows or Columns spreads that axis evenly whenever the count really changes, not only on the box's change event (which IE can lose when a slow redraw hands focus back while typing). Changing the divider Thickness spreads both axes evenly again (Count mode). Hand-edited and imported spaces are kept.
+
+- **Faster divider grid and preview**
+  The grid table is only rebuilt (as one HTML string) when its shape changes; a space, width, depth or thickness change resizes it in place - a Space edit went from ~30 ms to ~1 ms at 7x7 (IE engine). The VML batching keeps a coarse spatial index per batch - same batches, about half the time; edge strips skip the convexity check.
+
+- **Tools section in an error state without a tool**
+  With no cutting tool (unless No toolpath is ticked), or no Roundover tool while its row is shown - the same rule as OK - the Tools title turns red and the missing tool's name red and bold.
+
+- **Folded Tools title shows the cutting tool** (trial)
+  While folded: "TOOLS - Cutting: <tool>", or "No cutting tool selected" / "No toolpath (vectors only)".
+
+- **Isometric view: grooved along dividers set into Front / Back**
+  Their tops now run on into the grooves by the tongue, Back's groove strip is drawn under them, the rim notches show only the gap beyond the tongue, and at rim level their tops are laid over the rims in one piece, so they pass cleanly over the crossings - the same treatment the across dividers already had in Left / Right.
+
+- **Isometric view: divider gap numbers removed**
+  The red Space numbers are gone; the grid in Divider Options shows every space.
+
+- **Divider grid drawn at half size** (trial)
+  `DGRID_SCALE = 0.5` in the dialog; set it back to 1 for full size. Columns stay at least as wide as their Space box.
+
 ### 2026-11-28
 
 Branch `users/hardiagithub/dividers-test`, based on `users/gremlin/Dividers` (`c5f2366`).
