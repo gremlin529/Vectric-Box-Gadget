@@ -73,8 +73,12 @@
     /* Foldable sections: a click on a blue section title folds its card away; the
        arrow shows which way, the title turns red while a folded card holds an
        invalid field.                                   -- by Claude 11/28/2026 (hardi) */
-    .section-header.section-foldable { cursor: pointer; }
+    .section-header.section-foldable, .type-panel-header.section-foldable { cursor: pointer; }
+    /* Lid / Bottom Type titles fold too, and go red the same way -- by Claude 11/28/2026 */
+    .type-panel-header.section-header-invalid { background-color: #b03030; }
+    body.dark-mode .type-panel-header.section-header-invalid { background-color: #8a2a2a; }
     .section-arrow { font-size: 11px; margin-right: 6px; }
+    .section-header.section-folded { margin-bottom: 10px; }   /* the folded card's gap -- by Claude 11/28/2026 */
     .section-header.section-header-invalid { background-color: #b03030; }
     body.dark-mode .section-header.section-header-invalid { background-color: #8a2a2a; }
     /* a tool picker with no tool where one is needed -- by Claude 11/28/2026 */
@@ -473,8 +477,10 @@
   <!-- ── Lid type: its Open Chamfer / Grooved options open right below ── -->
   <div class="type-column type-column-wide">
     <div class="type-panel">
-      <div class="type-panel-header">Lid Type</div>
-      <div class="type-dropdown-content">
+      <!-- folds the dropdown AND the Open Chamfer / Grooved Lid options below
+           (LidTypeOptions) as one; folded, the title shows the type -- by Claude 11/28/2026 -->
+      <div class="type-panel-header" id="LidTypeHeader">Lid Type<span id="LidTypeHeaderInfo" class="section-header-info"></span></div>
+      <div class="type-dropdown-content" id="LidTypeBody">
         <select id="LidTypeSelect" onchange="onLidTypeChanged(this)" title="&#10;Grooved: a sliding lid - a groove is cut into Left, Right and Front near the top edge and the Back is shortened to the underside of the lid, so the lid slides in from the back. A grip tab can stick out past the Back.">
           <option value="Inset">Inset</option>
           <option value="Fingers">Fingers</option>
@@ -490,6 +496,8 @@
     </div>
   </div>
 
+  <!-- the Lid Type's own option sections: fold with it, not on their own -- by Claude 11/28/2026 -->
+  <div id="LidTypeOptions">
   <!-- ── Open Chamfer Options (Side Overhang) ──────────────────────
        Only shown when Lid Type = Open Chamfer, regardless of Bottom Type. Front/Back
        heights and chamfer angles can each be set below the box height, tapered
@@ -700,11 +708,14 @@
     </div>
   </div>
 
+  </div><!-- /LidTypeOptions -->
+
   <!-- ── Bottom type: its Grooved options open right below ──────────── -->
   <div class="type-column type-column-wide">
     <div class="type-panel">
-      <div class="type-panel-header">Bottom Type</div>
-      <div class="type-dropdown-content">
+      <!-- folds with the Grooved Bottom options (BottomTypeOptions) -- by Claude 11/28/2026 -->
+      <div class="type-panel-header" id="BottomTypeHeader">Bottom Type<span id="BottomTypeHeaderInfo" class="section-header-info"></span></div>
+      <div class="type-dropdown-content" id="BottomTypeBody">
         <select id="BottomTypeSelect" onchange="onBottomTypeChanged(this)" title="&#10;Grooved: a dado groove is cut into Left, Right and Front near the bottom edge so a flat bottom panel can be slid in from the open Back before it is glued on." style="font-family: Tahoma, Arial, sans-serif; font-size: 15px;">
           <option value="Inset">Inset</option>
           <option value="Fingers">Fingers</option>
@@ -719,6 +730,7 @@
     </div>
   </div>
 
+  <div id="BottomTypeOptions"><!-- folds with Bottom Type -- by Claude 11/28/2026 -->
   <!-- ── Grooved Bottom Options ───────────────────────────────────
        Only shown when Bottom Type = Grooved. -- by Claude 9/26/2026 -->
   <div class="section-header" id="showHideGrooveSectionHeader" style="display: none;">Grooved Bottom Options</div>
@@ -787,6 +799,7 @@
       <div style="font-size: 11px; opacity: 0.8; min-height: 14px; text-align: center; margin-top: 6px;" id="BottomRabbetInfoText"></div>
     </div>
   </div>
+  </div><!-- /BottomTypeOptions -->
 
     </div>
   </div>
@@ -807,6 +820,10 @@
         </div>
         <div class="footer-option-item footer-option-cell" id="DarkModeCell">
           <label><input type="checkbox" class="LuaButton" id="DarkMode" onclick="onDarkModeChanged(this)" />Dark mode</label>
+        </div>
+        <!-- one right-hand section open at a time (onSingleSectionChanged) -- by Claude 11/28/2026 -->
+        <div class="footer-option-item footer-option-cell" id="SingleSectionCell" title="Only one of the sections on the right (Faces To Machine and below) is open at a time: opening one folds the others">
+          <label><input type="checkbox" class="LuaButton" id="SingleSection" onclick="onSingleSectionChanged()" />Single section</label>
         </div>
         <div class="footer-option-item footer-option-cell" id="ZoomLevelCell">
           <label for="ZoomLevel" style="margin-right: 6px;">Zoom Level</label>
@@ -959,6 +976,13 @@
     var header = document.getElementById(headerId);
     var body = document.getElementById(bodyId);
     var display = visible ? "block" : "none";
+    // Single section: a section that comes into view (Dividers ticked, a grooved
+    // lid picked, ...) opens and folds the others. Not during startup, which keeps
+    // the layout the dialog was left in.                       -- by Claude 11/28/2026
+    if (visible && header && header.style.display === "none" && g_singleSectionReady && singleSectionOn()) {
+      var shown = sectionOfElement(header);   // a grooved lid's options open the Lid Type group
+      if (shown && shown.right) { openOnlySection(shown); }
+    }
     if (header) { header.style.display = display; }
     // a folded section shows only its title -- by Claude 11/28/2026 (hardi)
     if (body) { body.style.display = (visible && isSectionFolded(header)) ? "none" : display; }
@@ -966,9 +990,10 @@
 
   // ── Foldable sections ─────────────────────────────────────────────────
   // Every blue section title that has a card under it (Geometry Options, Faces To
-  // Machine, Tools, Divider Options, the Open Chamfer / Grooved Lid / Grooved
-  // Bottom options) folds its card away when clicked, with an arrow in front of
-  // it. Which ones are folded travels to Lua as the hidden CollapsedSections
+  // Machine, Tools, Divider Options) folds its card away when clicked, with an
+  // arrow in front of it. Lid Type / Bottom Type fold too, together with their
+  // option sections (Open Chamfer / Grooved Lid, Grooved Bottom), which no longer
+  // fold on their own; folded, they show the type in the title (11/28/2026). Which ones are folded travels to Lua as the hidden CollapsedSections
   // ("TITLE|TITLE", by their titles) and is kept in the registry, so the dialog
   // opens the way it was left. A section shown / hidden by setSectionVisible
   // stays folded when it comes back. While a folded card holds an invalid field
@@ -999,9 +1024,33 @@
     var folded = !!g_folded[s.key];
     var arrow = folded ? "&#9658;" : "&#9660;";
     if (s.arrow.innerHTML !== arrow) { s.arrow.innerHTML = arrow; }
+    // folded, the title takes over its card's 10px gap below, so folded bars are
+    // spaced alike (the type panels have it already)          -- by Claude 11/28/2026
+    if (!s.extra) {
+      var hc = s.header.className.replace(" section-folded", "") + (folded ? " section-folded" : "");
+      if (s.header.className !== hc) { s.header.className = hc; }
+    }
     if (s.header.style.display === "none") { return; }   // hidden as a whole - setSectionVisible decides
     var want = folded ? "none" : (s.body.id ? "block" : "");
     if (s.body.style.display !== want) { s.body.style.display = want; }
+    // Lid / Bottom Type: their option sections fold with them (unfolded, each one
+    // still shows only for its own type - setSectionVisible)  -- by Claude 11/28/2026
+    if (s.extra) {
+      var wantX = folded ? "none" : "";
+      if (s.extra.style.display !== wantX) { s.extra.style.display = wantX; }
+    }
+  }
+
+  // The section an element belongs to: its own title, or a Lid / Bottom Type
+  // group whose option sections hold it.                      -- by Claude 11/28/2026
+  function sectionOfElement(el) {
+    var s = sectionOfHeader(el), i, n;
+    if (s) { return s; }
+    for (i = 0; i < g_sections.length; i++) {
+      if (!g_sections[i].extra) { continue; }
+      for (n = el; n; n = n.parentNode) { if (n === g_sections[i].extra) { return g_sections[i]; } }
+    }
+    return null;
   }
 
   function saveFoldedSections() {
@@ -1018,20 +1067,77 @@
     var s = g_sections[index];
     if (!s) { return; }
     g_folded[s.key] = !g_folded[s.key];
+    // Single section: opening a right-hand one folds the others -- by Claude 11/28/2026
+    if (!g_folded[s.key] && s.right && singleSectionOn()) { openOnlySection(s); return; }
     applySectionFold(s);
     saveFoldedSections();
     updateFoldedSectionFlags();
   }
 
+  // ── Single section (footer checkbox, default on) ──────────────────────
+  // Only one of the right-hand sections (Faces To Machine and below - s.right)
+  // open at a time: opening one, by a click on its title or by it coming into
+  // view, folds the others. Folds made this way are saved like any other.
+  // g_singleSectionReady: set once startup has laid the dialog out, so the
+  // sections startup shows don't count as "coming into view". -- by Claude 11/28/2026
+  var g_singleSectionReady = false;
+
+  function singleSectionOn() {
+    var cb = document.getElementById("SingleSection");
+    return !!(cb && cb.checked);
+  }
+
+  // `s` open, every other right-hand section folded (hidden ones too, so none
+  // pops up open later)
+  function openOnlySection(s) {
+    for (var i = 0; i < g_sections.length; i++) {
+      var o = g_sections[i];
+      if (!o.right) { continue; }
+      g_folded[o.key] = (o !== s);
+      applySectionFold(o);
+    }
+    saveFoldedSections();
+    updateFoldedSectionFlags();
+  }
+
+  // Ticking it (and at startup): keep the topmost open section that is in view,
+  // fold the rest.
+  function enforceSingleSection() {
+    if (!singleSectionOn()) { return; }
+    for (var i = 0; i < g_sections.length; i++) {
+      var o = g_sections[i];
+      if (o.right && !g_folded[o.key] && o.header.style.display !== "none") { openOnlySection(o); return; }
+    }
+  }
+
+  function onSingleSectionChanged() {
+    enforceSingleSection();
+  }
+
   function initFoldableSections() {
     if (g_sections.length) { return; }
     var divs = document.getElementsByTagName("div"), list = [], i;
+    // Lid Type / Bottom Type: their title folds the dropdown (body) and their option
+    // sections below (extra - Open Chamfer / Grooved Lid, Grooved Bottom) as one;
+    // those option sections don't fold on their own. In page order, after Divider
+    // Options.                                                 -- by Claude 11/28/2026
+    var typeGroups = { LidTypeHeader: ["LidTypeBody", "LidTypeOptions", "LidTypeSelect", "LidTypeHeaderInfo"],
+                       BottomTypeHeader: ["BottomTypeBody", "BottomTypeOptions", "BottomTypeSelect", "BottomTypeHeaderInfo"] };
+    var inTypeOptions = function (el) {
+      for (var n = el.parentNode; n; n = n.parentNode) {
+        if (n.id === "LidTypeOptions" || n.id === "BottomTypeOptions") { return true; }
+      }
+      return false;
+    };
+    list = [];
     for (i = 0; i < divs.length; i++) {
-      if ((" " + divs[i].className + " ").indexOf(" section-header ") >= 0) { list.push(divs[i]); }
+      var dc = " " + divs[i].className + " ";
+      if ((dc.indexOf(" section-header ") >= 0 && !inTypeOptions(divs[i])) || typeGroups[divs[i].id]) { list.push(divs[i]); }
     }
     for (i = 0; i < list.length; i++) {
-      var h = list[i], b = nextElementOf(h);
-      if (!b || (" " + b.className + " ").indexOf(" card ") < 0) { continue; }
+      var h = list[i], tg = typeGroups[h.id];
+      var b = tg ? document.getElementById(tg[0]) : nextElementOf(h);
+      if (!b || (!tg && (" " + b.className + " ").indexOf(" card ") < 0)) { continue; }
       var key = h.innerHTML.replace(/<[^>]*>/g, "").replace(/^\s+|\s+$/g, "").toUpperCase();
       var arrow = document.createElement("span");
       arrow.className = "section-arrow";
@@ -1039,7 +1145,15 @@
       h.className += " section-foldable";
       h.title = "Click to fold or unfold this section";
       h.onclick = (function (index) { return function () { toggleSection(index); }; })(g_sections.length);
-      g_sections.push({ header: h, body: b, key: key, arrow: arrow });
+      // right: in the right-hand column (Faces To Machine and below) - the ones
+      // Single section keeps to one open                       -- by Claude 11/28/2026
+      var right = false, p;
+      for (p = h.parentNode; p && p.className !== undefined; p = p.parentNode) {
+        if ((" " + p.className + " ").indexOf(" right-column ") >= 0) { right = true; break; }
+      }
+      g_sections.push({ header: h, body: b, key: key, arrow: arrow, right: right,
+                        extra: tg ? document.getElementById(tg[1]) : null,
+                        select: tg ? tg[2] : null, info: tg ? document.getElementById(tg[3]) : null, infoLast: "" });
     }
     var field = document.getElementById("CollapsedSections");
     var saved = field && field.value ? field.value.split("|") : [];
@@ -1122,10 +1236,20 @@
     for (var i = 0; i < g_sections.length; i++) {
       var s = g_sections[i], bad = (s.header.id === "ToolsSectionHeader") && toolMissing;
       if (g_folded[s.key]) {
-        var inputs = s.body.getElementsByTagName("input");
-        for (var k = 0; k < inputs.length && !bad; k++) {
-          if ((" " + inputs[k].className + " ").indexOf(" invalid ") >= 0 && shownWithin(inputs[k], s.body)) { bad = true; }
+        // the card, and a Lid / Bottom Type's option sections -- by Claude 11/28/2026
+        var roots = s.extra ? [s.body, s.extra] : [s.body];
+        for (var r = 0; r < roots.length && !bad; r++) {
+          var inputs = roots[r].getElementsByTagName("input");
+          for (var k = 0; k < inputs.length && !bad; k++) {
+            if ((" " + inputs[k].className + " ").indexOf(" invalid ") >= 0 && shownWithin(inputs[k], roots[r])) { bad = true; }
+          }
         }
+      }
+      // folded Lid / Bottom Type: "— <type>" after the title -- by Claude 11/28/2026
+      if (s.info) {
+        var sel = document.getElementById(s.select), html = "";
+        if (g_folded[s.key] && sel && sel.selectedIndex >= 0) { html = "&nbsp; &#8212; " + sel.options[sel.selectedIndex].text; }
+        if (html !== s.infoLast) { s.infoLast = html; s.info.innerHTML = html; }
       }
       var cls = s.header.className.replace(" section-header-invalid", "");
       if (bad) { cls += " section-header-invalid"; }
@@ -5113,6 +5237,10 @@
       onJointTypeChanged();
     } finally {
       g_initDeferLua = false;
+      // Single section: at most one right-hand section open as the dialog
+      // opens; from now on a section coming into view opens itself -- by Claude 11/28/2026
+      try { enforceSingleSection(); } catch (eSingle) { /* leave the layout as it is */ }
+      g_singleSectionReady = true;
       document.body.style.visibility = "visible";
     }
 

@@ -30,6 +30,12 @@ Branch `users/hardiagithub/collapsible-sections`, after `3dbbc75`.
 - **Isometric view: divider gap numbers removed**
   The red Space numbers are gone; the grid in Divider Options shows every space.
 
+- **"Single section" option (footer, default on)**
+  With it ticked, only one of the right-hand sections (Faces To Machine and below) is open at a time: opening one by its title folds the others, and so does a section coming into view (ticking Dividers, picking a grooved lid / bottom or Open Chamfer). Ticking it keeps the topmost open section; at startup the saved layout is trimmed the same way. Saved in the registry (`SingleSection`, `options.single_section`); footer group widened to 604 px.
+
+- **Lid Type and Bottom Type fold, with their options**
+  Their titles fold like the other sections, taking their option sections with them (Open Chamfer / Grooved Lid under Lid Type, Grooved Bottom under Bottom Type) - those no longer fold on their own. Folded, the title shows the type ("LID TYPE - Grooved"), and turns red while a hidden option field is invalid. With Single section on they count as one section each: picking a type that brings its options opens the group and folds the others. Folded section titles now keep the 10 px gap their card had, so folded bars are evenly spaced.
+
 - **Divider grid drawn at half size** (trial)
   `DGRID_SCALE = 0.5` in the dialog; set it back to 1 for full size. Columns stay at least as wide as their Space box.
 

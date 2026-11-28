@@ -1336,6 +1336,7 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
 
   dialog:AddCheckBox("DarkMode", options.dark_mode)
   dialog:AddCheckBox("LabelFaces", options.label_faces)
+  dialog:AddCheckBox("SingleSection", options.single_section ~= false)   -- one right-hand section open at a time -- by Claude 11/28/2026
 
   dialog:AddDropDownList("ZoomLevel", options.ZoomLevel)
   -- which dialog sections are folded away ("TITLE|TITLE", kept by the page) -- by Claude 11/28/2026 (hardi)
@@ -1702,6 +1703,7 @@ function ReadOptionsFromDialog(dialog, options, sideDoveTail, bottomDoveTail, li
 
   options.dark_mode     = dialog:GetCheckBox("DarkMode")
   options.label_faces   = dialog:GetCheckBox("LabelFaces")
+  options.single_section = dialog:GetCheckBox("SingleSection")   -- by Claude 11/28/2026
   options.ZoomLevel = dialog:GetDropDownListValue("ZoomLevel")
   options.collapsedSections = dialog:GetTextField("CollapsedSections") or ""   -- by Claude 11/28/2026 (hardi)
 
@@ -1903,6 +1905,7 @@ function SaveDefaultsToRegistry(options, justwindowinfo)
   registry:SetDouble("WindowHeight", options.window_height)
   registry:SetBool("DarkMode", options.dark_mode)
   registry:SetBool("LabelFaces", options.label_faces)
+  registry:SetBool("SingleSection", options.single_section ~= false)   -- by Claude 11/28/2026
   registry:SetString("ZoomLevel", options.ZoomLevel)
   registry:SetString("CollapsedSections", options.collapsedSections or "")   -- by Claude 11/28/2026 (hardi)
 
@@ -2084,6 +2087,7 @@ function LoadDefaultsFromRegistry(options, sideDoveTail, bottomDoveTail, lidDove
 
   options.dark_mode     = registry:GetBool("DarkMode", true)     -- default ON
   options.label_faces   = registry:GetBool("LabelFaces", true)    -- default ON
+  options.single_section = registry:GetBool("SingleSection", true)   -- default ON -- by Claude 11/28/2026
   options.ZoomLevel = registry:GetString("ZoomLevel", options.ZoomLevel) -- default Auto
   options.collapsedSections = registry:GetString("CollapsedSections", "")   -- folded dialog sections -- by Claude 11/28/2026 (hardi)
   options.no_toolpath = registry:GetBool("NoToolpath", options.no_toolpath)
