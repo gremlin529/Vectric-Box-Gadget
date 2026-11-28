@@ -347,7 +347,8 @@
        per divider (the rest stay hidden), floated three to a row so it stays short
        and scales with the Zoom Level. Option texts of the count dropdown are read
        back by Lua, keep them plain numbers.                   -- by Claude 11/26/2026 -->
-  <div class="section-header" id="showHideDividerSectionHeader" style="display: none;">Divider Options</div>
+  <!-- DividerHeaderInfo: "— rows x columns" while folded -- by Claude 11/28/2026 -->
+  <div class="section-header" id="showHideDividerSectionHeader" style="display: none;">Divider Options<span id="DividerHeaderInfo" class="section-header-info"></span></div>
   <div class="card" id="showHideDividerOptions" style="display: none;">
     <div class="card-body clearfix">
       <div style="font-size: 13px; opacity: 0.8; margin-bottom: 8px;">Dividers run across the width, parallel to Front and Back. They are finger jointed, or set in grooves (Dividers: Grooved). Each Space is the clear gap in front of that divider, from Front's inside face or from the divider before it. Whatever is left goes behind the last divider. Rows run from Front to Back, columns from Left to Right; where dividers cross they are notched halfway and slot together.</div>
@@ -1153,7 +1154,9 @@
       }
       g_sections.push({ header: h, body: b, key: key, arrow: arrow, right: right,
                         extra: tg ? document.getElementById(tg[1]) : null,
-                        select: tg ? tg[2] : null, info: tg ? document.getElementById(tg[3]) : null, infoLast: "" });
+                        select: tg ? tg[2] : null, infoLast: "",
+                        info: tg ? document.getElementById(tg[3]) : (h.id === "showHideDividerSectionHeader" ? document.getElementById("DividerHeaderInfo") : null),
+                        infoFn: (h.id === "showHideDividerSectionHeader") ? dividerHeaderText : null });
     }
     var field = document.getElementById("CollapsedSections");
     var saved = field && field.value ? field.value.split("|") : [];
@@ -1227,6 +1230,16 @@
   }
   var g_toolsHeaderInfoLast = "";
 
+  // Folded Divider Options: compartments as "rows x columns" (front to back x
+  // left to right), as the dividers will be made - in Spacing mode the count that
+  // fits, not what the box says.                               -- by Claude 11/28/2026
+  function dividerHeaderText() {
+    var lay = dividerLayout(), alay = dividerAlongLayout();
+    var rows = (lay && dividerAcrossOn()) ? lay.n + 1 : (dividerAcrossOn() ? gridCount("DividerGridRowsField") : 1);
+    var cols = (alay && dividerAlongOn()) ? alay.n + 1 : (dividerAlongOn() ? gridCount("DividerGridColsField") : 1);
+    return rows + "x" + cols;
+  }
+
   // red title on a folded section whose card holds an invalid field the user
   // would see on unfolding it - and on Tools, folded or not, while a needed tool
   // is missing                                                -- by Claude 11/28/2026
@@ -1245,10 +1258,15 @@
           }
         }
       }
-      // folded Lid / Bottom Type: "— <type>" after the title -- by Claude 11/28/2026
+      // folded Lid / Bottom Type: "— <type>" after the title; Divider Options:
+      // "— rows x columns" (dividerHeaderText)                  -- by Claude 11/28/2026
       if (s.info) {
-        var sel = document.getElementById(s.select), html = "";
-        if (g_folded[s.key] && sel && sel.selectedIndex >= 0) { html = "&nbsp; &#8212; " + sel.options[sel.selectedIndex].text; }
+        var sel = s.select ? document.getElementById(s.select) : null, html = "", txt = "";
+        if (g_folded[s.key]) {
+          if (s.infoFn) { txt = s.infoFn(); }
+          else if (sel && sel.selectedIndex >= 0) { txt = sel.options[sel.selectedIndex].text; }
+        }
+        if (txt) { html = "&nbsp; &#8212; " + txt; }
         if (html !== s.infoLast) { s.infoLast = html; s.info.innerHTML = html; }
       }
       var cls = s.header.className.replace(" section-header-invalid", "");

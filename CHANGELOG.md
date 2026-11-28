@@ -36,6 +36,9 @@ Branch `users/hardiagithub/collapsible-sections`, after `3dbbc75`.
 - **Lid Type and Bottom Type fold, with their options**
   Their titles fold like the other sections, taking their option sections with them (Open Chamfer / Grooved Lid under Lid Type, Grooved Bottom under Bottom Type) - those no longer fold on their own. Folded, the title shows the type ("LID TYPE - Grooved"), and turns red while a hidden option field is invalid. With Single section on they count as one section each: picking a type that brings its options opens the group and folds the others. Folded section titles now keep the 10 px gap their card had, so folded bars are evenly spaced.
 
+- **Folded Divider Options shows the layout**
+  While folded the title reads e.g. "DIVIDER OPTIONS - 6x1": the compartments as rows x columns (front to back x left to right) as they will be made - in Spacing mode the count that fits (`dividerHeaderText`).
+
 - **Divider grid drawn at half size** (trial)
   `DGRID_SCALE = 0.5` in the dialog; set it back to 1 for full size. Columns stay at least as wide as their Space box.
 
