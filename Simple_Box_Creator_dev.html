@@ -2051,7 +2051,21 @@
     if (el && el !== active) { var t = isFinite(v) ? dgFmt(v) : ""; if (el.value !== t) { el.value = t; } }
   }
 
+  // keys that can't change a box's number: Tab, Enter, Shift / Ctrl / Alt, Caps
+  // Lock, Esc, Page Up / Down, End / Home, the arrows, Insert, the Windows keys,
+  // F1-F12, Num / Scroll Lock                                  -- by Claude 11/29/2026
+  function isNonTypingKey(kc) {
+    return kc === 9 || kc === 13 || (kc >= 16 && kc <= 18) || kc === 20 || kc === 27 ||
+           (kc >= 33 && kc <= 40) || kc === 45 || (kc >= 91 && kc <= 93) || (kc >= 112 && kc <= 123) || kc === 144 || kc === 145;
+  }
+
   function onDividerSlotTyped(axis, slot, final) {
+    // as typed (onkeyup): a key that doesn't change the number - e.g. Tab released
+    // in the box just tabbed into - must not fix its size     -- by Claude 11/29/2026
+    if (!final) {
+      var kev = window.event;
+      if (kev && isNonTypingKey(kev.keyCode)) { return; }
+    }
     var A = dgAxis(axis);
     if (!A) { if (final) { onDividerFieldChanged(); } else { updateDividerInfo(); } return; }
     var n = A.n, locks = g_dgrid.locks[axis], i;
@@ -2694,6 +2708,77 @@
     document.attachEvent("onclick", onDocumentClickForRefresh);
   }
 
+  // ── Enter doesn't OK the dialog ───────────────────────────────────────
+  // VCarve's host presses the default button (ButtonOK) on Enter. In a text box
+  // or a dropdown, Enter is cancelled where the host would act (keydown /
+  // keypress) and works like Tab instead: on keyup - after the box's own keyup,
+  // where the calculator computes it and runs its onchange - focus moves to the
+  // next visible text box / dropdown, its text selected. On a checkbox Enter just
+  // does nothing; on a button (OK, Cancel, Space Evenly, ...) it still presses it.
+  // Trial (user, 11/29/2026) - to undo, delete this block.    -- by Claude 11/29/2026
+  function enterTarget(ev) {
+    var el = ev ? (ev.target || ev.srcElement) : null;
+    if (!el || !el.tagName) { return null; }
+    var tag = el.tagName.toUpperCase(), type = (el.type || "").toLowerCase();
+    if (tag === "SELECT") { return el; }
+    if (tag === "INPUT" && type !== "button" && type !== "submit" && type !== "reset" && type !== "image" && type !== "hidden") { return el; }
+    return null;
+  }
+
+  function isTextBox(el) {
+    var tag = el.tagName.toUpperCase(), type = (el.type || "").toLowerCase();
+    return tag === "SELECT" || (tag === "INPUT" && (type === "text" || type === "number" || type === ""));
+  }
+
+  function onEnterKeyDown(e) {
+    var ev = e || window.event;
+    var code = ev ? (ev.keyCode || ev.which) : 0;
+    if (code !== 13 || !enterTarget(ev)) { return true; }
+    if (ev.preventDefault) { ev.preventDefault(); }
+    if (ev.stopPropagation) { ev.stopPropagation(); }
+    ev.returnValue = false;
+    ev.cancelBubble = true;
+    return false;
+  }
+
+  // the next visible, enabled text box / dropdown after `el`, in page order
+  function nextTextBox(el) {
+    var all = document.getElementsByTagName("*"), seen = false, i, n;
+    for (i = 0; i < all.length; i++) {
+      n = all[i];
+      if (n === el) { seen = true; continue; }
+      if (!seen || !n.tagName || !isTextBox(n)) { continue; }
+      if (n.disabled || n.readOnly || !(n.offsetWidth > 0 && n.offsetHeight > 0)) { continue; }
+      return n;
+    }
+    return null;
+  }
+
+  function onEnterKeyUp(e) {
+    var ev = e || window.event;
+    var code = ev ? (ev.keyCode || ev.which) : 0;
+    var el = (code === 13) ? enterTarget(ev) : null;
+    if (!el || !isTextBox(el)) { return true; }
+    var next = nextTextBox(el);
+    if (next) {
+      try {
+        next.focus();
+        if (next.select && next.tagName.toUpperCase() === "INPUT") { next.select(); }
+      } catch (eFocus) { /* hidden meanwhile - stay put */ }
+    }
+    return true;
+  }
+
+  if (document.addEventListener) {
+    document.addEventListener("keydown", onEnterKeyDown, true);
+    document.addEventListener("keypress", onEnterKeyDown, true);
+    document.addEventListener("keyup", onEnterKeyUp, false);
+  } else if (document.attachEvent) {
+    document.attachEvent("onkeydown", onEnterKeyDown);
+    document.attachEvent("onkeypress", onEnterKeyDown);
+    document.attachEvent("onkeyup", onEnterKeyUp);
+  }
+
   // ===========================================================================
   // Field calculator -- by Claude 11/1/2026
   //
@@ -3013,6 +3098,16 @@
       return true;
     };
 
+    // What the field held when it got focus, so Enter only counts as a change when
+    // something was typed (Enter now moves on to the next field - see onEnterKeyUp -
+    // and an untouched divider Space box must not become fixed). -- by Claude 11/29/2026
+    var previousFocus = el.onfocus;
+    el.onfocus = function () {
+      this.calcFocusValue = this.value;
+      if (previousFocus) { return previousFocus.call(this); }
+      return true;
+    };
+
     // "=" or Enter computes straight away instead of waiting for focus to leave,
     // then runs the field's own onchange so the live validation keeps up.
     var previousKeyUp = el.onkeyup;
@@ -3020,7 +3115,10 @@
       var ev = e || window.event;
       var code = ev ? (ev.keyCode || ev.which) : 0;
       if (code === 13 || code === 187 || code === 61) {
-        if (calcEvaluateField(this) && this.onchange) { this.onchange(); }
+        var computed = calcEvaluateField(this);
+        var changed = (code !== 13) || (this.value !== this.calcFocusValue);   // Enter: only after typing -- by Claude 11/29/2026
+        if (computed && changed && this.onchange) { this.onchange(); }
+        if (code === 13) { this.calcFocusValue = this.value; }
       }
       if (previousKeyUp) { return previousKeyUp.call(this, ev); }
       return true;

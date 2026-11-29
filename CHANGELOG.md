@@ -18,6 +18,12 @@ Branch `users/hardiagithub/collapsible-sections`, after `0177c04`.
 - **Columns 1 (or 0) allowed with a single row: no dividers**
   Rows 1 x Columns 1 no longer forces one of them back to 2. It makes no dividers - the same as unticking Dividers - while the box stays ticked and the counts, spaces and Direction are kept, so raising Rows or Columns again picks up where it was. In Lua a computed `DividersCreated(options)` (Dividers ticked and Rows or Columns over 1; `options.createDividers`) replaces `makeDividers` where dividers are counted and validated, instead of changing that logic. The Rows / Columns boxes now go to Lua (`dividerGridRows` / `dividerGridCols`, saved in the registry and Export / Import), so a 1 x 1 grid comes back as 1 x 1. Folded, the title reads "1x1, no dividers".
 
+- **Enter no longer OKs the dialog** (trial, to be tested in VCarve)
+  VCarve presses the default button (`ButtonOK`) on Enter. In a text box or dropdown, Enter is now cancelled at keydown / keypress and works like Tab: the box is computed as before, then focus moves to the next visible text box / dropdown with its text selected. On a checkbox Enter does nothing; on a button (OK, Cancel, Space Evenly, ...) it still presses it. Whether VCarve's host lets the page cancel the key needs testing there. To undo, delete the "Enter doesn't OK the dialog" block (`onEnterKeyDown` / `onEnterKeyUp`).
+
+- **Divider Space boxes: only typing fixes a size**
+  Tab, Shift, the arrows etc. released in a Space box (e.g. the box just tabbed into) marked it as a typed, fixed (bold) size; they are now ignored (`isNonTypingKey`). The calculator's Enter only counts as a change when the value differs from what the box held when it got focus, so Enter in an untouched box doesn't fix it either.
+
 - **No remaining-space text under the divider grid**
   "Space behind divider N ..." / "Space after along divider N ..." and Spacing mode's "N dividers, gaps of ..." are gone - the last row / column box and the grid show that. The two lines under the grid now only appear for a message: Lua's divider errors, "The dividers don't fit", no divider fitting the minimum gap, or the 50-divider cap; empty, they take no room (`setDividerInfo`, `divider-info-empty`) - the section is 32 px shorter.
 
