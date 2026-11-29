@@ -108,11 +108,15 @@
     table.dgrid td { padding: 0; font-size: 1px; line-height: 1px; }
     table.dgrid td.dgrid-cell { background-color: #f3ead7; }
     table.dgrid td.dgrid-wall, table.dgrid td.dgrid-div { background-color: #8a6a3a; }
-    table.dgrid td.dgrid-lab { font-size: 12px; line-height: 14px; padding: 1px 3px; text-align: center; vertical-align: middle; white-space: nowrap; }
-    table.dgrid td.dgrid-lab input { width: 52px; padding-right: 0; font-size: 12px; }
-    table.dgrid td.dgrid-rest { font-style: italic; opacity: 0.8; }
-    table.dgrid td.dgrid-lab input.dgrid-fixed { font-weight: bold; background-color: #e2ecfa; }   /* fixed by typing -- by Claude 11/29/2026 (hardi) */
-    body.dark-mode table.dgrid td.dgrid-lab input.dgrid-fixed { background-color: #2c3c55; }
+    /* Size boxes beside the drawing: their own strips (floats / normal flow), so the drawing itself
+       stays exactly to scale.                         -- by Claude 11/29/2026 (hardi) */
+    div.dgrid-lab { width: 58px; height: 22px; overflow: visible; font-size: 12px; line-height: 20px; text-align: center; white-space: nowrap; }
+    div.dgrid-lab input { width: 52px; padding-right: 0; font-size: 12px; margin: 0; }
+    div.dgrid-rest { font-style: italic; opacity: 0.8; }
+    div.dgrid-lab input.dgrid-fixed { font-weight: bold; background-color: #e2ecfa; }   /* fixed by typing -- by Claude 11/29/2026 (hardi) */
+    body.dark-mode div.dgrid-lab input.dgrid-fixed { background-color: #2c3c55; }
+    div.dgrid-sp { overflow: hidden; font-size: 1px; line-height: 1px; }
+    table.dgrid-inner td { vertical-align: top; padding: 0; }
     body.dark-mode table.dgrid td.dgrid-cell { background-color: #3a352c; }
     body.dark-mode table.dgrid td.dgrid-wall, body.dark-mode table.dgrid td.dgrid-div { background-color: #b08a50; }
     /* placeholder in the isometric view until its first drawing -- by Claude 11/26/2026 */
@@ -1975,6 +1979,9 @@
   // Size of the grid drawing: 1 = full size (about 440 x 300 px), 0.5 = half -
   // trying half size (user, 11/28/2026); set back to 1 to undo. -- by Claude 11/28/2026
   var DGRID_SCALE = 0.5;
+  // The drawing is fitted into this size, exactly to scale (since 11/29/2026; the
+  // size boxes sit beside it, not in it).               -- by Claude 11/29/2026 (hardi)
+  var DGRID_MAX_W = 400, DGRID_MAX_H = 300;
   // lastRows / lastCols: the Rows / Columns the spaces were last laid out for
   // (null until known), so a change is caught however it arrives. struct: the
   // grid's current shape - only a new one rebuilds the table. -- by Claude 11/28/2026
@@ -2227,24 +2234,21 @@
     var n = dividerAcrossOn() ? lay.n : 0, m = dividerAlongOn() ? alay.n : 0;
     var rowsS = dividerGridSizes(lay, n), colsS = dividerGridSizes(alay, m);
     var D = Math.max(lay.dt.inside, 1e-6), W = Math.max(alay.dt.inside, 1e-6);
-    // about 440 x 300 px at most (times DGRID_SCALE); a column is never narrower
-    // than its box (58 px), so only then is the drawing off scale
-    var s = Math.min(440 / W, 300 / D) * DGRID_SCALE;
-    // Each direction on its own scale when needed: if the narrowest column would
-    // come out narrower than its box (58 px), the widths are stretched until it
-    // fits (up to about 600 px across) - otherwise every column sat on the 58 px
-    // floor and typing a width changed nothing in the drawing. The same for the
-    // rows (24 px, up to about 400 px). Within a direction the sizes stay in
-    // proportion.                                        -- by Claude 11/29/2026 (hardi)
-    var minOf = function (a) { var v = Infinity, q; for (q = 0; q < a.length; q++) { if (a[q] > 1e-6 && a[q] < v) { v = a[q]; } } return v; };
-    var sx = s, sy = s, mc = minOf(colsS), mr = minOf(rowsS);
-    if (isFinite(mc) && mc * sx < 58) { sx = Math.max(s, Math.min(58 / mc, 600 / W)); }
-    if (isFinite(mr) && mr * sy < 24) { sy = Math.max(s, Math.min(24 / mr, 400 / D)); }
+    // The drawing is exactly to scale: one scale for width and depth, fitted into
+    // about DGRID_MAX_W x DGRID_MAX_H px, every column and row as wide as its size.
+    // The size boxes are not part of the drawing any more: they sit in a strip
+    // over it (columns) and one to its left (rows), each as close to the middle
+    // of its column / row as it can get; where two would overlap they are pushed
+    // apart, and a short pointer shows which column / row a box belongs to only
+    // by its position. Floats and normal flow only (IE7 zoom).
+    //                                                     -- by Claude 11/29/2026 (hardi)
+    var s = Math.min(DGRID_MAX_W / W, DGRID_MAX_H / D);
     var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t;
     if (sig === g_dgrid.sig) { return; }
     g_dgrid.sig = sig;
 
     var r, c, k;
+    var BW = 58, BH = 22, GAP = 2, RSW = 64;          // box size, gap between boxes, width of the rows strip
     var struct = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing;
     if (struct !== g_dgrid.struct || !document.getElementById("dgHw0")) {
       g_dgrid.struct = struct;
@@ -2258,12 +2262,11 @@
       }
       var H = [], kinds = [], li = 0;
       var cell = function (cls, cid) {
-        H.push('<td' + (cls ? ' class="' + cls + '"' : '') + (cid ? ' id="' + cid + '"' : '') + '>' + (cls === "dgrid-lab" || cls === "dgrid-lab dgrid-rest" ? '' : '&nbsp;') + '</td>');
+        H.push('<td' + (cls ? ' class="' + cls + '"' : '') + (cid ? ' id="' + cid + '"' : '') + '>&nbsp;</td>');
       };
       // one table row across: the left wall cell carries the row's height
-      var line = function (kind, cls, labId, labCls) {
+      var line = function (kind, cls) {
         H.push('<tr>');
-        cell(labCls || "dgrid-lab", labId);
         cell("dgrid-wall", "dgL" + li);
         kinds.push(kind);
         li++;
@@ -2274,27 +2277,43 @@
         cell("dgrid-wall");
         H.push('</tr>');
       };
+      var colRest = (alay.spacing || m === 0), rowRest = (lay.spacing || n === 0);
+      H.push('<table class="dgrid-inner" cellpadding="0" cellspacing="0" border="0"><tr><td colspan="2">');
+      // columns strip: spacer, box, spacer, box ... Left to Right
+      H.push('<div id="dgColStrip">');
+      for (c = 0; c <= m; c++) {
+        H.push('<div class="dgrid-sp" id="dgCs' + c + '" style="float: left; width: 0; height: ' + BH + 'px;"></div>');
+        H.push('<div class="dgrid-lab' + (colRest ? ' dgrid-rest' : '') + '" id="dgHc' + c + '" style="float: left;"></div>');
+      }
+      H.push('<div class="dgrid-sp" style="clear: both; height: 2px;"></div></div>');
+      H.push('</td></tr><tr><td style="width: ' + RSW + 'px;">');
+      // rows strip: spacer, box ... Back to Front
+      H.push('<div id="dgRowStrip" style="width: ' + RSW + 'px;">');
+      for (r = n; r >= 0; r--) {
+        H.push('<div class="dgrid-sp" id="dgRs' + r + '" style="height: 0; display: none;"></div>');
+        H.push('<div class="dgrid-lab' + (rowRest ? ' dgrid-rest' : '') + '" id="dgR' + r + '"></div>');
+      }
+      H.push('</div></td><td>');
       H.push('<table class="dgrid" cellpadding="0" cellspacing="0"><tbody>');
-      // header: each column's width (Left to Right) - these cells set the widths
+      // first row: carries the column widths, 1 px high
       H.push('<tr>');
-      cell("dgrid-lab");
       cell("", "dgHw0");
       for (c = 0; c <= m; c++) {
-        cell((alay.spacing || m === 0) ? "dgrid-lab dgrid-rest" : "dgrid-lab", "dgHc" + c);   // the last one a box too -- by Claude 11/29/2026 (hardi)
+        cell("", "dgCw" + c);
         if (c < m) { cell("", "dgHd" + c); }
       }
       cell("", "dgHw1");
       H.push('</tr>');
       line("w", "dgrid-wall");                         // Back
       for (r = n; r >= 0; r--) {                       // Back row first, Front row last
-        line(r, "dgrid-cell", "dgR" + r, (lay.spacing || n === 0) ? "dgrid-lab dgrid-rest" : "dgrid-lab");
+        line(r, "dgrid-cell");
         if (r > 0) { line("d", "dgrid-div"); }         // the across divider in front of it
       }
       line("w", "dgrid-wall");                         // Front
-      H.push('</tbody></table>');
+      H.push('</tbody></table></td></tr></table>');
       box.innerHTML = H.join("");
       g_dgrid.rowKinds = kinds;
-      // the Space boxes into their cells (Count mode); the rest show text
+      // the Space boxes into their places (Count mode); the rest show text
       for (c = 0; c < m && !alay.spacing; c++) {
         var cf = document.getElementById("DividerAlongSpace" + (c + 1) + "Field");
         if (cf) { document.getElementById("dgHc" + c).appendChild(cf); }
@@ -2310,25 +2329,90 @@
       restoreFocus(keep);
     }
 
-    // sizes and labels, in place
-    var px = function (v, min, sc) { var p = Math.round(v * (sc || s)); return Math.max(min, isFinite(p) ? p : min); };
-    var divPx = Math.max(2, Math.round(lay.dt.td * s)), wallPx = Math.max(3, Math.round(lay.dt.t * s));
-    var setW = function (cid, v) { var e = document.getElementById(cid), t = v + "px"; if (e && e.style.width !== t) { e.style.width = t; } };
-    var setH = function (e, v) { var t = v + "px"; if (e && e.style.height !== t) { e.style.height = t; } };
-    var setText = function (cid, v) { var e = document.getElementById(cid), t = dividerGridFmt(v); if (e && e.innerHTML !== t) { e.innerHTML = t; } };
-    setW("dgHw0", wallPx);
-    setW("dgHw1", wallPx);
+    // Pixel sizes from the running total, so rounding never adds up: the drawing
+    // is as wide as the box and every part where it belongs.
+    var segPx = function (mm) {
+      var out = [], cum = 0, prev = 0, q, nx;
+      for (q = 0; q < mm.length; q++) {
+        cum += isFinite(mm[q]) && mm[q] > 0 ? mm[q] : 0;
+        nx = Math.round(cum * s);
+        out.push(Math.max(1, nx - prev));
+        prev = Math.max(nx, prev + 1);
+      }
+      return out;
+    };
+    var t = lay.dt.t, td = lay.dt.td;
+    var xmm = [t], ymm = [t];
+    for (c = 0; c <= m; c++) { xmm.push(colsS[c]); if (c < m) { xmm.push(td); } }
+    xmm.push(t);
+    for (r = n; r >= 0; r--) { ymm.push(rowsS[r]); if (r > 0) { ymm.push(td); } }
+    ymm.push(t);
+    var xpx = segPx(xmm), ypx = segPx(ymm);
+
+    // Boxes on a line: each as near its wanted start as it can, none overlapping,
+    // all within lo .. hi. Returns the starts.
+    var placeBoxes = function (want, size, lo, hi) {
+      var out = [], q, cnt = want.length;
+      for (q = 0; q < cnt; q++) { out.push(Math.max(want[q], lo, q ? out[q - 1] + size + GAP : lo)); }
+      for (q = cnt - 1; q >= 0; q--) { out[q] = Math.min(out[q], q < cnt - 1 ? out[q + 1] - size - GAP : hi - size); }
+      for (q = 0; q < cnt; q++) { out[q] = Math.max(out[q], lo, q ? out[q - 1] + size + GAP : lo); }
+      return out;
+    };
+
+    var setW = function (e, v) { var tt = v + "px"; if (e && e.style.width !== tt) { e.style.width = tt; } };
+    var setH = function (e, v) { var tt = v + "px"; if (e && e.style.height !== tt) { e.style.height = tt; } };
+    var setText = function (cid, v) { var e = document.getElementById(cid), tt = dividerGridFmt(v); if (e && e.innerHTML !== tt) { e.innerHTML = tt; } };
+
+    // the drawing: column widths on the first row, row heights on the left wall
+    var gridW = 0, gridH = 0, xi = 0;
+    for (k = 0; k < xpx.length; k++) { gridW += xpx[k]; }
+    for (k = 0; k < ypx.length; k++) { gridH += ypx[k]; }
+    setW(document.getElementById("dgHw0"), xpx[xi++]);
+    var colMid = [], x = xpx[0];
     for (c = 0; c <= m; c++) {
-      setW("dgHc" + c, px(colsS[c], 58, sx));
-      if (c < m) { setW("dgHd" + c, divPx); }
+      setW(document.getElementById("dgCw" + c), xpx[xi]);
+      colMid.push(x + xpx[xi] / 2);
+      x += xpx[xi++];
+      if (c < m) { setW(document.getElementById("dgHd" + c), xpx[xi]); x += xpx[xi++]; }
+    }
+    setW(document.getElementById("dgHw1"), xpx[xi]);
+    var rowMid = {}, y = 0, yi = 0;
+    for (k = 0; k < g_dgrid.rowKinds.length; k++) {
+      var kind = g_dgrid.rowKinds[k];
+      var hh = ypx[yi++];
+      setH(document.getElementById("dgL" + k), hh);
+      if (kind !== "w" && kind !== "d") { rowMid[kind] = y + hh / 2; }
+      y += hh;
+    }
+
+    // columns strip: lo = over the rows strip, hi = a little past the drawing
+    var want = [];
+    for (c = 0; c <= m; c++) { want.push(RSW + colMid[c] - BW / 2); }
+    var cx = placeBoxes(want, BW, 0, RSW + gridW + 40), endX = 0;
+    for (c = 0; c <= m; c++) {
+      setW(document.getElementById("dgCs" + c), Math.round(cx[c] - endX));
+      endX = Math.round(cx[c]) + BW;
+    }
+    setW(document.getElementById("dgColStrip"), endX + 4);
+    // rows strip: from the top of the drawing to a little below it
+    want = [];
+    for (r = n; r >= 0; r--) { want.push(1 + rowMid[r] - BH / 2); }
+    var ry = placeBoxes(want, BH, 0, gridH + 30), endY = 0, sp, gap;
+    for (r = n, k = 0; r >= 0; r--, k++) {
+      sp = document.getElementById("dgRs" + r);
+      gap = Math.round(ry[k] - endY);
+      if (sp) {
+        if (gap >= 1) { setH(sp, gap); if (sp.style.display !== "") { sp.style.display = ""; } }
+        else if (sp.style.display !== "none") { sp.style.display = "none"; }
+      }
+      endY = Math.round(ry[k]) + BH;
+    }
+
+    for (c = 0; c <= m; c++) {
       if (alay.spacing || (c === m && m === 0)) { setText("dgHc" + c, colsS[c]); }
     }
     if (m > 0 && !alay.spacing) { dgSetRest("DividerAlongSpaceRestField", colsS[m]); }
     if (n > 0 && !lay.spacing) { dgSetRest("DividerSpaceRestField", rowsS[n]); }
-    for (k = 0; k < g_dgrid.rowKinds.length; k++) {
-      var kind = g_dgrid.rowKinds[k];
-      setH(document.getElementById("dgL" + k), kind === "w" ? wallPx : (kind === "d" ? divPx : px(rowsS[kind], 24, sy)));
-    }
     for (r = 0; r <= n; r++) {
       if (lay.spacing || (r === n && n === 0)) { setText("dgR" + r, rowsS[r]); }
     }

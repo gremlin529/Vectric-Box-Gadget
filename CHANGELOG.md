@@ -6,6 +6,9 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/hardiagithub/collapsible-sections`, after `0177c04`.
 
+- **Divider grid exactly to scale**
+  The drawing has one scale for width and depth, fitted into about 400 x 300 px, and every column and row is as wide as its size - also a 10 mm compartment next to a 90 mm one. The size boxes are no longer part of the drawing: the column boxes sit in a strip above it, the row boxes in a strip to its left, each as close to the middle of its column / row as it can get. Where two would overlap (very narrow compartments) they are pushed apart, in order. This replaces the separate width / height scales and the 58 px / 24 px minimum sizes below.
+
 - **Divider grid to scale again at half size**
   With `DGRID_SCALE = 0.5` every column came out narrower than its box and was clamped to the same 58 px, so typing a width changed nothing in the drawing. Now each direction gets its own scale when needed: the widths are stretched until the narrowest column fits its box (at most about 600 px across), the same for the rows (24 px, about 400 px). Within a direction the sizes stay in proportion.
 
