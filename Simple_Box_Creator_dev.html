@@ -111,6 +111,8 @@
     table.dgrid td.dgrid-lab { font-size: 12px; line-height: 14px; padding: 1px 3px; text-align: center; vertical-align: middle; white-space: nowrap; }
     table.dgrid td.dgrid-lab input { width: 52px; padding-right: 0; font-size: 12px; }
     table.dgrid td.dgrid-rest { font-style: italic; opacity: 0.8; }
+    table.dgrid td.dgrid-lab input.dgrid-fixed { font-weight: bold; background-color: #e2ecfa; }   /* fixed by typing -- by Claude 11/29/2026 (hardi) */
+    body.dark-mode table.dgrid td.dgrid-lab input.dgrid-fixed { background-color: #2c3c55; }
     body.dark-mode table.dgrid td.dgrid-cell { background-color: #3a352c; }
     body.dark-mode table.dgrid td.dgrid-wall, body.dark-mode table.dgrid td.dgrid-div { background-color: #b08a50; }
     /* placeholder in the isometric view until its first drawing -- by Claude 11/26/2026 */
@@ -401,14 +403,14 @@
              moved in here when the page starts (initDividerGrid), the Space boxes into
              the grid. Rows / Columns are not read by Lua: they set the hidden count
              boxes and the Direction.                    -- by Claude 11/28/2026 (hardi) -->
-        <div class="dgrid-caption">Top view - Back at the top, Front at the bottom, Left on the left. The last row and column take what is left.</div>
+        <div class="dgrid-caption">Top view - Back at the top, Front at the bottom, Left on the left. Type any size: it stays fixed (bold) and a free neighbour takes up the rest. Empty a box to free it.</div>
         <!-- Columns over the drawing (they go across), Rows to its left (they go up
              it): a layout table, IE7-safe.             -- by Claude 11/28/2026 (hardi) -->
         <table class="dgrid-layout" cellpadding="0" cellspacing="0" border="0">
           <tr>
             <td></td>
             <td class="dgrid-colctl"><div class="field-row dgrid-head" id="DividerGridHead"><!--
-              --><label for="DividerGridColsField" class="divider-label" title="Compartments from Left to Right. 1 = no dividers along the depth.">Columns</label><span id="DividerColsCtl"></span><input type="text" id="DividerGridColsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Left to Right (1 to 51). 1 = no dividers along the depth. Changing this spaces them evenly." onchange="onDividerGridCountChanged('cols')"/><span id="DividerColsCtl2"></span>
+              --><label for="DividerGridColsField" class="divider-label" title="Compartments from Left to Right. 1 = no dividers along the depth.">Columns</label><span id="DividerColsCtl"></span><input type="text" id="DividerGridColsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Left to Right (1 to 51). 1 = no dividers along the depth. Changing this spaces them evenly." onkeyup="onDividerGridCountTyped('cols')" onchange="onDividerGridCountChanged('cols')"/><span id="DividerColsCtl2"></span>
             </div></td>
           </tr>
           <tr>
@@ -418,7 +420,7 @@
                    its own default font, far too big when zoomed). -- by Claude 11/28/2026 -->
               <div class="dgrid-rowctl-item field-row"><label for="DividerGridRowsField" class="dgrid-rowlabel" title="Compartments from Front to Back. 1 = no dividers across the width.">Rows</label></div>
               <div class="dgrid-rowctl-item field-row" id="DividerRowsCtl"></div>
-              <div class="dgrid-rowctl-item field-row"><input type="text" id="DividerGridRowsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Front to Back (1 to 51). 1 = no dividers across the width. Changing this spaces them evenly." onchange="onDividerGridCountChanged('rows')"/></div>
+              <div class="dgrid-rowctl-item field-row"><input type="text" id="DividerGridRowsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Front to Back (1 to 51). 1 = no dividers across the width. Changing this spaces them evenly." onkeyup="onDividerGridCountTyped('rows')" onchange="onDividerGridCountChanged('rows')"/></div>
               <div class="dgrid-rowctl-item field-row" id="DividerRowsCtl2"></div>
             </td>
             <td class="dgrid-boxcell"><div id="DividerGridBox"></div></td>
@@ -436,12 +438,15 @@
                 tip = (k === 1) ? "Clear gap from Front's inside face to divider 1" : ("Clear gap from divider " + (k - 1) + " to divider " + k);
                 html.push('<div class="divider-space" id="DividerSpaceRow' + k + '"' + (k > 1 ? ' style="display: none;"' : '') + '>' +
                   '<div class="field-row" title="' + tip + '"><label for="DividerSpace' + k + 'Field" class="divider-label">Space ' + k + '</label>' +
-                  '<input type="number" class="calcfield" step="any" id="DividerSpace' + k + 'Field" placeholder="Space" onkeyup="updateDividerInfo()" onchange="onDividerFieldChanged()"/></div></div>');
+                  '<input type="number" class="calcfield" step="any" id="DividerSpace' + k + 'Field" placeholder="Space" onkeyup="onDividerSlotTyped(0, ' + (k - 1) + ', false)" onchange="onDividerSlotTyped(0, ' + (k - 1) + ', true)"/></div></div>');
               }
               document.write(html.join(""));
             })();
           </script>
         </div>
+        <!-- The last row's / column's size, typed like the others: not read by Lua (it
+             follows from the Space boxes) - moved into the grid. -- by Claude 11/29/2026 (hardi) -->
+        <div style="display: none;"><input type="number" class="calcfield" step="any" id="DividerSpaceRestField" onkeyup="onDividerSlotTyped(0, -1, false)" onchange="onDividerSlotTyped(0, -1, true)"/><input type="number" class="calcfield" step="any" id="DividerAlongSpaceRestField" onkeyup="onDividerSlotTyped(1, -1, false)" onchange="onDividerSlotTyped(1, -1, true)"/></div>
         <div class="divider-info" id="DividerInfoText"></div>
         <!-- Along dividers (Direction Along / Both): their own Count / Spacing, Space
              Evenly and Space boxes, the same as the across ones above. Spaced from
@@ -463,7 +468,7 @@
                   tip = (k === 1) ? "Clear gap from Left's inside face to along divider 1" : ("Clear gap from along divider " + (k - 1) + " to along divider " + k);
                   html.push('<div class="divider-space" id="DividerAlongSpaceRow' + k + '"' + (k > 1 ? ' style="display: none;"' : '') + '>' +
                     '<div class="field-row" title="' + tip + '"><label for="DividerAlongSpace' + k + 'Field" class="divider-label">Space ' + k + '</label>' +
-                    '<input type="number" class="calcfield" step="any" id="DividerAlongSpace' + k + 'Field" placeholder="Space" onkeyup="updateDividerInfo()" onchange="onDividerFieldChanged()"/></div></div>');
+                    '<input type="number" class="calcfield" step="any" id="DividerAlongSpace' + k + 'Field" placeholder="Space" onkeyup="onDividerSlotTyped(1, ' + (k - 1) + ', false)" onchange="onDividerSlotTyped(1, ' + (k - 1) + ', true)"/></div></div>');
                 }
                 document.write(html.join(""));
               })();
@@ -1747,6 +1752,9 @@
     var makeDividers = document.getElementById("MakeDividers");
     if (makeDividers && !makeDividers.checked) { return; }
     if (dividerAlongOn()) { updateDividerAlongInfo(); }   // by Claude 11/27/2026 (hardi)
+    // the grid follows a size as it is typed (Space boxes' onkeyup): with the same
+    // shape it only resizes in place, nothing is moved -- by Claude 11/29/2026 (hardi)
+    if (g_dgrid.inited) { renderDividerGrid(); dgShowLocks(); }   // not before initDividerGrid has noted the boxes' homes
     updateDividerSpaceFlags();
     var errEl = document.getElementById("InvalidDividers");
     var err = errEl ? errEl.value : "";
@@ -1794,6 +1802,7 @@
     if (even < 0) { even = 0; }
     var text = calcFormat(Math.floor(even * 1000) / 1000);
     for (var k = 1; k <= MAX_DIVIDERS; k++) { setFieldText(prefix + k + "Field", text); }
+    g_dgrid.locks[prefix === "DividerAlongSpace" ? 1 : 0] = {};   // evenly again: nothing fixed -- by Claude 11/29/2026 (hardi)
   }
 
   function dividerSpaceEvenly() {
@@ -1969,7 +1978,97 @@
   // lastRows / lastCols: the Rows / Columns the spaces were last laid out for
   // (null until known), so a change is caught however it arrives. struct: the
   // grid's current shape - only a new one rebuilds the table. -- by Claude 11/28/2026
-  var g_dgrid = { inited: false, sig: null, homes: {}, lastRows: null, lastCols: null, struct: null, rowKinds: [] };
+  var g_dgrid = { inited: false, sig: null, homes: {}, lastRows: null, lastCols: null, struct: null, rowKinds: [],
+                  locks: [{}, {}], lockN: 0 };   // fixed sizes per axis (0 rows, 1 columns): slot -> when -- by Claude 11/29/2026 (hardi)
+
+  // ── Fixing sizes (as in CaseWorks' sketch) ──
+  // Every row / column size can be typed, the last one too. What is typed stays
+  // fixed (bold); the difference goes to a free one - the nearest, else the one
+  // fixed longest ago, which is then free. Emptying a box frees it: it takes what
+  // the others leave. Only the Space boxes go to Lua - the last size follows from
+  // them. Count mode only; evenly spacing (count, Space Evenly) frees them all.
+  //                                                        -- by Claude 11/29/2026 (hardi)
+  function dgAxis(axis) {
+    var lay = axis ? dividerAlongLayout() : dividerLayout();
+    if (!lay || lay.spacing || lay.n < 1 || (axis ? !dividerAlongOn() : !dividerAcrossOn())) { return null; }
+    return { lay: lay, n: lay.n, prefix: axis ? "DividerAlongSpace" : "DividerSpace",
+             rest: axis ? "DividerAlongSpaceRestField" : "DividerSpaceRestField" };
+  }
+
+  function dgSlotField(A, i) {
+    return document.getElementById(i >= A.n ? A.rest : A.prefix + (i + 1) + "Field");
+  }
+
+  function dgFmt(v) { return calcFormat(Math.round(v * 1000) / 1000); }
+
+  // the last size's box, unless it is being typed in
+  function dgSetRest(id, v) {
+    var el = document.getElementById(id), active = null;
+    try { active = document.activeElement; } catch (e) { active = null; }
+    if (el && el !== active) { var t = isFinite(v) ? dgFmt(v) : ""; if (el.value !== t) { el.value = t; } }
+  }
+
+  function onDividerSlotTyped(axis, slot, final) {
+    var A = dgAxis(axis);
+    if (!A) { if (final) { onDividerFieldChanged(); } else { updateDividerInfo(); } return; }
+    var n = A.n, locks = g_dgrid.locks[axis], i;
+    if (slot < 0 || slot > n) { slot = n; }
+    var el = dgSlotField(A, slot);
+    if (!el) { return; }
+    var sizes = dividerGridSizes(A.lay, n);
+    var free = A.lay.dt.inside - n * A.lay.dt.td;
+    var raw = calcTrim(el.value), give = -1, sum, v;
+    if (raw === "") {
+      if (!final) { updateDividerInfo(); return; }
+      delete locks[slot];          // emptied: free again, it takes what the others leave
+      give = slot;
+    } else {
+      v = g_calcPlainNumber.test(raw) ? parseFloat(raw) : NaN;
+      if (!(v >= 0)) { if (final) { onDividerFieldChanged(); } else { updateDividerInfo(); } return; }   // half typed / an expression not yet computed
+      sizes[slot] = v;
+      locks[slot] = ++g_dgrid.lockN;
+      var bestKey = null, key;
+      for (i = 0; i <= n; i++) {   // free ones first, nearest first (ties: the one after); else fixed longest ago
+        if (i === slot) { continue; }
+        key = locks[i] ? [1, locks[i], 0] : [0, 0, Math.abs(i - slot) + (i < slot ? 0.5 : 0)];
+        if (bestKey === null || key[0] < bestKey[0] || (key[0] === bestKey[0] && (key[1] < bestKey[1] || (key[1] === bestKey[1] && key[2] < bestKey[2])))) {
+          bestKey = key; give = i;
+        }
+      }
+      if (give < 0) { return; }
+      delete locks[give];
+    }
+    sum = 0;
+    for (i = 0; i <= n; i++) { if (i !== give) { sum += isFinite(sizes[i]) ? sizes[i] : 0; } }
+    sizes[give] = free - sum;
+    // the Space boxes Lua reads (not the one being typed in); the last size follows
+    for (i = 0; i < n; i++) {
+      if (i !== slot || (final && raw === "")) { setFieldText(A.prefix + (i + 1) + "Field", dgFmt(sizes[i])); }
+    }
+    if (final || slot !== n) {
+      var restEl = document.getElementById(A.rest);
+      if (restEl) { var t = dgFmt(sizes[n]); if (restEl.value !== t) { restEl.value = t; } }
+    }
+    syncDividerSpacesList();
+    updateDividerInfo();
+    if (final) { onGeometryFieldChanged(); }
+  }
+
+  // bold the fixed boxes
+  function dgShowLocks() {
+    var axis, i, A, el, cls, on;
+    for (axis = 0; axis < 2; axis++) {
+      A = dgAxis(axis);
+      if (!A) { continue; }
+      for (i = 0; i <= A.n; i++) {
+        el = dgSlotField(A, i);
+        if (!el) { continue; }
+        on = !!g_dgrid.locks[axis][i];
+        cls = el.className.replace(/\s*dgrid-fixed/g, "") + (on ? " dgrid-fixed" : "");
+        if (el.className !== cls) { el.className = cls; }
+      }
+    }
+  }
 
   function setSelectValue(id, value) {
     var el = document.getElementById(id), i;
@@ -2020,6 +2119,10 @@
       el = document.getElementById("DividerSpace" + k + "Field");
       if (el) { g_dgrid.homes[el.id] = el.parentNode; }
       el = document.getElementById("DividerAlongSpace" + k + "Field");
+      if (el) { g_dgrid.homes[el.id] = el.parentNode; }
+    }
+    for (k = 0; k < 2; k++) {   // the last row's / column's box -- by Claude 11/29/2026 (hardi)
+      el = document.getElementById(k ? "DividerAlongSpaceRestField" : "DividerSpaceRestField");
       if (el) { g_dgrid.homes[el.id] = el.parentNode; }
     }
     dividerGridFromLua();
@@ -2073,6 +2176,21 @@
     onGeometryFieldChanged();
   }
 
+  // Rows or Columns as they are typed: redraw the grid at once when the box holds
+  // a usable count, without touching the box (it may be half typed) or asking Lua -
+  // onchange (Tab / leaving the box) still does both. -- by Claude 11/29/2026 (hardi)
+  function onDividerGridCountTyped(which) {
+    var id = (which === "cols") ? "DividerGridColsField" : "DividerGridRowsField";
+    var other = (which === "cols") ? "DividerGridRowsField" : "DividerGridColsField";
+    var el = document.getElementById(id);
+    var n = el ? parseInt(el.value, 10) : NaN;
+    if (!isFinite(n) || n < 1 || n > MAX_GRID || String(n) !== el.value) { return; }
+    if (n < 2 && gridCount(other) < 2) { return; }
+    // a "1" that Spacing mode would turn into "2" may be the start of "12": wait
+    if (n < 2 && ((which === "cols") ? dividerAlongSpacingMode() : dividerSpacingMode())) { return; }
+    updateDividerSection();
+  }
+
   // n + 1 sizes for one axis: the n gaps, then what is left after the last divider
   function dividerGridSizes(L, n) {
     var out = [], used = 0, k, g;
@@ -2112,6 +2230,16 @@
     // about 440 x 300 px at most (times DGRID_SCALE); a column is never narrower
     // than its box (58 px), so only then is the drawing off scale
     var s = Math.min(440 / W, 300 / D) * DGRID_SCALE;
+    // Each direction on its own scale when needed: if the narrowest column would
+    // come out narrower than its box (58 px), the widths are stretched until it
+    // fits (up to about 600 px across) - otherwise every column sat on the 58 px
+    // floor and typing a width changed nothing in the drawing. The same for the
+    // rows (24 px, up to about 400 px). Within a direction the sizes stay in
+    // proportion.                                        -- by Claude 11/29/2026 (hardi)
+    var minOf = function (a) { var v = Infinity, q; for (q = 0; q < a.length; q++) { if (a[q] > 1e-6 && a[q] < v) { v = a[q]; } } return v; };
+    var sx = s, sy = s, mc = minOf(colsS), mr = minOf(rowsS);
+    if (isFinite(mc) && mc * sx < 58) { sx = Math.max(s, Math.min(58 / mc, 600 / W)); }
+    if (isFinite(mr) && mr * sy < 24) { sy = Math.max(s, Math.min(24 / mr, 400 / D)); }
     var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t;
     if (sig === g_dgrid.sig) { return; }
     g_dgrid.sig = sig;
@@ -2152,14 +2280,14 @@
       cell("dgrid-lab");
       cell("", "dgHw0");
       for (c = 0; c <= m; c++) {
-        cell((c === m || alay.spacing) ? "dgrid-lab dgrid-rest" : "dgrid-lab", "dgHc" + c);
+        cell((alay.spacing || m === 0) ? "dgrid-lab dgrid-rest" : "dgrid-lab", "dgHc" + c);   // the last one a box too -- by Claude 11/29/2026 (hardi)
         if (c < m) { cell("", "dgHd" + c); }
       }
       cell("", "dgHw1");
       H.push('</tr>');
       line("w", "dgrid-wall");                         // Back
       for (r = n; r >= 0; r--) {                       // Back row first, Front row last
-        line(r, "dgrid-cell", "dgR" + r, (r === n || lay.spacing) ? "dgrid-lab dgrid-rest" : "dgrid-lab");
+        line(r, "dgrid-cell", "dgR" + r, (lay.spacing || n === 0) ? "dgrid-lab dgrid-rest" : "dgrid-lab");
         if (r > 0) { line("d", "dgrid-div"); }         // the across divider in front of it
       }
       line("w", "dgrid-wall");                         // Front
@@ -2175,11 +2303,15 @@
         var rf = document.getElementById("DividerSpace" + (r + 1) + "Field");
         if (rf) { document.getElementById("dgR" + r).appendChild(rf); }
       }
+      var restC = document.getElementById("DividerAlongSpaceRestField");
+      if (restC && m > 0 && !alay.spacing) { document.getElementById("dgHc" + m).appendChild(restC); }
+      var restR = document.getElementById("DividerSpaceRestField");
+      if (restR && n > 0 && !lay.spacing) { document.getElementById("dgR" + n).appendChild(restR); }
       restoreFocus(keep);
     }
 
     // sizes and labels, in place
-    var px = function (v, min) { var p = Math.round(v * s); return Math.max(min, isFinite(p) ? p : min); };
+    var px = function (v, min, sc) { var p = Math.round(v * (sc || s)); return Math.max(min, isFinite(p) ? p : min); };
     var divPx = Math.max(2, Math.round(lay.dt.td * s)), wallPx = Math.max(3, Math.round(lay.dt.t * s));
     var setW = function (cid, v) { var e = document.getElementById(cid), t = v + "px"; if (e && e.style.width !== t) { e.style.width = t; } };
     var setH = function (e, v) { var t = v + "px"; if (e && e.style.height !== t) { e.style.height = t; } };
@@ -2187,16 +2319,18 @@
     setW("dgHw0", wallPx);
     setW("dgHw1", wallPx);
     for (c = 0; c <= m; c++) {
-      setW("dgHc" + c, px(colsS[c], 58));
+      setW("dgHc" + c, px(colsS[c], 58, sx));
       if (c < m) { setW("dgHd" + c, divPx); }
-      if (c === m || alay.spacing) { setText("dgHc" + c, colsS[c]); }
+      if (alay.spacing || (c === m && m === 0)) { setText("dgHc" + c, colsS[c]); }
     }
+    if (m > 0 && !alay.spacing) { dgSetRest("DividerAlongSpaceRestField", colsS[m]); }
+    if (n > 0 && !lay.spacing) { dgSetRest("DividerSpaceRestField", rowsS[n]); }
     for (k = 0; k < g_dgrid.rowKinds.length; k++) {
       var kind = g_dgrid.rowKinds[k];
-      setH(document.getElementById("dgL" + k), kind === "w" ? wallPx : (kind === "d" ? divPx : px(rowsS[kind], 24)));
+      setH(document.getElementById("dgL" + k), kind === "w" ? wallPx : (kind === "d" ? divPx : px(rowsS[kind], 24, sy)));
     }
     for (r = 0; r <= n; r++) {
-      if (r === n || lay.spacing) { setText("dgR" + r, rowsS[r]); }
+      if (lay.spacing || (r === n && n === 0)) { setText("dgR" + r, rowsS[r]); }
     }
   }
 

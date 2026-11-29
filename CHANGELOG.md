@@ -2,6 +2,19 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-11-29 (divider grid)
+
+Branch `users/hardiagithub/collapsible-sections`, after `0177c04`.
+
+- **Divider grid to scale again at half size**
+  With `DGRID_SCALE = 0.5` every column came out narrower than its box and was clamped to the same 58 px, so typing a width changed nothing in the drawing. Now each direction gets its own scale when needed: the widths are stretched until the narrowest column fits its box (at most about 600 px across), the same for the rows (24 px, about 400 px). Within a direction the sizes stay in proportion.
+
+- **The grid follows typing**
+  Space boxes and the Rows / Columns boxes redraw the grid on every key, not only when the box is left. Rows / Columns only while the box holds a usable count; leaving it still checks it and sends it to Lua.
+
+- **Fixed sizes, every size typeable**
+  The last row and column have a box too instead of a read-only number. A typed size stays fixed (bold, light blue); the difference goes to a free row / column - the nearest, else the one fixed longest ago, which is then free again. Emptying a box frees it: it takes what the others leave. Only the Space boxes go to Lua - the last size follows from them. Space Evenly or a new count frees them all. Count mode only; the fixes last while the dialog is open.
+
 ### 2026-11-28 (collapsible sections)
 
 Branch `users/hardiagithub/collapsible-sections`, after `3dbbc75`.
