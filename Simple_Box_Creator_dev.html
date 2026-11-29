@@ -161,11 +161,11 @@
       <div class="sub-panel">
         <div class="field-row" title="Side to side width of the box outside">
           <label for="WidthField">Width</label>
-          <input type="number" class="calcfield" step="any" id="WidthField" placeholder="Width of Box" onchange="onGeometryFieldChanged()"/>
+          <input type="number" class="calcfield" step="any" id="WidthField" placeholder="Width of Box" onchange="onBoxSizeChanged('width'); onGeometryFieldChanged()"/>
         </div>
         <div class="field-row" title="Front to back depth of the box outside">
           <label for="DepthField">Depth</label>
-          <input type="number" class="calcfield" step="any" id="DepthField" placeholder="Depth of Box" onchange="onGeometryFieldChanged()"/>
+          <input type="number" class="calcfield" step="any" id="DepthField" placeholder="Depth of Box" onchange="onBoxSizeChanged('depth'); onGeometryFieldChanged()"/>
         </div>
         <div class="field-row" style="margin-bottom: 0;" title="Top to bottom height of the box outside">
           <label for="HeightField">Height</label>
@@ -1817,6 +1817,17 @@
     var text = calcFormat(Math.floor(even * 1000) / 1000);
     for (var k = 1; k <= MAX_DIVIDERS; k++) { setFieldText(prefix + k + "Field", text); }
     g_dgrid.locks[prefix === "DividerAlongSpace" ? 1 : 0] = {};   // evenly again: nothing fixed -- by Claude 11/29/2026 (hardi)
+  }
+
+  // Width / Depth changed with dividers in the box: spread them evenly again - the
+  // columns for the width, the rows for the depth (Count mode only, Spacing mode
+  // follows the size anyway). Fixed (bold) sizes are freed, like Space Evenly.
+  //                                                           -- by Claude 11/29/2026
+  function onBoxSizeChanged(which) {
+    var cb = document.getElementById("MakeDividers");
+    if (!(cb && cb.checked)) { return; }
+    if (which === "width" && dividerAlongOn() && !dividerAlongSpacingMode()) { dividerAlongSpaceEvenly(); }
+    if (which === "depth" && dividerAcrossOn() && !dividerSpacingMode()) { dividerSpaceEvenly(); }
   }
 
   function dividerSpaceEvenly() {
