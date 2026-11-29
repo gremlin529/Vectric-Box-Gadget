@@ -72,6 +72,7 @@
        see the IE7-only rule in the conditional comment below. -- by Claude 11/26/2026 */
     .divider-space .field-row input { width: 100px; padding-right: 0; }
     .divider-info { clear: both; font-size: 13px; min-height: 16px; }
+    .divider-info-empty { display: none; }   /* no message: no room taken -- by Claude 11/29/2026 */
     .divider-info-error { color: #cc3333; font-weight: bold; }
     body.dark-mode .field-row input.divider-even-button { background-color: #1a3a6b; color: #90bcf0; border-color: #3a6ab0; }
     body.dark-mode .divider-info-error { color: #ff7b7b; }
@@ -458,7 +459,7 @@
         <!-- The last row's / column's size, typed like the others: not read by Lua (it
              follows from the Space boxes) - moved into the grid. -- by Claude 11/29/2026 (hardi) -->
         <div style="display: none;"><input type="number" class="calcfield" step="any" id="DividerSpaceRestField" onkeyup="onDividerSlotTyped(0, -1, false)" onchange="onDividerSlotTyped(0, -1, true)"/><input type="number" class="calcfield" step="any" id="DividerAlongSpaceRestField" onkeyup="onDividerSlotTyped(1, -1, false)" onchange="onDividerSlotTyped(1, -1, true)"/></div>
-        <div class="divider-info" id="DividerInfoText"></div>
+        <div class="divider-info divider-info-empty" id="DividerInfoText"></div>
         <!-- Along dividers (Direction Along / Both): their own Count / Spacing, Space
              Evenly and Space boxes, the same as the across ones above. Spaced from
              Left's inside face. Floats / normal flow only (IE7 zoom). The Space
@@ -485,7 +486,7 @@
               })();
             </script>
           </div>
-          <div class="divider-info" id="DividerAlongInfoText"></div>
+          <div class="divider-info divider-info-empty" id="DividerAlongInfoText"></div>
         </div>
       </div>
     </div>
@@ -1780,11 +1781,11 @@
       text = err;
       bad = true;
     } else if (lay) {
-      // Spacing mode: how many that gives, and the actual (equal) gap
+      // Spacing mode: only when none fits or the count is capped - the grid shows
+      // how many and their gaps                                  -- by Claude 11/29/2026
       bad = lay.n < 1;
       text = bad ? "No divider fits at that gap - make it smaller."
-                 : (lay.n + " divider" + (lay.n === 1 ? "" : "s") + ", gaps of " + calcFormat(Math.round(lay.even * 1000) / 1000) +
-                    (lay.n >= MAX_DIVIDERS ? " (at most " + MAX_DIVIDERS + " dividers)" : ""));
+                 : (lay.n >= MAX_DIVIDERS ? "At most " + MAX_DIVIDERS + " dividers - the gaps are bigger than the minimum." : "");
     } else if (dt) {
       var n = dividerCount();
       var used = 0;
@@ -1794,15 +1795,21 @@
         if (!isFinite(s)) { used = NaN; break; }
         used += s + dt.td;
       }
-      if (isFinite(used)) {
-        var last = dt.inside - used;
-        bad = last <= 0.0001;
-        text = "Space behind divider " + n + " (to the Back's inside face): " + calcFormat(Math.round(last * 1000) / 1000);
-        if (bad) { text += " - the dividers don't fit, make the spaces smaller."; }
+      // The space behind the last divider is in the last row's box now - only
+      // say something when they don't fit.                     -- by Claude 11/29/2026
+      if (isFinite(used) && dt.inside - used <= 0.0001) {
+        bad = true;
+        text = "The dividers don't fit - make the spaces smaller.";
       }
     }
+    setDividerInfo(out, text, bad);
+  }
+
+  // A message line under the grid: hidden altogether while empty, so it takes no
+  // room (divider-info-empty).                                -- by Claude 11/29/2026
+  function setDividerInfo(out, text, bad) {
     if (out.innerHTML !== text) { out.innerHTML = text; }
-    var cls = bad ? "divider-info divider-info-error" : "divider-info";
+    var cls = "divider-info" + (bad ? " divider-info-error" : "") + (text ? "" : " divider-info-empty");
     if (out.className !== cls) { out.className = cls; }
   }
 
@@ -2528,26 +2535,23 @@
       text = err;
       bad = true;
     } else if (lay && lay.spacing) {
+      // only when none fits or the count is capped (the grid shows the rest) -- by Claude 11/29/2026
       bad = lay.n < 1;
-      text = bad ? "No along divider fits at that gap - make it smaller."
-                 : (lay.n + " along divider" + (lay.n === 1 ? "" : "s") + ", gaps of " + calcFormat(Math.round(lay.even * 1000) / 1000) +
-                    (lay.n >= MAX_DIVIDERS ? " (at most " + MAX_DIVIDERS + ")" : ""));
+      text = bad ? "No column divider fits at that gap - make it smaller."
+                 : (lay.n >= MAX_DIVIDERS ? "At most " + MAX_DIVIDERS + " column dividers - the gaps are bigger than the minimum." : "");
     } else if (lay) {
       var used = 0, k;
       for (k = 1; k <= lay.n; k++) {
         if (!isFinite(lay.gaps[k])) { used = NaN; break; }
         used += lay.gaps[k] + lay.dt.td;
       }
-      if (isFinite(used)) {
-        var last = lay.dt.inside - used;
-        bad = last <= 0.0001;
-        text = "Space after along divider " + lay.n + " (to Right's inside face): " + calcFormat(Math.round(last * 1000) / 1000);
-        if (bad) { text += " - they don't fit, make the spaces smaller."; }
+      // what is left is in the last column's box - only say when they don't fit
+      if (isFinite(used) && lay.dt.inside - used <= 0.0001) {
+        bad = true;
+        text = "The column dividers don't fit - make the spaces smaller.";
       }
     }
-    if (out.innerHTML !== text) { out.innerHTML = text; }
-    var cls = bad ? "divider-info divider-info-error" : "divider-info";
-    if (out.className !== cls) { out.className = cls; }
+    setDividerInfo(out, text, bad);
   }
 
   function dividerAlongSpaceEvenly() {

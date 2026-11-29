@@ -18,6 +18,9 @@ Branch `users/hardiagithub/collapsible-sections`, after `0177c04`.
 - **Columns 1 (or 0) allowed with a single row: no dividers**
   Rows 1 x Columns 1 no longer forces one of them back to 2. It makes no dividers - the same as unticking Dividers - while the box stays ticked and the counts, spaces and Direction are kept, so raising Rows or Columns again picks up where it was. In Lua a computed `DividersCreated(options)` (Dividers ticked and Rows or Columns over 1; `options.createDividers`) replaces `makeDividers` where dividers are counted and validated, instead of changing that logic. The Rows / Columns boxes now go to Lua (`dividerGridRows` / `dividerGridCols`, saved in the registry and Export / Import), so a 1 x 1 grid comes back as 1 x 1. Folded, the title reads "1x1, no dividers".
 
+- **No remaining-space text under the divider grid**
+  "Space behind divider N ..." / "Space after along divider N ..." and Spacing mode's "N dividers, gaps of ..." are gone - the last row / column box and the grid show that. The two lines under the grid now only appear for a message: Lua's divider errors, "The dividers don't fit", no divider fitting the minimum gap, or the 50-divider cap; empty, they take no room (`setDividerInfo`, `divider-info-empty`) - the section is 32 px shorter.
+
 - **Box size change re-spaces the dividers**
   Changing Width spreads the columns evenly again, Depth the rows (each only with dividers in that direction, Count mode - Spacing mode follows the size anyway); fixed (bold) sizes are freed, as with Space Evenly (`onBoxSizeChanged`). Performance check of the live (per key) grid handlers in the IE engine: a key in a Space box costs 2-2.5 ms up to 15 x 15, a key in Rows / Columns 4.5-15 ms (rebuilding the grid's shape) - neither asks Lua or redraws the iso view, which still wait for the box to be left.
 
