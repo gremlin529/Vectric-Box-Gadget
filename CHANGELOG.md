@@ -15,6 +15,15 @@ Branch `users/hardiagithub/collapsible-sections`, after `0177c04`.
 - **The grid follows typing**
   Space boxes and the Rows / Columns boxes redraw the grid on every key, not only when the box is left. Rows / Columns only while the box holds a usable count; leaving it still checks it and sends it to Lua.
 
+- **Columns 1 (or 0) allowed with a single row: no dividers**
+  Rows 1 x Columns 1 no longer forces one of them back to 2. It makes no dividers - the same as unticking Dividers - while the box stays ticked and the counts, spaces and Direction are kept, so raising Rows or Columns again picks up where it was. In Lua a computed `DividersCreated(options)` (Dividers ticked and Rows or Columns over 1; `options.createDividers`) replaces `makeDividers` where dividers are counted and validated, instead of changing that logic. The Rows / Columns boxes now go to Lua (`dividerGridRows` / `dividerGridCols`, saved in the registry and Export / Import), so a 1 x 1 grid comes back as 1 x 1. Folded, the title reads "1x1, no dividers".
+
+- **Grooved lid / bottom: yellow where a value means extra work**
+  A new yellow "notice" state (below the orange warning and the red error, which still win). Groove width less than the lid / bottom thickness turns the Groove width yellow, its tooltip giving the rabbet that will be milled ("Groove width (0.375) is less than the lid thickness (0.5): a rabbet 0.125 deep is milled ..."). A lid / bottom thickness less than the material turns the Thickness yellow - the panel goes on a sheet of its own and needs stock that thick. Worked out on the page (`updateGroovedPanelNotices`), with the same rabbet rule as `CreateFaces.xlua`.
+
+- **Size boxes: the number set in from the left edge**
+  4 px of padding inside the row and column boxes beside the grid (they had IE's 1 px), 3 px narrower so they stay the same size overall.
+
 - **Fixed sizes, every size typeable**
   The last row and column have a box too instead of a read-only number. A typed size stays fixed (bold, light blue); the difference goes to a free row / column - the nearest, else the one fixed longest ago, which is then free again. Emptying a box frees it: it takes what the others leave. Only the Space boxes go to Lua - the last size follows from them. Space Evenly or a new count frees them all. Count mode only; the fixes last while the dialog is open.
 

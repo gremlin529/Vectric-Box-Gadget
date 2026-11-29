@@ -48,6 +48,20 @@ local function AxisKeys(axis)
 end
 
 -- Is this axis switched on by the Direction dropdown?
+-- Dividers really being made: the Dividers box ticked AND the grid asks for more
+-- than one compartment (Rows or Columns over 1). Rows 1 x Columns 1 (or 0) makes
+-- none - the same as unticking it - while the box stays ticked and the counts,
+-- spaces and Direction stay as they were. Everything that builds or checks
+-- dividers goes through this rather than makeDividers.      -- by Claude 11/29/2026
+-- dividerGridRows / dividerGridCols: nil or 0 = not known (older settings) - made.
+function DividersCreated(options)
+  if not options.makeDividers then return false end
+  local rows = tonumber(options.dividerGridRows) or 0
+  local cols = tonumber(options.dividerGridCols) or 0
+  if rows <= 0 or cols <= 0 then return true end
+  return rows > 1 or cols > 1
+end
+
 function DividerAxisOn(options, axis)
   local dir = options.dividerDirection or "Across"
   if (axis or "across") == "along" then
@@ -84,6 +98,8 @@ end
 ]]
 function InitDividerOptions(options)
   options.makeDividers = false
+  options.dividerGridRows = 0   -- Rows / Columns of the dialog's grid, 0 = not known (DividersCreated) -- by Claude 11/29/2026
+  options.dividerGridCols = 0
   options.dividerCount = 1
   options.dividerInset = 0
   options.dividerJoint = "Finger"
@@ -133,7 +149,8 @@ end
 -- Every numeric divider option (document variables, Export).
 function DividerDocumentFieldNames()
   local names = { "makeDividers", "dividerCount", "dividerInset", "dividerThickness", "dividerMinGap",
-                  "dividerAlongCount", "dividerAlongMinGap" }   -- along: by Claude 11/27/2026 (hardi)
+                  "dividerAlongCount", "dividerAlongMinGap",    -- along: by Claude 11/27/2026 (hardi)
+                  "dividerGridRows", "dividerGridCols" }        -- grid size: by Claude 11/29/2026
   for k = 1, G_maxDividers do
     names[#names + 1] = "dividerSpace" .. k
   end
@@ -255,8 +272,19 @@ local function DividerSpacesText(get)
   return table.concat(parts, ",")
 end
 
+-- The grid's Rows / Columns as their boxes show them; 0 / nil (not known) as ""
+-- so the page works them out from the Direction and counts. -- by Claude 11/29/2026
+local function GridCountText(v)
+  local n = math.floor((tonumber(v) or 0) + 0.5)
+  if n <= 0 then return "" end
+  return tostring(n)
+end
+
 function AddDividerDialogFields(dialog, options)
   dialog:AddCheckBox("MakeDividers", options.makeDividers)
+  -- Rows / Columns (DividersCreated: 1 x 1 makes none)       -- by Claude 11/29/2026
+  dialog:AddTextField("DividerGridRowsField", GridCountText(options.dividerGridRows))
+  dialog:AddTextField("DividerGridColsField", GridCountText(options.dividerGridCols))
   AddCountField(dialog, "DividerCountField", ClampDividerCount(options.dividerCount))
   dialog:AddTextField("DividerSpacesList", DividerSpacesText(function(k) return options["dividerSpace" .. k] end))
   dialog:AddTextField("InvalidDividerSpaces", "")
@@ -299,6 +327,10 @@ function ReadDividerOptionsFromDialog(dialog, options)
   options.dividerMode = (dialog:GetDropDownListValue("DividerModeSelect") == "Spacing") and "Spacing" or "Count"   -- by Claude 11/27/2026
   options.dividerMinGap = dialog:GetDoubleField("DividerMinGapField") or 0
   options.makeDividers = dialog:GetCheckBox("MakeDividers")
+  -- Rows / Columns: 0 (an empty box) or 1 both mean one compartment -- by Claude 11/29/2026
+  options.dividerGridRows = math.max(1, math.floor((tonumber(dialog:GetTextField("DividerGridRowsField")) or 1) + 0.5))
+  options.dividerGridCols = math.max(1, math.floor((tonumber(dialog:GetTextField("DividerGridColsField")) or 1) + 0.5))
+  options.createDividers = DividersCreated(options)   -- what is really made
   options.dividerCountEntered = GetCountField(dialog, "DividerCountField")   -- as typed, for ValidateDividers
   options.dividerCount = ClampDividerCount(options.dividerCountEntered)
   options.dividerInset = dialog:GetDoubleField("DividerInsetField") or 0
@@ -320,6 +352,8 @@ end
 
 function SaveDividerRegistry(registry, options)
   registry:SetBool("MakeDividers", options.makeDividers)
+  registry:SetDouble("DividerGridRows", tonumber(options.dividerGridRows) or 0)   -- by Claude 11/29/2026
+  registry:SetDouble("DividerGridCols", tonumber(options.dividerGridCols) or 0)
   registry:SetDouble("DividerCount", options.dividerCount or 1)
   registry:SetDouble("DividerInset", options.dividerInset or 0)
   registry:SetDouble("DividerThickness", options.dividerThickness or 0)
@@ -341,6 +375,8 @@ end
 
 function LoadDividerRegistry(registry, options)
   options.makeDividers = registry:GetBool("MakeDividers", options.makeDividers)
+  options.dividerGridRows = registry:GetDouble("DividerGridRows", options.dividerGridRows or 0)   -- by Claude 11/29/2026
+  options.dividerGridCols = registry:GetDouble("DividerGridCols", options.dividerGridCols or 0)
   options.dividerCount = registry:GetDouble("DividerCount", options.dividerCount)
   options.dividerInset = registry:GetDouble("DividerInset", options.dividerInset or 0)
   options.dividerThickness = registry:GetDouble("DividerThickness", options.dividerThickness or 0)
@@ -377,6 +413,10 @@ function ImportDividerSettings(dialog, values, options)
     dialog:UpdateDoubleField("DividerThicknessField", values.dividerThickness)
   end
   if values.makeDividers ~= nil then dialog:UpdateCheckBox("MakeDividers", values.makeDividers ~= 0) end
+  -- the grid size; "" (an older file without it) lets the page work it out from
+  -- the imported Direction and counts                       -- by Claude 11/29/2026
+  dialog:UpdateTextField("DividerGridRowsField", GridCountText(values.dividerGridRows))
+  dialog:UpdateTextField("DividerGridColsField", GridCountText(values.dividerGridCols))
   if values.dividerMode ~= nil then   -- by Claude 11/27/2026
     dialog:UpdateDropDownListValue("DividerModeSelect", values.dividerMode == DividerModeCodes.Spacing and "Spacing" or "Count")
   end
@@ -441,7 +481,7 @@ end
 local function ValidateDividerAxis(options, axis, fmt)
   local K = AxisKeys(axis)
   local messages, count_message, min_gap_message, fit_message = {}, "", "", ""
-  if not (options.makeDividers and DividerAxisOn(options, axis)) then
+  if not (DividersCreated(options) and DividerAxisOn(options, axis)) then
     return messages, count_message, min_gap_message, fit_message
   end
   local spacing = DividerUsesSpacing(options, axis)
@@ -495,7 +535,7 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   local along_messages, along_count_message, along_min_gap_message, fit_along = ValidateDividerAxis(options, "along", fmt)
   if fit_across ~= "" then general = fit_across elseif fit_along ~= "" then general = fit_along end
 
-  if options.makeDividers then
+  if DividersCreated(options) then   -- not with a 1 x 1 grid -- by Claude 11/29/2026
     if (tonumber(options.dividerThickness) or 0) <= 0.0001 then
       thickness_message = "The divider thickness must be greater than 0."
     end
@@ -751,7 +791,7 @@ end
 -- axis: "across" (default) or "along"; 0 when the Direction leaves that axis out.
 --                                                       -- axis: by Claude 11/27/2026 (hardi)
 function DividerCount(options, axis)
-  if not options.makeDividers or not DividerAxisOn(options, axis) then
+  if not DividersCreated(options) or not DividerAxisOn(options, axis) then   -- by Claude 11/29/2026
     return 0
   end
   if DividerUsesSpacing(options, axis) then

@@ -20,6 +20,11 @@
     /* Warning (allowed but questionable value): orange, not red -- by Claude 10/28/2026 */
     .field-row input.warning { border: 2px solid #e08a00; background-color: #fff3df; }
     body.dark-mode .field-row input.warning { border-color: #e0a040; background-color: #3a2e1a; }
+    /* Notice (fine, but it changes what is cut / the stock needed): yellow - below
+       the orange warning and the red error. Grooved lid / bottom thickness and groove
+       width (updateGroovedPanelNotices).                        -- by Claude 11/29/2026 */
+    .field-row input.notice { border: 2px solid #c9a800; background-color: #fff8c4; }
+    body.dark-mode .field-row input.notice { border-color: #c9b040; background-color: #38341a; }
     .lid-tab-active.lid-tab-warn { color: #ffd0d0; }
     body.dark-mode .lid-tabs { border-bottom-color: #3a6ab0; }
     body.dark-mode .lid-tab { background-color: #2a2f3b; color: #b0b8cc; border-color: #383d4a; }
@@ -111,7 +116,9 @@
     /* Size boxes beside the drawing: their own strips (floats / normal flow), so the drawing itself
        stays exactly to scale.                         -- by Claude 11/29/2026 (hardi) */
     div.dgrid-lab { width: 58px; height: 22px; overflow: visible; font-size: 12px; line-height: 20px; text-align: center; white-space: nowrap; }
-    div.dgrid-lab input { width: 52px; padding-right: 0; font-size: 12px; margin: 0; }
+    /* row and column boxes: the number a little in from the left edge; 49px + 4px
+       padding keeps the box 57px overall (IE7 adds padding to the width) -- by Claude 11/29/2026 */
+    div.dgrid-lab input { width: 49px; padding-left: 4px; padding-right: 0; font-size: 12px; margin: 0; }
     div.dgrid-rest { font-style: italic; opacity: 0.8; }
     div.dgrid-lab input.dgrid-fixed { font-weight: bold; background-color: #e2ecfa; }   /* fixed by typing -- by Claude 11/29/2026 (hardi) */
     body.dark-mode div.dgrid-lab input.dgrid-fixed { background-color: #2c3c55; }
@@ -1243,6 +1250,7 @@
   // left to right), as the dividers will be made - in Spacing mode the count that
   // fits, not what the box says.                               -- by Claude 11/28/2026
   function dividerHeaderText() {
+    if (dividerGridEmpty()) { return "1x1, no dividers"; }   // -- by Claude 11/29/2026
     var lay = dividerLayout(), alay = dividerAlongLayout();
     var rows = (lay && dividerAcrossOn()) ? lay.n + 1 : (dividerAcrossOn() ? gridCount("DividerGridRowsField") : 1);
     var cols = (alay && dividerAlongOn()) ? alay.n + 1 : (dividerAlongOn() ? gridCount("DividerGridColsField") : 1);
@@ -1393,6 +1401,7 @@
   // play it has. Purely informational, the Lua side does the real calculation. Uses
   // innerHTML (numbers only) since IE7 has no textContent.     -- by Claude 10/9/2026
   function updateBottomRabbetInfo() {
+    updateGroovedPanelNotices();   // yellow thickness / groove width -- by Claude 11/29/2026
     var out = document.getElementById("BottomRabbetInfoText");
     var tEl = document.getElementById("BottomThicknessField");
     var wEl = document.getElementById("BottomGrooveWidthField");
@@ -1425,6 +1434,7 @@
 
   // Live hint under the Grooved Lid fields, same as updateBottomRabbetInfo.  -- by Claude 10/25/2026
   function updateLidRabbetInfo() {
+    updateGroovedPanelNotices();   // yellow thickness / groove width -- by Claude 11/29/2026
     var out = document.getElementById("LidRabbetInfoText");
     var tEl = document.getElementById("LidThicknessField");
     var wEl = document.getElementById("LidGrooveWidthField");
@@ -1867,8 +1877,16 @@
   function dividerDirection() {
     return selectedValue("DividerDirectionSelect", "Across");
   }
-  function dividerAcrossOn() { return dividerDirection() !== "Along"; }
-  function dividerAlongOn() { var d = dividerDirection(); return d === "Along" || d === "Both"; }
+  function dividerAcrossOn() { return dividerDirection() !== "Along" && !dividerGridEmpty(); }
+  function dividerAlongOn() { var d = dividerDirection(); return (d === "Along" || d === "Both") && !dividerGridEmpty(); }
+
+  // Rows 1 x Columns 1 (or 0): no dividers at all - the same as unticking
+  // Dividers (DividersCreated in Dividers.xlua). Only once the grid is set up,
+  // before that the boxes may still be empty.                  -- by Claude 11/29/2026
+  function dividerGridEmpty() {
+    if (!g_dgrid.inited || dividerSpacingMode() || dividerAlongSpacingMode()) { return false; }
+    return gridCount("DividerGridRowsField") < 2 && gridCount("DividerGridColsField") < 2;
+  }
 
   function dividerAlongCount() {
     var el = document.getElementById("DividerAlongCountField");
@@ -2140,6 +2158,12 @@
     var dir = dividerDirection();
     var rows = (dir !== "Along") ? (dividerSpacingMode() ? 2 : dividerCount() + 1) : 1;
     var cols = (dir === "Along" || dir === "Both") ? (dividerAlongSpacingMode() ? 2 : dividerAlongCount() + 1) : 1;
+    // Lua fills the Rows / Columns boxes with what was saved ("" when it doesn't
+    // know): a saved 1 x 1 (no dividers) stays 1 x 1 instead of being worked out
+    // from the counts, which are kept as they were.           -- by Claude 11/29/2026
+    var rIn = parseInt(document.getElementById("DividerGridRowsField").value, 10);
+    var cIn = parseInt(document.getElementById("DividerGridColsField").value, 10);
+    if (isFinite(rIn) && isFinite(cIn) && rIn <= 1 && cIn <= 1 && !dividerSpacingMode() && !dividerAlongSpacingMode()) { rows = 1; cols = 1; }
     setFieldText("DividerGridRowsField", String(rows));
     setFieldText("DividerGridColsField", String(cols));
     g_dgrid.lastRows = rows;   // what Lua loaded: no re-spacing for it -- by Claude 11/28/2026
@@ -2153,12 +2177,16 @@
     var rows = gridCount("DividerGridRowsField"), cols = gridCount("DividerGridColsField");
     if (dividerSpacingMode() && rows < 2) { rows = 2; }
     if (dividerAlongSpacingMode() && cols < 2) { cols = 2; }
-    if (rows < 2 && cols < 2) { rows = 2; }
+    // Rows 1 x Columns 1 is allowed now: no dividers are made (DividersCreated in
+    // Dividers.xlua, dividerGridEmpty here) - the Direction and counts are left as
+    // they were.                                               -- by Claude 11/29/2026
     setFieldText("DividerGridRowsField", String(rows));
     setFieldText("DividerGridColsField", String(cols));
     if (rows >= 2) { setFieldText("DividerCountField", String(rows - 1)); }
     if (cols >= 2) { setFieldText("DividerAlongCountField", String(cols - 1)); }
-    setSelectValue("DividerDirectionSelect", (rows >= 2 && cols >= 2) ? "Both" : (cols >= 2 ? "Along" : "Across"));
+    if (rows >= 2 || cols >= 2) {
+      setSelectValue("DividerDirectionSelect", (rows >= 2 && cols >= 2) ? "Both" : (cols >= 2 ? "Along" : "Across"));
+    }
     var changed = {
       rows: g_dgrid.lastRows !== null && rows !== g_dgrid.lastRows,
       cols: g_dgrid.lastCols !== null && cols !== g_dgrid.lastCols
@@ -2174,8 +2202,7 @@
     var rowsId = "DividerGridRowsField", colsId = "DividerGridColsField";
     var id = (which === "cols") ? colsId : rowsId;
     var other = (which === "cols") ? rowsId : colsId;
-    var n = gridCount(id);
-    if (n < 2 && gridCount(other) < 2) { n = 2; }   // something has to divide the box
+    var n = gridCount(id);   // 0 counts as 1; 1 x 1 = no dividers -- by Claude 11/29/2026
     setFieldText(id, String(n));
     // -> syncDividerDirection, which re-spaces the axis whose count changed, the
     // shown fields and the grid (drawn once, already evenly spaced) -- by Claude 11/28/2026
@@ -2192,7 +2219,6 @@
     var el = document.getElementById(id);
     var n = el ? parseInt(el.value, 10) : NaN;
     if (!isFinite(n) || n < 1 || n > MAX_GRID || String(n) !== el.value) { return; }
-    if (n < 2 && gridCount(other) < 2) { return; }
     // a "1" that Spacing mode would turn into "2" may be the start of "12": wait
     if (n < 2 && ((which === "cols") ? dividerAlongSpacingMode() : dividerSpacingMode())) { return; }
     updateDividerSection();
@@ -2291,7 +2317,7 @@
       H.push('<div id="dgRowStrip" style="width: ' + RSW + 'px;">');
       for (r = n; r >= 0; r--) {
         H.push('<div class="dgrid-sp" id="dgRs' + r + '" style="height: 0; display: none;"></div>');
-        H.push('<div class="dgrid-lab' + (rowRest ? ' dgrid-rest' : '') + '" id="dgR' + r + '"></div>');
+        H.push('<div class="dgrid-lab dgrid-rowlab' + (rowRest ? ' dgrid-rest' : '') + '" id="dgR' + r + '"></div>');
       }
       H.push('</div></td><td>');
       H.push('<table class="dgrid" cellpadding="0" cellspacing="0"><tbody>');
@@ -3058,6 +3084,49 @@
     "WarnLidHoleDepth":       "LidHoleDepthField"
   };
 
+  // Notices (yellow): worked out on the page, not by Lua - fieldId -> message.
+  // An error or a warning on the same field wins.             -- by Claude 11/29/2026
+  var g_noticeMessages = {};
+
+  function setFieldNotice(fieldId, message) {
+    if ((g_noticeMessages[fieldId] || "") === message) { return; }
+    g_noticeMessages[fieldId] = message;
+    refreshFieldFlag(fieldId);
+  }
+
+  // Grooved lid / bottom: yellow where a value means extra work -
+  //  * Groove width less than the panel's thickness: a rabbet is milled along the
+  //    panel's edges to fit the groove (the same rule as CreateFaces.xlua);
+  //  * Thickness less than the material: the panel goes on a sheet of its own and
+  //    needs stock that thick.
+  // From the rabbet hints (typing) and onIdleTick (the material thickness Lua fills).
+  function updateGroovedPanelNotices() {
+    var nf = function (v) { return calcFormat(Math.round(v * 1000) / 1000); };   // 0.375, not 0.38
+    var mt = calcHiddenNumber("MaterialThickness");
+    var parts = [["Lid", "lid"], ["Bottom", "bottom"]];
+    for (var i = 0; i < parts.length; i++) {
+      var P = parts[i][0], word = parts[i][1];
+      var tEl = document.getElementById(P + "ThicknessField");
+      var wEl = document.getElementById(P + "GrooveWidthField");
+      var cEl = document.getElementById(P + "RabbetCorrectionField");
+      var t = tEl ? parseFloat(tEl.value) : NaN, w = wEl ? parseFloat(wEl.value) : NaN;
+      var c = cEl ? parseFloat(cEl.value) : 0;
+      if (!isFinite(c)) { c = 0; }
+      var tMsg = "", wMsg = "";
+      if (isFinite(t) && t > 0 && mt !== null && t < mt - 0.0001) {
+        tMsg = P + " thickness (" + nf(t) + ") is less than the material thickness (" + nf(mt) +
+               "): the " + word + " goes on a sheet of its own and needs stock that thick.";
+      }
+      var rabbet = (isFinite(t) && isFinite(w)) ? Math.max(0, t - w + c) : 0;
+      if (isFinite(t) && isFinite(w) && t - w > 0.0001 && rabbet > 0.0001) {
+        wMsg = "Groove width (" + nf(w) + ") is less than the " + word + " thickness (" + nf(t) +
+               "): a rabbet " + nf(rabbet) + " deep is milled along the " + word + "'s edges so it fits the groove.";
+      }
+      setFieldNotice(P + "ThicknessField", tMsg);
+      setFieldNotice(P + "GrooveWidthField", wMsg);
+    }
+  }
+
   // The error / warning message currently set for a field, "" if none.
   function messageForField(map, fieldId) {
     for (var id in map) {
@@ -3081,8 +3150,10 @@
 
     var error = messageForField(g_invalidFieldMap, fieldId);
     var warning = error ? "" : messageForField(g_warningFieldMap, fieldId);
+    var notice = (error || warning) ? "" : (g_noticeMessages[fieldId] || "");   // yellow -- by Claude 11/29/2026
     var className = field.className.replace(" invalid", "").replace("invalid", "")
-                                   .replace(" warning", "").replace("warning", "");
+                                   .replace(" warning", "").replace("warning", "")
+                                   .replace(" notice", "").replace("notice", "");
 
     if (error) {
       field.className = className + " invalid";
@@ -3090,6 +3161,9 @@
     } else if (warning) {
       field.className = className + " warning";
       field.title = warning;
+    } else if (notice) {
+      field.className = className + " notice";
+      field.title = notice;
     } else {
       field.className = className;
       var originalTitle = g_originalTitles[fieldId];
@@ -5406,6 +5480,7 @@
     checkSettingsImport();
     pollToolNameChanged();
     pollInvalidFieldFlags();
+    updateGroovedPanelNotices();   // follows the material thickness Lua fills -- by Claude 11/29/2026
     updateLidTabLabels();
     updateFoldedSectionFlags();   // red title on a folded section with an invalid field -- by Claude 11/28/2026 (hardi)
     updateDividerInfo();
