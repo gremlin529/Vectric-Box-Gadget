@@ -6,6 +6,12 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/hardiagithub/collapsible-sections`, after `3cb46bd`.
 
+- **A row or column that doesn't fit is always reported**
+  Typing a size too big for the box can take another row / column to 0 or below, not only the last one. The page only checked the last one, so e.g. 12 typed into the last of two columns in a 9 wide box gave Column 1 -3.5 with no message. Every row and column is now checked (`dgBadSlot` / `dgFitMessage`): "Column 1 (from the left) comes to -3.5 - the columns don't fit in the inside width of 9. Make the other columns smaller.", the same for rows. The grid's size boxes also turn red now (`div.dgrid-lab input.invalid`): they aren't in a `.field-row`, so Lua's invalid flag on a Space box never showed. The last box, which Lua doesn't check, is flagged by the page (`dgFlagRest`). Checked in IE7 (mshta).
+
+- **Space Evenly with nothing locked fills the last box too**
+  With no size locked, Space Evenly set the Space boxes but left the last column's / row's box to the grid redraw, which skips that box while it has the focus (just typed in, or its lock just clicked). So with two columns it looked as if nothing happened. `dividerSpaceEvenlyButton` now writes the last box itself, as it already did with sizes locked. Checked in IE7 (mshta): 3 / 5.5 now becomes 4.25 / 4.25 with the last box focused.
+
 - **Divider grid at half size again**
   The to-scale drawing is fitted into 440 x 300 px times `DGRID_SCALE` (0.5 = about 220 x 150 px), as before the size boxes moved out of it. It stays exactly to scale; the boxes beside it are pushed apart where columns or rows are narrower than a box.
 

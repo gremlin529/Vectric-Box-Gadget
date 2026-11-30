@@ -130,6 +130,11 @@
        (37 + 4 + 12 + 2 x 2 border).                            -- by Claude 11/29/2026 */
     div.dgrid-lab input.dgrid-fixed { background-image: url(Images/lock.png); background-repeat: no-repeat; background-position: 100% 50%;
                                       padding-right: 12px; width: 37px; }
+    /* a size that doesn't fit: red like the other fields' .field-row input.invalid -
+       the grid's boxes aren't in a field-row, so Lua's flag never showed on them.
+       After dgrid-fixed, so a locked box turns red too (it keeps its lock). The boxes
+       stay light in dark mode, so the light red there too.    -- by Claude 11/30/2026 */
+    div.dgrid-lab input.invalid { border: 2px solid #cc3333; background-color: #fdeaea; }
     div.dgrid-sp { overflow: hidden; font-size: 1px; line-height: 1px; }
     table.dgrid-inner td { vertical-align: top; padding: 0; }
     body.dark-mode table.dgrid td.dgrid-cell { background-color: #3a352c; }
@@ -1794,21 +1799,13 @@
       text = bad ? "No divider fits at that gap - make it smaller."
                  : (lay.n >= MAX_DIVIDERS ? "At most " + MAX_DIVIDERS + " dividers - the gaps are bigger than the minimum." : "");
     } else if (dt) {
-      var n = dividerCount();
-      var used = 0;
-      for (var k = 1; k <= n; k++) {
-        var el = document.getElementById("DividerSpace" + k + "Field");
-        var s = el ? parseFloat(el.value) : NaN;
-        if (!isFinite(s)) { used = NaN; break; }
-        used += s + dt.td;
-      }
-      // The space behind the last divider is in the last row's box now - only
-      // say something when they don't fit.                     -- by Claude 11/29/2026
-      if (isFinite(used) && dt.inside - used <= 0.0001) {
-        bad = true;
-        text = "The dividers don't fit - make the spaces smaller.";
-      }
+      // Every row, the last one too, must come out bigger than 0 - a size typed
+      // too big can take another row (not only the last) to 0 or below.
+      //                                       -- by Claude 11/29/2026, all rows 11/30/2026
+      text = dgFitMessage(dividerLayout(), "Row", "front", "depth");
+      bad = text !== "";
     }
+    dgFlagRest("DividerSpaceRestField", dividerAcrossOn() ? dividerLayout() : null);
     setDividerInfo(out, text, bad);
   }
 
@@ -2051,6 +2048,37 @@
 
   function dgFmt(v) { return calcFormat(Math.round(v * 1000) / 1000); }
 
+  // The first row / column (0-based) that comes out 0 or less, the last one too,
+  // or -1 - Count mode with every Space box holding a number.  -- by Claude 11/30/2026
+  function dgBadSlot(L) {
+    if (!L || L.spacing || L.n < 1) { return -1; }
+    for (var k = 1; k <= L.n; k++) { if (!isFinite(L.gaps[k])) { return -1; } }
+    var sizes = dividerGridSizes(L, L.n);
+    for (var i = 0; i <= L.n; i++) { if (sizes[i] <= 0.0001) { return i; } }
+    return -1;
+  }
+
+  // The message under the grid for it, "" when they all fit. word "Row" / "Column",
+  // counted from the front / left, inside the depth / width.  -- by Claude 11/30/2026
+  function dgFitMessage(L, word, from, dim) {
+    var i = dgBadSlot(L);
+    if (i < 0) { return ""; }
+    var size = dividerGridSizes(L, L.n)[i];
+    return word + " " + (i + 1) + " (from the " + from + ") comes to " + dgFmt(size) +
+           " - the " + word.toLowerCase() + "s don't fit in the inside " + dim + " of " + dgFmt(L.dt.inside) +
+           ". Make the other " + word.toLowerCase() + "s smaller.";
+  }
+
+  // The last row's / column's box red when it is the one at 0 or less: Lua only
+  // checks the Space boxes, this box is the page's own.      -- by Claude 11/30/2026
+  function dgFlagRest(id, L) {
+    var el = document.getElementById(id);
+    if (!el) { return; }
+    var on = !!L && dgBadSlot(L) === L.n;
+    var cls = el.className.replace(/\s*invalid/g, "") + (on ? " invalid" : "");
+    if (el.className !== cls) { el.className = cls; }
+  }
+
   // the last size's box, unless it is being typed in
   function dgSetRest(id, v) {
     var el = document.getElementById(id), active = null;
@@ -2190,7 +2218,17 @@
   function dividerSpaceEvenlyButton(axis) {
     var A = dgAxis(axis), locks = g_dgrid.locks[axis], i, any = false;
     for (i in locks) { if (locks.hasOwnProperty(i)) { any = true; } }
-    if (!A || !any) { if (axis) { dividerAlongSpaceEvenly(); } else { dividerSpaceEvenly(); } return; }
+    if (!A || !any) {
+      if (axis) { dividerAlongSpaceEvenly(); } else { dividerSpaceEvenly(); }
+      // the last size's box too: the redraw leaves it alone while it has the focus
+      // (typed in, or its lock just clicked), so it kept its old size -- by Claude 11/30/2026
+      A = dgAxis(axis);
+      if (A) {
+        var evenSizes = dividerGridSizes(A.lay, A.n);
+        setFieldText(A.rest, dgFmt(evenSizes[A.n]));
+      }
+      return;
+    }
     var n = A.n, sizes = dividerGridSizes(A.lay, n);
     var free = A.lay.dt.inside - n * A.lay.dt.td, used = 0, open = 0;
     for (i = 0; i <= n; i++) { if (locks[i]) { used += isFinite(sizes[i]) ? sizes[i] : 0; } else { open++; } }
@@ -2649,17 +2687,11 @@
       text = bad ? "No column divider fits at that gap - make it smaller."
                  : (lay.n >= MAX_DIVIDERS ? "At most " + MAX_DIVIDERS + " column dividers - the gaps are bigger than the minimum." : "");
     } else if (lay) {
-      var used = 0, k;
-      for (k = 1; k <= lay.n; k++) {
-        if (!isFinite(lay.gaps[k])) { used = NaN; break; }
-        used += lay.gaps[k] + lay.dt.td;
-      }
-      // what is left is in the last column's box - only say when they don't fit
-      if (isFinite(used) && lay.dt.inside - used <= 0.0001) {
-        bad = true;
-        text = "The column dividers don't fit - make the spaces smaller.";
-      }
+      // every column, the last one too, bigger than 0 -- by Claude 11/30/2026
+      text = dgFitMessage(lay, "Column", "left", "width");
+      bad = text !== "";
     }
+    dgFlagRest("DividerAlongSpaceRestField", lay);
     setDividerInfo(out, text, bad);
   }
 
