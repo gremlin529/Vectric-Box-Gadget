@@ -20,6 +20,11 @@
     /* Warning (allowed but questionable value): orange, not red -- by Claude 10/28/2026 */
     .field-row input.warning { border: 2px solid #e08a00; background-color: #fff3df; }
     body.dark-mode .field-row input.warning { border-color: #e0a040; background-color: #3a2e1a; }
+    /* Notice (fine, but it changes what is cut / the stock needed): yellow - below
+       the orange warning and the red error. Grooved lid / bottom thickness and groove
+       width (updateGroovedPanelNotices).                        -- by Claude 11/29/2026 */
+    .field-row input.notice { border: 2px solid #c9a800; background-color: #fff8c4; }
+    body.dark-mode .field-row input.notice { border-color: #c9b040; background-color: #38341a; }
     .lid-tab-active.lid-tab-warn { color: #ffd0d0; }
     body.dark-mode .lid-tabs { border-bottom-color: #3a6ab0; }
     body.dark-mode .lid-tab { background-color: #2a2f3b; color: #b0b8cc; border-color: #383d4a; }
@@ -67,9 +72,73 @@
        see the IE7-only rule in the conditional comment below. -- by Claude 11/26/2026 */
     .divider-space .field-row input { width: 100px; padding-right: 0; }
     .divider-info { clear: both; font-size: 13px; min-height: 16px; }
+    .divider-info-empty { display: none; }   /* no message: no room taken -- by Claude 11/29/2026 */
     .divider-info-error { color: #cc3333; font-weight: bold; }
     body.dark-mode .field-row input.divider-even-button { background-color: #1a3a6b; color: #90bcf0; border-color: #3a6ab0; }
     body.dark-mode .divider-info-error { color: #ff7b7b; }
+    /* Foldable sections: a click on a blue section title folds its card away; the
+       arrow shows which way, the title turns red while a folded card holds an
+       invalid field.                                   -- by Claude 11/28/2026 (hardi) */
+    .section-header.section-foldable, .type-panel-header.section-foldable { cursor: pointer; }
+    /* Lid / Bottom Type titles fold too, and go red the same way -- by Claude 11/28/2026 */
+    .type-panel-header.section-header-invalid { background-color: #b03030; }
+    body.dark-mode .type-panel-header.section-header-invalid { background-color: #8a2a2a; }
+    .section-arrow { font-size: 11px; margin-right: 6px; }
+    .section-header.section-folded { margin-bottom: 10px; }   /* the folded card's gap -- by Claude 11/28/2026 */
+    .section-header.section-header-invalid { background-color: #b03030; }
+    body.dark-mode .section-header.section-header-invalid { background-color: #8a2a2a; }
+    /* a tool picker with no tool where one is needed -- by Claude 11/28/2026 */
+    /* folded Tools: the cutting tool after the title, as written (not upper case) -- by Claude 11/28/2026 */
+    .section-header-info { text-transform: none; letter-spacing: 0; font-weight: normal; }
+    /* span.tool-missing# beats the stylesheet's #ToolNameField colour */
+    span#ToolNameField.tool-missing, span#RoundoverToolNameField.tool-missing { color: #cc3333; font-weight: bold; }
+    body.dark-mode span#ToolNameField.tool-missing, body.dark-mode span#RoundoverToolNameField.tool-missing { color: #ff7b7b; }
+    /* Divider grid: top view of the compartments, a table (IE7-safe, normal flow).
+       Column widths over the top, row depths down the left, the dividers as dark
+       strips. Built by renderDividerGrid.              -- by Claude 11/28/2026 (hardi) */
+    .dgrid-head { margin: 4px 0 2px 0; }
+    .dgrid-head label.divider-label { width: 72px; }
+    input.dgrid-count { width: 36px; }
+    table.dgrid-layout td { vertical-align: top; padding: 0; }
+    table.dgrid-layout td.dgrid-colctl { padding-left: 64px; }   /* over the grid's columns, past the row boxes */
+    table.dgrid-layout td.dgrid-rowctl { vertical-align: middle; padding-right: 8px; text-align: center; }
+    div.dgrid-rowctl-item { margin: 3px 0; text-align: center; }   /* div. so it beats .field-row's margin -- by Claude 11/28/2026 */
+    .dgrid-rowctl-item input, .dgrid-rowctl-item select { margin-left: 0; }   /* centred, no field-row gap */
+    .dgrid-rowctl-item label.dgrid-rowlabel { width: auto; }
+    .dgrid-rowctl-item select.divider-mode-select { margin-left: 0; }
+    .dgrid-rowctl-item input.divider-even-button { margin-left: 0; }
+    .dgrid-rowctl-item input.divider-small-field { width: 58px; }   /* the minimum gap box (Spacing), as in the Columns row -- by Claude 11/28/2026 (hardi) */
+    label.dgrid-rowlabel { font-weight: bold; }
+    .dgrid-caption { font-size: 12px; opacity: 0.8; margin: 2px 0; }
+    table.dgrid { border-collapse: collapse; margin: 2px 0 4px 0; }
+    table.dgrid td { padding: 0; font-size: 1px; line-height: 1px; }
+    table.dgrid td.dgrid-cell { background-color: #f3ead7; }
+    table.dgrid td.dgrid-wall, table.dgrid td.dgrid-div { background-color: #8a6a3a; }
+    /* Size boxes beside the drawing: their own strips (floats / normal flow), so the drawing itself
+       stays exactly to scale.                         -- by Claude 11/29/2026 (hardi) */
+    div.dgrid-lab { width: 58px; height: 22px; overflow: visible; font-size: 12px; line-height: 20px; text-align: center; white-space: nowrap; }
+    /* row and column boxes: the number a little in from the left edge; 49px + 4px
+       padding keeps the box 57px overall (IE7 adds padding to the width) -- by Claude 11/29/2026 */
+    div.dgrid-lab input { width: 49px; padding-left: 4px; padding-right: 0; font-size: 12px; margin: 0; }
+    div.dgrid-rest { font-style: italic; opacity: 0.8; }
+    div.dgrid-lab input.dgrid-fixed { font-weight: bold; background-color: #e2ecfa; }   /* fixed by typing -- by Claude 11/29/2026 (hardi) */
+    /* (no dark-mode colour: the size boxes stay white with dark text in dark mode,
+       and a dark navy locked box left its black number unreadable) -- by Claude 11/29/2026 */
+    /* ...with a lock at the right (a background image: an input can't hold an
+       element; normal flow, so the Zoom Level scales it). 12px of right padding
+       keeps the number clear of it, 12px less width keeps the box 57px overall
+       (37 + 4 + 12 + 2 x 2 border).                            -- by Claude 11/29/2026 */
+    div.dgrid-lab input.dgrid-fixed { background-image: url(Images/lock.png); background-repeat: no-repeat; background-position: 100% 50%;
+                                      padding-right: 12px; width: 37px; }
+    /* a size that doesn't fit: red like the other fields' .field-row input.invalid -
+       the grid's boxes aren't in a field-row, so Lua's flag never showed on them.
+       After dgrid-fixed, so a locked box turns red too (it keeps its lock). The boxes
+       stay light in dark mode, so the light red there too.    -- by Claude 11/30/2026 */
+    div.dgrid-lab input.invalid { border: 2px solid #cc3333; background-color: #fdeaea; }
+    div.dgrid-sp { overflow: hidden; font-size: 1px; line-height: 1px; }
+    table.dgrid-inner td { vertical-align: top; padding: 0; }
+    body.dark-mode table.dgrid td.dgrid-cell { background-color: #3a352c; }
+    body.dark-mode table.dgrid td.dgrid-wall, body.dark-mode table.dgrid td.dgrid-div { background-color: #b08a50; }
     /* placeholder in the isometric view until its first drawing -- by Claude 11/26/2026 */
     .iso-wait { text-align: center; font-style: italic; color: #4a5a78; }   /* size set inline, scaled for the zoom */
     body.dark-mode .iso-wait { color: #9aa6c0; }
@@ -105,11 +174,11 @@
       <div class="sub-panel">
         <div class="field-row" title="Side to side width of the box outside">
           <label for="WidthField">Width</label>
-          <input type="number" class="calcfield" step="any" id="WidthField" placeholder="Width of Box" onchange="onGeometryFieldChanged()"/>
+          <input type="number" class="calcfield" step="any" id="WidthField" placeholder="Width of Box" onchange="onBoxSizeChanged('width'); onGeometryFieldChanged()"/>
         </div>
         <div class="field-row" title="Front to back depth of the box outside">
           <label for="DepthField">Depth</label>
-          <input type="number" class="calcfield" step="any" id="DepthField" placeholder="Depth of Box" onchange="onGeometryFieldChanged()"/>
+          <input type="number" class="calcfield" step="any" id="DepthField" placeholder="Depth of Box" onchange="onBoxSizeChanged('depth'); onGeometryFieldChanged()"/>
         </div>
         <div class="field-row" style="margin-bottom: 0;" title="Top to bottom height of the box outside">
           <label for="HeightField">Height</label>
@@ -264,7 +333,10 @@
   </div>
 
   <!-- ── Tools ─────────────────────────────────────────────────────────── -->
-  <div class="section-header">Tools</div>
+  <!-- id: turns red while a needed tool is missing (updateFoldedSectionFlags) -- by Claude 11/28/2026 -->
+  <!-- ToolsHeaderInfo: the cutting tool, shown only while the section is folded
+       (updateFoldedSectionFlags)                                 -- by Claude 11/28/2026 -->
+  <div class="section-header" id="ToolsSectionHeader">Tools<span id="ToolsHeaderInfo" class="section-header-info"></span></div>
   <div class="card">
     <div class="card-body clearfix">
 
@@ -301,11 +373,18 @@
        per divider (the rest stay hidden), floated three to a row so it stays short
        and scales with the Zoom Level. Option texts of the count dropdown are read
        back by Lua, keep them plain numbers.                   -- by Claude 11/26/2026 -->
-  <div class="section-header" id="showHideDividerSectionHeader" style="display: none;">Divider Options</div>
+  <!-- DividerHeaderInfo: "— rows x columns" while folded -- by Claude 11/28/2026 -->
+  <div class="section-header" id="showHideDividerSectionHeader" style="display: none;">Divider Options<span id="DividerHeaderInfo" class="section-header-info"></span></div>
   <div class="card" id="showHideDividerOptions" style="display: none;">
     <div class="card-body clearfix">
-      <div style="font-size: 13px; opacity: 0.8; margin-bottom: 8px;">Dividers run across the width, parallel to Front and Back. They are finger jointed, or set in grooves (Dividers: Grooved). Each Space is the clear gap in front of that divider, from Front's inside face or from the divider before it. Whatever is left goes behind the last divider.</div>
+      <div style="font-size: 13px; opacity: 0.8; margin-bottom: 8px;">Dividers run across the width, parallel to Front and Back. They are finger jointed, or set in grooves (Dividers: Grooved). Each Space is the clear gap in front of that divider, from Front's inside face or from the divider before it. Whatever is left goes behind the last divider. Rows run from Front to Back, columns from Left to Right; where dividers cross they are notched halfway and slot together.</div>
       <div class="sub-panel clearfix">
+        <!-- Across (the dividers below), Along (parallel to Left / Right, their own
+             row further down) or Both. The option texts are read back by Lua.
+             Hidden since the grid (11/28/2026): set from Rows / Columns.
+                                                        -- by Claude 11/27/2026 (hardi) -->
+        <div class="field-row" id="DividerDirectionRow" style="display: none;"><label for="DividerDirectionSelect" class="divider-label" title="Across: parallel to Front and Back (spaced from Front). Along: parallel to Left and Right (spaced from Left), jointed into Front and Back. Both: a grid - where they cross, each divider is notched halfway (across from the top, along from the bottom) so they slot together.">Direction</label><!--
+        --><select id="DividerDirectionSelect" onchange="onDividerDirectionChanged()" style="width: 100px; padding: 0; font-family: Tahoma, Arial, sans-serif; font-size: 15px;" title="Across: parallel to Front and Back (spaced from Front). Along: parallel to Left and Right (spaced from Left), jointed into Front and Back. Both: a grid - where they cross, each divider is notched halfway (across from the top, along from the bottom) so they slot together."><option value="Across">Across</option><option value="Along">Along</option><option value="Both">Both</option></select></div>
         <!-- Joint (Fingers / Grooved) + Space Evenly, then Count, Top inset and
              Thickness: a two-cell table (IE7-safe), each cell one field-row with
              everything inline and vertical-align: middle so it all sits on one line.
@@ -331,7 +410,7 @@
             --><select id="DividerModeSelect" class="divider-mode-select" onchange="onDividerModeChanged()" title="Count: say how many dividers, then set each Space (or Space Evenly). Spacing: give the smallest gap you want - as many dividers as fit are made, all gaps equal and none smaller than that."><option value="Count">Count</option><option value="Spacing">Spacing</option></select><!--
             --><input type="text" id="DividerCountField" class="divider-small-field" maxlength="2" title="How many dividers to make, 1 to 50. Changing this spaces them evenly - adjust the spaces afterwards if you want them uneven." onchange="onDividerCountChanged()"/><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerMinGapField" style="display: none;" placeholder="Gap" title="The smallest gap allowed between dividers (and the walls). As many dividers as fit are made, all gaps equal and at least this big - up to 50." onchange="onDividerFieldChanged()"/><!--
-            --><input type="button" id="DividerSpaceEvenly" class="divider-even-button" value="Space Evenly" title="Set every space to the same size, so the compartments are all equal" onclick="dividerSpaceEvenly()" />
+            --><input type="button" id="DividerSpaceEvenly" class="divider-even-button" value="Space Evenly" title="Set every unlocked space to the same size; locked sizes stay as they are" onclick="dividerSpaceEvenlyButton(0)" />
             </div></td>
             <td class="divider-head-right"><div class="field-row"><!--
             --><label for="DividerInsetField" class="divider-inset-label" title="0 = the dividers run right to the top (and finger into the lid where there is one). More than 0 = they stop this much lower than that - below the top of the walls on an open box, below the underside of the lid otherwise - and no longer finger into the lid.">Top inset</label><!--
@@ -339,6 +418,36 @@
             --><label for="DividerThicknessField" class="divider-thickness-label" title="Thickness of the dividers - set to the material thickness when Dividers is ticked. Another thickness means they are cut from other stock: they always go on sheets of their own (with their own cutout depth), and their slots / grooves are made for this thickness (grooves + the allowance).">Thickness</label><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerThicknessField" placeholder="Thickness" title="Thickness of the dividers - set to the material thickness when Dividers is ticked. Another thickness means they are cut from other stock: they always go on sheets of their own (with their own cutout depth), and their slots / grooves are made for this thickness (grooves + the allowance)." onkeyup="updateDividerInfo()" onchange="onDividerThicknessChanged()"/>
             </div></td>
+          </tr>
+        </table>
+        <!-- Divider grid: Rows (front to back) and Columns (left to right), then the
+             top view with the column widths over it and the row depths beside it.
+             Rows - 1 = the across dividers, Columns - 1 = the along ones; the
+             Count / Spacing dropdowns, minimum gap boxes and Space Evenly buttons are
+             moved in here when the page starts (initDividerGrid), the Space boxes into
+             the grid. Rows / Columns are not read by Lua: they set the hidden count
+             boxes and the Direction.                    -- by Claude 11/28/2026 (hardi) -->
+        <div class="dgrid-caption">Top view - Back at the top, Front at the bottom, Left on the left. Type any size: it is locked (lock icon) and a free neighbour takes up the rest. Click the lock to unlock it.</div>
+        <!-- Columns over the drawing (they go across), Rows to its left (they go up
+             it): a layout table, IE7-safe.             -- by Claude 11/28/2026 (hardi) -->
+        <table class="dgrid-layout" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td></td>
+            <td class="dgrid-colctl"><div class="field-row dgrid-head" id="DividerGridHead"><!--
+              --><label for="DividerGridColsField" class="divider-label" title="Compartments from Left to Right. 1 = no dividers along the depth.">Columns</label><span id="DividerColsCtl"></span><input type="text" id="DividerGridColsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Left to Right (1 to 51). 1 = no dividers along the depth. Changing this spaces them evenly." onkeyup="onDividerGridCountTyped('cols')" onchange="onDividerGridCountChanged('cols')"/><span id="DividerColsCtl2"></span>
+            </div></td>
+          </tr>
+          <tr>
+            <td class="dgrid-rowctl">
+              <!-- field-row on each, so the Count dropdown, box and Space Evenly get the
+                   same Tahoma / 15px styling as the Columns row (without it IE7 used
+                   its own default font, far too big when zoomed). -- by Claude 11/28/2026 -->
+              <div class="dgrid-rowctl-item field-row"><label for="DividerGridRowsField" class="dgrid-rowlabel" title="Compartments from Front to Back. 1 = no dividers across the width.">Rows</label></div>
+              <div class="dgrid-rowctl-item field-row" id="DividerRowsCtl"></div>
+              <div class="dgrid-rowctl-item field-row"><input type="text" id="DividerGridRowsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Front to Back (1 to 51). 1 = no dividers across the width. Changing this spaces them evenly." onkeyup="onDividerGridCountTyped('rows')" onchange="onDividerGridCountChanged('rows')"/></div>
+              <div class="dgrid-rowctl-item field-row" id="DividerRowsCtl2"></div>
+            </td>
+            <td class="dgrid-boxcell"><div id="DividerGridBox"></div></td>
           </tr>
         </table>
         <!-- One Space box per divider, up to 50 (G_maxDividers in Dividers.xlua), written
@@ -353,13 +462,44 @@
                 tip = (k === 1) ? "Clear gap from Front's inside face to divider 1" : ("Clear gap from divider " + (k - 1) + " to divider " + k);
                 html.push('<div class="divider-space" id="DividerSpaceRow' + k + '"' + (k > 1 ? ' style="display: none;"' : '') + '>' +
                   '<div class="field-row" title="' + tip + '"><label for="DividerSpace' + k + 'Field" class="divider-label">Space ' + k + '</label>' +
-                  '<input type="number" class="calcfield" step="any" id="DividerSpace' + k + 'Field" placeholder="Space" onkeyup="updateDividerInfo()" onchange="onDividerFieldChanged()"/></div></div>');
+                  '<input type="number" class="calcfield" step="any" id="DividerSpace' + k + 'Field" placeholder="Space" onkeyup="onDividerSlotTyped(0, ' + (k - 1) + ', false)" onchange="onDividerSlotTyped(0, ' + (k - 1) + ', true)"/></div></div>');
               }
               document.write(html.join(""));
             })();
           </script>
         </div>
-        <div class="divider-info" id="DividerInfoText"></div>
+        <!-- The last row's / column's size, typed like the others: not read by Lua (it
+             follows from the Space boxes) - moved into the grid. -- by Claude 11/29/2026 (hardi) -->
+        <div style="display: none;"><input type="number" class="calcfield" step="any" id="DividerSpaceRestField" onkeyup="onDividerSlotTyped(0, -1, false)" onchange="onDividerSlotTyped(0, -1, true)"/><input type="number" class="calcfield" step="any" id="DividerAlongSpaceRestField" onkeyup="onDividerSlotTyped(1, -1, false)" onchange="onDividerSlotTyped(1, -1, true)"/></div>
+        <div class="divider-info divider-info-empty" id="DividerInfoText"></div>
+        <!-- Along dividers (Direction Along / Both): their own Count / Spacing, Space
+             Evenly and Space boxes, the same as the across ones above. Spaced from
+             Left's inside face. Floats / normal flow only (IE7 zoom). The Space
+             boxes travel to Lua as DividerAlongSpacesList.  -- by Claude 11/27/2026 (hardi) -->
+        <div id="DividerAlongBlock" style="display: none; margin-top: 8px;">
+          <div style="font-size: 13px; opacity: 0.8; margin-bottom: 4px;">Along (parallel to Left and Right): each Space is the clear gap from Left's inside face, or from the divider before it.</div>
+          <div class="field-row"><label for="DividerAlongModeSelect" class="divider-label" title="Dividers parallel to Left and Right.">Along</label><!--
+          --><select id="DividerAlongModeSelect" class="divider-mode-select" style="margin-left: 0;" onchange="onDividerAlongModeChanged()" title="Count: say how many along dividers, then set each Space (or Space Evenly). Spacing: give the smallest gap you want - as many as fit are made, all gaps equal."><option value="Count">Count</option><option value="Spacing">Spacing</option></select><!--
+          --><input type="text" id="DividerAlongCountField" class="divider-small-field" maxlength="2" title="How many along dividers to make, 1 to 50. Changing this spaces them evenly." onchange="onDividerAlongCountChanged()"/><!--
+          --><input type="number" class="calcfield divider-small-field" step="any" id="DividerAlongMinGapField" style="display: none;" placeholder="Gap" title="The smallest gap allowed between along dividers (and the walls). As many as fit are made, all gaps equal - up to 50." onchange="onDividerFieldChanged()"/><!--
+          --><input type="button" id="DividerAlongSpaceEvenly" class="divider-even-button" value="Space Evenly" title="Set every unlocked column to the same size; locked sizes stay as they are" onclick="dividerSpaceEvenlyButton(1)" />
+          </div>
+          <div class="divider-space-grid clearfix">
+            <script type="text/javascript">
+              (function () {
+                var html = [], k, tip;
+                for (k = 1; k <= 50; k++) {
+                  tip = (k === 1) ? "Clear gap from Left's inside face to along divider 1" : ("Clear gap from along divider " + (k - 1) + " to along divider " + k);
+                  html.push('<div class="divider-space" id="DividerAlongSpaceRow' + k + '"' + (k > 1 ? ' style="display: none;"' : '') + '>' +
+                    '<div class="field-row" title="' + tip + '"><label for="DividerAlongSpace' + k + 'Field" class="divider-label">Space ' + k + '</label>' +
+                    '<input type="number" class="calcfield" step="any" id="DividerAlongSpace' + k + 'Field" placeholder="Space" onkeyup="onDividerSlotTyped(1, ' + (k - 1) + ', false)" onchange="onDividerSlotTyped(1, ' + (k - 1) + ', true)"/></div></div>');
+                }
+                document.write(html.join(""));
+              })();
+            </script>
+          </div>
+          <div class="divider-info divider-info-empty" id="DividerAlongInfoText"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -367,8 +507,10 @@
   <!-- ── Lid type: its Open Chamfer / Grooved options open right below ── -->
   <div class="type-column type-column-wide">
     <div class="type-panel">
-      <div class="type-panel-header">Lid Type</div>
-      <div class="type-dropdown-content">
+      <!-- folds the dropdown AND the Open Chamfer / Grooved Lid options below
+           (LidTypeOptions) as one; folded, the title shows the type -- by Claude 11/28/2026 -->
+      <div class="type-panel-header" id="LidTypeHeader">Lid Type<span id="LidTypeHeaderInfo" class="section-header-info"></span></div>
+      <div class="type-dropdown-content" id="LidTypeBody">
         <select id="LidTypeSelect" onchange="onLidTypeChanged(this)" title="&#10;Grooved: a sliding lid - a groove is cut into Left, Right and Front near the top edge and the Back is shortened to the underside of the lid, so the lid slides in from the back. A grip tab can stick out past the Back.">
           <option value="Inset">Inset</option>
           <option value="Fingers">Fingers</option>
@@ -384,6 +526,8 @@
     </div>
   </div>
 
+  <!-- the Lid Type's own option sections: fold with it, not on their own -- by Claude 11/28/2026 -->
+  <div id="LidTypeOptions">
   <!-- ── Open Chamfer Options (Side Overhang) ──────────────────────
        Only shown when Lid Type = Open Chamfer, regardless of Bottom Type. Front/Back
        heights and chamfer angles can each be set below the box height, tapered
@@ -594,11 +738,14 @@
     </div>
   </div>
 
+  </div><!-- /LidTypeOptions -->
+
   <!-- ── Bottom type: its Grooved options open right below ──────────── -->
   <div class="type-column type-column-wide">
     <div class="type-panel">
-      <div class="type-panel-header">Bottom Type</div>
-      <div class="type-dropdown-content">
+      <!-- folds with the Grooved Bottom options (BottomTypeOptions) -- by Claude 11/28/2026 -->
+      <div class="type-panel-header" id="BottomTypeHeader">Bottom Type<span id="BottomTypeHeaderInfo" class="section-header-info"></span></div>
+      <div class="type-dropdown-content" id="BottomTypeBody">
         <select id="BottomTypeSelect" onchange="onBottomTypeChanged(this)" title="&#10;Grooved: a dado groove is cut into Left, Right and Front near the bottom edge so a flat bottom panel can be slid in from the open Back before it is glued on." style="font-family: Tahoma, Arial, sans-serif; font-size: 15px;">
           <option value="Inset">Inset</option>
           <option value="Fingers">Fingers</option>
@@ -613,6 +760,7 @@
     </div>
   </div>
 
+  <div id="BottomTypeOptions"><!-- folds with Bottom Type -- by Claude 11/28/2026 -->
   <!-- ── Grooved Bottom Options ───────────────────────────────────
        Only shown when Bottom Type = Grooved. -- by Claude 9/26/2026 -->
   <div class="section-header" id="showHideGrooveSectionHeader" style="display: none;">Grooved Bottom Options</div>
@@ -681,6 +829,7 @@
       <div style="font-size: 11px; opacity: 0.8; min-height: 14px; text-align: center; margin-top: 6px;" id="BottomRabbetInfoText"></div>
     </div>
   </div>
+  </div><!-- /BottomTypeOptions -->
 
     </div>
   </div>
@@ -701,6 +850,10 @@
         </div>
         <div class="footer-option-item footer-option-cell" id="DarkModeCell">
           <label><input type="checkbox" class="LuaButton" id="DarkMode" onclick="onDarkModeChanged(this)" />Dark mode</label>
+        </div>
+        <!-- one right-hand section open at a time (onSingleSectionChanged) -- by Claude 11/28/2026 -->
+        <div class="footer-option-item footer-option-cell" id="SingleSectionCell" title="Only one of the sections on the right (Faces To Machine and below) is open at a time: opening one folds the others">
+          <label><input type="checkbox" class="LuaButton" id="SingleSection" onclick="onSingleSectionChanged()" />Single section</label>
         </div>
         <div class="footer-option-item footer-option-cell" id="ZoomLevelCell">
           <label for="ZoomLevel" style="margin-right: 6px;">Zoom Level</label>
@@ -775,6 +928,13 @@
     <input type="text" id="InvalidDividerCount" value=""/>
     <input type="text" id="InvalidDividerThickness" value=""/>
     <input type="text" id="InvalidDividerMinGap" value=""/><!-- Spacing mode -- by Claude 11/27/2026 -->
+    <!-- along dividers: the same as the across ones above -- by Claude 11/27/2026 (hardi) -->
+    <input type="text" id="DividerAlongSpacesList" value=""/>
+    <!-- folded dialog sections, "TITLE|TITLE" (initFoldableSections) -- by Claude 11/28/2026 (hardi) -->
+    <input type="text" id="CollapsedSections" value=""/>
+    <input type="text" id="InvalidDividerAlongSpaces" value=""/>
+    <input type="text" id="InvalidDividerAlongCount" value=""/>
+    <input type="text" id="InvalidDividerAlongMinGap" value=""/>
     <!-- Material size, filled by Lua when the dialog opens. These feed the -->
     <!-- field calculator's W/X, H/Y and T/Z variables, and MaterialInMM tells -->
     <!-- it which unit ' (feet) and " (inches) have to land in. -->
@@ -846,8 +1006,303 @@
     var header = document.getElementById(headerId);
     var body = document.getElementById(bodyId);
     var display = visible ? "block" : "none";
+    // Single section: a section that comes into view (Dividers ticked, a grooved
+    // lid picked, ...) opens and folds the others. Not during startup, which keeps
+    // the layout the dialog was left in.                       -- by Claude 11/28/2026
+    if (visible && header && header.style.display === "none" && g_singleSectionReady && singleSectionOn()) {
+      var shown = sectionOfElement(header);   // a grooved lid's options open the Lid Type group
+      if (shown && shown.right) { openOnlySection(shown); }
+    }
     if (header) { header.style.display = display; }
-    if (body) { body.style.display = display; }
+    // a folded section shows only its title -- by Claude 11/28/2026 (hardi)
+    if (body) { body.style.display = (visible && isSectionFolded(header)) ? "none" : display; }
+  }
+
+  // ── Foldable sections ─────────────────────────────────────────────────
+  // Every blue section title that has a card under it (Geometry Options, Faces To
+  // Machine, Tools, Divider Options) folds its card away when clicked, with an
+  // arrow in front of it. Lid Type / Bottom Type fold too, together with their
+  // option sections (Open Chamfer / Grooved Lid, Grooved Bottom), which no longer
+  // fold on their own; folded, they show the type in the title (11/28/2026). Which ones are folded travels to Lua as the hidden CollapsedSections
+  // ("TITLE|TITLE", by their titles) and is kept in the registry, so the dialog
+  // opens the way it was left. A section shown / hidden by setSectionVisible
+  // stays folded when it comes back. While a folded card holds an invalid field
+  // its title turns red (updateFoldedSectionFlags, from onIdleTick).
+  // ES3, IE7.                                          -- by Claude 11/28/2026 (hardi)
+  var g_sections = [];      // { header, body, key, arrow }
+  var g_folded = {};        // key -> true
+
+  function nextElementOf(el) {
+    var n = el ? el.nextSibling : null;
+    while (n && n.nodeType !== 1) { n = n.nextSibling; }
+    return n;
+  }
+
+  function sectionOfHeader(header) {
+    for (var i = 0; i < g_sections.length; i++) {
+      if (g_sections[i].header === header) { return g_sections[i]; }
+    }
+    return null;
+  }
+
+  function isSectionFolded(header) {
+    var s = header ? sectionOfHeader(header) : null;
+    return !!(s && g_folded[s.key]);
+  }
+
+  function applySectionFold(s) {
+    var folded = !!g_folded[s.key];
+    var arrow = folded ? "&#9658;" : "&#9660;";
+    if (s.arrow.innerHTML !== arrow) { s.arrow.innerHTML = arrow; }
+    // folded, the title takes over its card's 10px gap below, so folded bars are
+    // spaced alike (the type panels have it already)          -- by Claude 11/28/2026
+    if (!s.extra) {
+      var hc = s.header.className.replace(" section-folded", "") + (folded ? " section-folded" : "");
+      if (s.header.className !== hc) { s.header.className = hc; }
+    }
+    if (s.header.style.display === "none") { return; }   // hidden as a whole - setSectionVisible decides
+    var want = folded ? "none" : (s.body.id ? "block" : "");
+    if (s.body.style.display !== want) { s.body.style.display = want; }
+    // Lid / Bottom Type: their option sections fold with them (unfolded, each one
+    // still shows only for its own type - setSectionVisible)  -- by Claude 11/28/2026
+    if (s.extra) {
+      var wantX = folded ? "none" : "";
+      if (s.extra.style.display !== wantX) { s.extra.style.display = wantX; }
+    }
+  }
+
+  // The section an element belongs to: its own title, or a Lid / Bottom Type
+  // group whose option sections hold it.                      -- by Claude 11/28/2026
+  function sectionOfElement(el) {
+    var s = sectionOfHeader(el), i, n;
+    if (s) { return s; }
+    for (i = 0; i < g_sections.length; i++) {
+      if (!g_sections[i].extra) { continue; }
+      for (n = el; n; n = n.parentNode) { if (n === g_sections[i].extra) { return g_sections[i]; } }
+    }
+    return null;
+  }
+
+  function saveFoldedSections() {
+    var keys = [], i;
+    for (i = 0; i < g_sections.length; i++) {
+      if (g_folded[g_sections[i].key]) { keys.push(g_sections[i].key); }
+    }
+    var field = document.getElementById("CollapsedSections");
+    var text = keys.join("|");
+    if (field && field.value !== text) { field.value = text; }
+  }
+
+  function toggleSection(index) {
+    var s = g_sections[index];
+    if (!s) { return; }
+    g_folded[s.key] = !g_folded[s.key];
+    // Single section: opening a right-hand one folds the others -- by Claude 11/28/2026
+    if (!g_folded[s.key] && s.right && singleSectionOn()) { openOnlySection(s); return; }
+    applySectionFold(s);
+    saveFoldedSections();
+    updateFoldedSectionFlags();
+  }
+
+  // ── Single section (footer checkbox, default on) ──────────────────────
+  // Only one of the right-hand sections (Faces To Machine and below - s.right)
+  // open at a time: opening one, by a click on its title or by it coming into
+  // view, folds the others. Folds made this way are saved like any other.
+  // g_singleSectionReady: set once startup has laid the dialog out, so the
+  // sections startup shows don't count as "coming into view". -- by Claude 11/28/2026
+  var g_singleSectionReady = false;
+
+  function singleSectionOn() {
+    var cb = document.getElementById("SingleSection");
+    return !!(cb && cb.checked);
+  }
+
+  // `s` open, every other right-hand section folded (hidden ones too, so none
+  // pops up open later)
+  function openOnlySection(s) {
+    for (var i = 0; i < g_sections.length; i++) {
+      var o = g_sections[i];
+      if (!o.right) { continue; }
+      g_folded[o.key] = (o !== s);
+      applySectionFold(o);
+    }
+    saveFoldedSections();
+    updateFoldedSectionFlags();
+  }
+
+  // Ticking it (and at startup): keep the topmost open section that is in view,
+  // fold the rest.
+  function enforceSingleSection() {
+    if (!singleSectionOn()) { return; }
+    for (var i = 0; i < g_sections.length; i++) {
+      var o = g_sections[i];
+      if (o.right && !g_folded[o.key] && o.header.style.display !== "none") { openOnlySection(o); return; }
+    }
+  }
+
+  function onSingleSectionChanged() {
+    enforceSingleSection();
+  }
+
+  function initFoldableSections() {
+    if (g_sections.length) { return; }
+    var divs = document.getElementsByTagName("div"), list = [], i;
+    // Lid Type / Bottom Type: their title folds the dropdown (body) and their option
+    // sections below (extra - Open Chamfer / Grooved Lid, Grooved Bottom) as one;
+    // those option sections don't fold on their own. In page order, after Divider
+    // Options.                                                 -- by Claude 11/28/2026
+    var typeGroups = { LidTypeHeader: ["LidTypeBody", "LidTypeOptions", "LidTypeSelect", "LidTypeHeaderInfo"],
+                       BottomTypeHeader: ["BottomTypeBody", "BottomTypeOptions", "BottomTypeSelect", "BottomTypeHeaderInfo"] };
+    var inTypeOptions = function (el) {
+      for (var n = el.parentNode; n; n = n.parentNode) {
+        if (n.id === "LidTypeOptions" || n.id === "BottomTypeOptions") { return true; }
+      }
+      return false;
+    };
+    list = [];
+    for (i = 0; i < divs.length; i++) {
+      var dc = " " + divs[i].className + " ";
+      if ((dc.indexOf(" section-header ") >= 0 && !inTypeOptions(divs[i])) || typeGroups[divs[i].id]) { list.push(divs[i]); }
+    }
+    for (i = 0; i < list.length; i++) {
+      var h = list[i], tg = typeGroups[h.id];
+      var b = tg ? document.getElementById(tg[0]) : nextElementOf(h);
+      if (!b || (!tg && (" " + b.className + " ").indexOf(" card ") < 0)) { continue; }
+      var key = h.innerHTML.replace(/<[^>]*>/g, "").replace(/^\s+|\s+$/g, "").toUpperCase();
+      var arrow = document.createElement("span");
+      arrow.className = "section-arrow";
+      h.insertBefore(arrow, h.firstChild);
+      h.className += " section-foldable";
+      h.title = "Click to fold or unfold this section";
+      h.onclick = (function (index) { return function () { toggleSection(index); }; })(g_sections.length);
+      // right: in the right-hand column (Faces To Machine and below) - the ones
+      // Single section keeps to one open                       -- by Claude 11/28/2026
+      var right = false, p;
+      for (p = h.parentNode; p && p.className !== undefined; p = p.parentNode) {
+        if ((" " + p.className + " ").indexOf(" right-column ") >= 0) { right = true; break; }
+      }
+      g_sections.push({ header: h, body: b, key: key, arrow: arrow, right: right,
+                        extra: tg ? document.getElementById(tg[1]) : null,
+                        select: tg ? tg[2] : null, infoLast: "",
+                        info: tg ? document.getElementById(tg[3]) : (h.id === "showHideDividerSectionHeader" ? document.getElementById("DividerHeaderInfo") : null),
+                        infoFn: (h.id === "showHideDividerSectionHeader") ? dividerHeaderText : null });
+    }
+    var field = document.getElementById("CollapsedSections");
+    var saved = field && field.value ? field.value.split("|") : [];
+    for (i = 0; i < saved.length; i++) { if (saved[i]) { g_folded[saved[i]] = true; } }
+    for (i = 0; i < g_sections.length; i++) { applySectionFold(g_sections[i]); }
+  }
+
+  // Would `el` show once its folded card `root` is unfolded? Not when it, or
+  // anything between it and the card, is hidden itself (e.g. the divider count
+  // boxes behind the grid).
+  function shownWithin(el, root) {
+    for (var n = el; n && n !== root; n = n.parentNode) {
+      if (n.style && n.style.display === "none") { return false; }
+      if (n.type === "hidden") { return false; }
+    }
+    return true;
+  }
+
+  // A tool picker whose name is still empty / "No Tool Selected" has no tool.
+  function toolPickerEmpty(id) {
+    var el = document.getElementById(id);
+    if (!el) { return false; }
+    var text = el.innerHTML.replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/gi, " ").replace(/^\s+|\s+$/g, "");
+    return text === "" || /no tool selected/i.test(text);
+  }
+
+  // The same rule as OK (DisplayDialog.xlua): a cutting tool unless No toolpath is
+  // ticked, and the Roundover tool too while its row is shown. Each missing tool's
+  // name goes red; true when any is missing.                  -- by Claude 11/28/2026
+  function updateToolMissingFlags() {
+    var noTp = document.getElementById("NoToolpath");
+    var need = !(noTp && noTp.checked);
+    var roRow = document.getElementById("showHideRoundoverTool");
+    var needRo = need && roRow && roRow.style.display !== "none";
+    var any = false;
+    var mark = function (id, missing) {
+      var el = document.getElementById(id);
+      if (!el) { return; }
+      var cls = missing ? "tool-missing" : "";
+      if (el.className !== cls) { el.className = cls; }
+      var tip = missing ? "Pick a tool here, or tick No toolpath to make only the vectors" : "";
+      if (el.title !== tip) { el.title = tip; }
+      if (missing) { any = true; }
+    };
+    mark("ToolNameField", need && toolPickerEmpty("ToolNameField"));
+    mark("RoundoverToolNameField", needRo && toolPickerEmpty("RoundoverToolNameField"));
+    return any;
+  }
+
+  // Folded Tools: "— Cutting: <tool>" after the title (or why there is none), so
+  // the tool can be checked without unfolding it. Empty while unfolded.
+  //                                                           -- by Claude 11/28/2026
+  function updateToolsHeaderInfo(toolMissing) {
+    var info = document.getElementById("ToolsHeaderInfo");
+    if (!info) { return; }
+    var folded = false, i;
+    for (i = 0; i < g_sections.length; i++) {
+      if (g_sections[i].header.id === "ToolsSectionHeader") { folded = !!g_folded[g_sections[i].key]; }
+    }
+    var html = "";
+    if (folded) {
+      var noTp = document.getElementById("NoToolpath");
+      var name = document.getElementById("ToolNameField");
+      if (noTp && noTp.checked) { html = "&nbsp; &#8212; No toolpath (vectors only)"; }
+      else if (toolMissing && toolPickerEmpty("ToolNameField")) { html = "&nbsp; &#8212; No cutting tool selected"; }
+      else if (toolMissing) { html = "&nbsp; &#8212; No roundover tool selected"; }
+      else if (name) { html = "&nbsp; &#8212; Cutting: " + name.innerHTML; }
+    }
+    // against what was last written: IE reads &#8212; back as the dash itself
+    if (html !== g_toolsHeaderInfoLast) { g_toolsHeaderInfoLast = html; info.innerHTML = html; }
+  }
+  var g_toolsHeaderInfoLast = "";
+
+  // Folded Divider Options: compartments as "rows x columns" (front to back x
+  // left to right), as the dividers will be made - in Spacing mode the count that
+  // fits, not what the box says.                               -- by Claude 11/28/2026
+  function dividerHeaderText() {
+    if (dividerGridEmpty()) { return "1x1, no dividers"; }   // -- by Claude 11/29/2026
+    var lay = dividerLayout(), alay = dividerAlongLayout();
+    var rows = (lay && dividerAcrossOn()) ? lay.n + 1 : (dividerAcrossOn() ? gridCount("DividerGridRowsField") : 1);
+    var cols = (alay && dividerAlongOn()) ? alay.n + 1 : (dividerAlongOn() ? gridCount("DividerGridColsField") : 1);
+    return rows + "x" + cols;
+  }
+
+  // red title on a folded section whose card holds an invalid field the user
+  // would see on unfolding it - and on Tools, folded or not, while a needed tool
+  // is missing                                                -- by Claude 11/28/2026
+  function updateFoldedSectionFlags() {
+    var toolMissing = updateToolMissingFlags();
+    updateToolsHeaderInfo(toolMissing);
+    for (var i = 0; i < g_sections.length; i++) {
+      var s = g_sections[i], bad = (s.header.id === "ToolsSectionHeader") && toolMissing;
+      if (g_folded[s.key]) {
+        // the card, and a Lid / Bottom Type's option sections -- by Claude 11/28/2026
+        var roots = s.extra ? [s.body, s.extra] : [s.body];
+        for (var r = 0; r < roots.length && !bad; r++) {
+          var inputs = roots[r].getElementsByTagName("input");
+          for (var k = 0; k < inputs.length && !bad; k++) {
+            if ((" " + inputs[k].className + " ").indexOf(" invalid ") >= 0 && shownWithin(inputs[k], roots[r])) { bad = true; }
+          }
+        }
+      }
+      // folded Lid / Bottom Type: "— <type>" after the title; Divider Options:
+      // "— rows x columns" (dividerHeaderText)                  -- by Claude 11/28/2026
+      if (s.info) {
+        var sel = s.select ? document.getElementById(s.select) : null, html = "", txt = "";
+        if (g_folded[s.key]) {
+          if (s.infoFn) { txt = s.infoFn(); }
+          else if (sel && sel.selectedIndex >= 0) { txt = sel.options[sel.selectedIndex].text; }
+        }
+        if (txt) { html = "&nbsp; &#8212; " + txt; }
+        if (html !== s.infoLast) { s.infoLast = html; s.info.innerHTML = html; }
+      }
+      var cls = s.header.className.replace(" section-header-invalid", "");
+      if (bad) { cls += " section-header-invalid"; }
+      if (s.header.className !== cls) { s.header.className = cls; }
+    }
   }
 
   // Lid Type dropdown option indexes (see LidTypeSelect). Only Open Chamfer
@@ -959,6 +1414,7 @@
   // play it has. Purely informational, the Lua side does the real calculation. Uses
   // innerHTML (numbers only) since IE7 has no textContent.     -- by Claude 10/9/2026
   function updateBottomRabbetInfo() {
+    updateGroovedPanelNotices();   // yellow thickness / groove width -- by Claude 11/29/2026
     var out = document.getElementById("BottomRabbetInfoText");
     var tEl = document.getElementById("BottomThicknessField");
     var wEl = document.getElementById("BottomGrooveWidthField");
@@ -991,6 +1447,7 @@
 
   // Live hint under the Grooved Lid fields, same as updateBottomRabbetInfo.  -- by Claude 10/25/2026
   function updateLidRabbetInfo() {
+    updateGroovedPanelNotices();   // yellow thickness / groove width -- by Claude 11/29/2026
     var out = document.getElementById("LidRabbetInfoText");
     var tEl = document.getElementById("LidThicknessField");
     var wEl = document.getElementById("LidGrooveWidthField");
@@ -1247,6 +1704,7 @@
     for (var k = 1; k <= MAX_DIVIDERS; k++) {
       show("DividerSpaceRow" + k, k <= n);
     }
+    updateDividerAlongSection();   // Direction / along dividers -- by Claude 11/27/2026 (hardi)
     updateDividerInfo();
   }
 
@@ -1261,6 +1719,7 @@
   // filled from it (fillDividerSpacesFromList) and it is rebuilt from them before
   // anything sends the dialog to Lua (syncDividerSpacesList).  -- by Claude 11/27/2026
   function fillDividerSpacesFromList() {
+    fillDividerAlongSpacesFromList();   // along dividers -- by Claude 11/27/2026 (hardi)
     var src = document.getElementById("DividerSpacesList");
     if (!src || !src.value) { return; }
     var parts = src.value.split(","), k, el;
@@ -1280,6 +1739,7 @@
     }
     var text = parts.join(",");
     if (dst.value !== text) { dst.value = text; }
+    syncDividerAlongSpacesList();   // along dividers -- by Claude 11/27/2026 (hardi)
   }
 
   // Lua puts every Space field's problem into one hidden field ("k:message|..."),
@@ -1305,10 +1765,10 @@
         if (el.className !== cls + " invalid") { el.className = cls + " invalid"; }
         if (el.title !== msgs[k]) { el.title = msgs[k]; }
       } else {
-        if (el.className !== cls) { el.className = cls; }
-        if (el.title) { el.removeAttribute("title"); }
+        if (el.className !== cls) { el.className = cls; }   // its lock tooltip comes back below -- by Claude 11/29/2026
       }
     }
+    if (g_dgrid.inited) { dgShowLocks(); }
   }
 
   function updateDividerInfo() {
@@ -1318,6 +1778,10 @@
     // updateDividerSection calls this again when it is ticked  -- by Claude 11/26/2026
     var makeDividers = document.getElementById("MakeDividers");
     if (makeDividers && !makeDividers.checked) { return; }
+    if (dividerAlongOn()) { updateDividerAlongInfo(); }   // by Claude 11/27/2026 (hardi)
+    // the grid follows a size as it is typed (Space boxes' onkeyup): with the same
+    // shape it only resizes in place, nothing is moved -- by Claude 11/29/2026 (hardi)
+    if (g_dgrid.inited) { renderDividerGrid(); dgShowLocks(); }   // not before initDividerGrid has noted the boxes' homes
     updateDividerSpaceFlags();
     var errEl = document.getElementById("InvalidDividers");
     var err = errEl ? errEl.value : "";
@@ -1329,45 +1793,58 @@
       text = err;
       bad = true;
     } else if (lay) {
-      // Spacing mode: how many that gives, and the actual (equal) gap
+      // Spacing mode: only when none fits or the count is capped - the grid shows
+      // how many and their gaps                                  -- by Claude 11/29/2026
       bad = lay.n < 1;
       text = bad ? "No divider fits at that gap - make it smaller."
-                 : (lay.n + " divider" + (lay.n === 1 ? "" : "s") + ", gaps of " + calcFormat(Math.round(lay.even * 1000) / 1000) +
-                    (lay.n >= MAX_DIVIDERS ? " (at most " + MAX_DIVIDERS + " dividers)" : ""));
+                 : (lay.n >= MAX_DIVIDERS ? "At most " + MAX_DIVIDERS + " dividers - the gaps are bigger than the minimum." : "");
     } else if (dt) {
-      var n = dividerCount();
-      var used = 0;
-      for (var k = 1; k <= n; k++) {
-        var el = document.getElementById("DividerSpace" + k + "Field");
-        var s = el ? parseFloat(el.value) : NaN;
-        if (!isFinite(s)) { used = NaN; break; }
-        used += s + dt.td;
-      }
-      if (isFinite(used)) {
-        var last = dt.inside - used;
-        bad = last <= 0.0001;
-        text = "Space behind divider " + n + " (to the Back's inside face): " + calcFormat(Math.round(last * 1000) / 1000);
-        if (bad) { text += " - the dividers don't fit, make the spaces smaller."; }
-      }
+      // Every row, the last one too, must come out bigger than 0 - a size typed
+      // too big can take another row (not only the last) to 0 or below.
+      //                                       -- by Claude 11/29/2026, all rows 11/30/2026
+      text = dgFitMessage(dividerLayout(), "Row", "front", "depth");
+      bad = text !== "";
     }
+    dgFlagRest("DividerSpaceRestField", dividerAcrossOn() ? dividerLayout() : null);
+    setDividerInfo(out, text, bad);
+  }
+
+  // A message line under the grid: hidden altogether while empty, so it takes no
+  // room (divider-info-empty).                                -- by Claude 11/29/2026
+  function setDividerInfo(out, text, bad) {
     if (out.innerHTML !== text) { out.innerHTML = text; }
-    var cls = bad ? "divider-info divider-info-error" : "divider-info";
+    var cls = "divider-info" + (bad ? " divider-info-error" : "") + (text ? "" : " divider-info-empty");
     if (out.className !== cls) { out.className = cls; }
   }
 
   // Every space the same size, so all compartments (including the one behind
   // the last divider) come out equal, rounded to 3 places.
-  function dividerSpaceEvenly() {
-    var dt = dividerDepthAndThickness();
-    if (!dt) { return; }
-    var n = dividerCount();
+  // The even space for n dividers of thickness dt.td in dt.inside, into every one
+  // of the 50 boxes "<prefix>k Field". No events - the callers update the rest.
+  //                                                           -- by Claude 11/28/2026
+  function fillEvenSpaces(prefix, dt, n) {
     var even = (dt.inside - n * dt.td) / (n + 1);
     if (even < 0) { even = 0; }
     var text = calcFormat(Math.floor(even * 1000) / 1000);
-    for (var k = 1; k <= MAX_DIVIDERS; k++) {
-      var el = document.getElementById("DividerSpace" + k + "Field");
-      if (el && el.value !== text) { el.value = text; }
-    }
+    for (var k = 1; k <= MAX_DIVIDERS; k++) { setFieldText(prefix + k + "Field", text); }
+    g_dgrid.locks[prefix === "DividerAlongSpace" ? 1 : 0] = {};   // evenly again: nothing fixed -- by Claude 11/29/2026 (hardi)
+  }
+
+  // Width / Depth changed with dividers in the box: spread them evenly again - the
+  // columns for the width, the rows for the depth (Count mode only, Spacing mode
+  // follows the size anyway). Fixed (bold) sizes are freed, like Space Evenly.
+  //                                                           -- by Claude 11/29/2026
+  function onBoxSizeChanged(which) {
+    var cb = document.getElementById("MakeDividers");
+    if (!(cb && cb.checked)) { return; }
+    if (which === "width" && dividerAlongOn() && !dividerAlongSpacingMode()) { dividerAlongSpaceEvenly(); }
+    if (which === "depth" && dividerAcrossOn() && !dividerSpacingMode()) { dividerSpaceEvenly(); }
+  }
+
+  function dividerSpaceEvenly() {
+    var dt = dividerDepthAndThickness();
+    if (!dt) { return; }
+    fillEvenSpaces("DividerSpace", dt, dividerCount());
     syncDividerSpacesList();   // what Lua reads - at once, OK may come next -- by Claude 11/27/2026
     updateDividerInfo();
     onGeometryFieldChanged();
@@ -1395,9 +1872,13 @@
     dividerSpaceEvenly();
   }
 
-  // Thickness: the spacing reading follows it.
+  // Thickness: the spaces are spread evenly again for the new thickness (rows and
+  // columns in Count mode; Spacing mode follows it anyway). -- by Claude 11/28/2026
   function onDividerThicknessChanged() {
-    onDividerFieldChanged();
+    var respaced = false;
+    if (dividerAcrossOn() && !dividerSpacingMode()) { dividerSpaceEvenly(); respaced = true; }
+    if (dividerAlongOn() && !dividerAlongSpacingMode()) { dividerAlongSpaceEvenly(); respaced = true; }
+    if (!respaced) { onDividerFieldChanged(); }
   }
 
   // (also each Space box's onchange - after the calculator has computed it - so
@@ -1408,6 +1889,830 @@
     onGeometryFieldChanged();
   }
   // (picked up by onIdleTick once a second too, for InvalidDividers written by Lua)
+
+  // ── Along dividers (Direction Along / Both) ───────────────────────────
+  // Parallel to Left and Right, spaced along the inside width from Left's inside
+  // face, jointed into Front and Back. The same controls as the across dividers
+  // (Count / Spacing, Space Evenly, Space boxes as one list for Lua), with their
+  // own ids. Direction Along hides the across count and Space boxes; Joint, Top
+  // inset and Thickness are shared. ES3 only (IE7).       -- by Claude 11/27/2026 (hardi)
+  function dividerDirection() {
+    return selectedValue("DividerDirectionSelect", "Across");
+  }
+  function dividerAcrossOn() { return dividerDirection() !== "Along" && !dividerGridEmpty(); }
+  function dividerAlongOn() { var d = dividerDirection(); return (d === "Along" || d === "Both") && !dividerGridEmpty(); }
+
+  // Rows 1 x Columns 1 (or 0): no dividers at all - the same as unticking
+  // Dividers (DividersCreated in Dividers.xlua). Only once the grid is set up,
+  // before that the boxes may still be empty.                  -- by Claude 11/29/2026
+  function dividerGridEmpty() {
+    if (!g_dgrid.inited || dividerSpacingMode() || dividerAlongSpacingMode()) { return false; }
+    return gridCount("DividerGridRowsField") < 2 && gridCount("DividerGridColsField") < 2;
+  }
+
+  function dividerAlongCount() {
+    var el = document.getElementById("DividerAlongCountField");
+    var n = el ? parseInt(el.value, 10) : 1;
+    if (!isFinite(n) || n < 1) { n = 1; }
+    return Math.min(n, MAX_DIVIDERS);
+  }
+
+  function dividerAlongSpacingMode() {
+    return selectedValue("DividerAlongModeSelect", "Count") === "Spacing";
+  }
+
+  // inside width, t and td - like dividerDepthAndThickness for the depth
+  function dividerWidthAndThickness() {
+    var dt = dividerDepthAndThickness();
+    var wEl = document.getElementById("WidthField");
+    var width = wEl ? parseFloat(wEl.value) : NaN;
+    if (!dt || !isFinite(width)) { return null; }
+    return { inside: width - 2 * dt.t, t: dt.t, td: dt.td };
+  }
+
+  // like dividerLayout, for the along dividers
+  function dividerAlongLayout() {
+    var dt = dividerWidthAndThickness();
+    if (!dt) { return null; }
+    var L = { n: 0, gaps: [], spacing: dividerAlongSpacingMode(), even: 0, dt: dt };
+    var k;
+    if (L.spacing) {
+      var gEl = document.getElementById("DividerAlongMinGapField");
+      var g = gEl ? parseFloat(gEl.value) : NaN;
+      if (g > 0) {
+        L.n = Math.floor((dt.inside - g) / (g + dt.td) + 0.000001);
+        if (L.n < 0) { L.n = 0; }
+        if (L.n > MAX_DIVIDERS) { L.n = MAX_DIVIDERS; }
+      }
+      L.even = (dt.inside - L.n * dt.td) / (L.n + 1);
+      for (k = 1; k <= L.n; k++) { L.gaps[k] = L.even; }
+    } else {
+      L.n = dividerAlongCount();
+      for (k = 1; k <= L.n; k++) {
+        var el = document.getElementById("DividerAlongSpace" + k + "Field");
+        var s = el ? parseFloat(el.value) : NaN;
+        L.gaps[k] = isFinite(s) ? s : NaN;
+      }
+    }
+    return L;
+  }
+
+  // Shows / hides the along row and Space boxes, and the across count / Space
+  // boxes when only along dividers are made. Called from updateDividerSection.
+  // Since the grid (11/28/2026): the Rows / Columns boxes decide which axes are on
+  // (syncDividerDirection), the Space boxes live in the grid, the old Space lists
+  // and the along block stay hidden.               -- by Claude 11/28/2026 (hardi)
+  function updateDividerAlongSection() {
+    initDividerGrid();
+    var changed = syncDividerDirection();
+    // Rows / Columns really changed (however it got noticed - the box's onchange
+    // can be lost in IE, e.g. when a slow redraw hands focus back to it while the
+    // user is typing): spread that axis evenly again, before the grid is drawn.
+    //                                                         -- by Claude 11/28/2026
+    var respaced = false, dtA, dtB;
+    if (changed.rows && gridCount("DividerGridRowsField") >= 2 && !dividerSpacingMode() && (dtA = dividerDepthAndThickness())) {
+      fillEvenSpaces("DividerSpace", dtA, dividerCount());
+      respaced = true;
+    }
+    if (changed.cols && gridCount("DividerGridColsField") >= 2 && !dividerAlongSpacingMode() && (dtB = dividerWidthAndThickness())) {
+      fillEvenSpaces("DividerAlongSpace", dtB, dividerAlongCount());
+      respaced = true;
+    }
+    if (respaced) {
+      syncDividerSpacesList();   // both lists Lua reads
+      onGeometryFieldChanged();  // deferred - Lua and the preview follow
+    }
+    var show = function (id, visible) {
+      var el = document.getElementById(id), want = visible ? "" : "none";
+      if (el && el.style.display !== want) { el.style.display = want; }
+    };
+    var across = dividerAcrossOn(), along = dividerAlongOn();
+    var spacing = dividerSpacingMode(), aSpacing = dividerAlongSpacingMode(), k;
+    show("DividerCountField", false);
+    show("DividerAlongCountField", false);
+    show("DividerGridRowsField", !spacing);
+    show("DividerMinGapField", spacing);
+    show("DividerSpaceEvenly", across && !spacing);
+    show("DividerGridColsField", !aSpacing);
+    show("DividerAlongMinGapField", aSpacing);
+    show("DividerAlongSpaceEvenly", along && !aSpacing);
+    show("DividerInfoText", across);
+    show("DividerAlongInfoText", along);
+    show("DividerAlongBlock", false);
+    for (k = 1; k <= MAX_DIVIDERS; k++) {
+      show("DividerSpaceRow" + k, false);
+      show("DividerAlongSpaceRow" + k, false);
+    }
+    renderDividerGrid();
+  }
+
+  // ── Divider grid ──────────────────────────────────────────────────────
+  // Rows (front to back) and Columns (left to right) instead of two divider
+  // counts: Rows - 1 across dividers, Columns - 1 along ones, written into the
+  // hidden count boxes Lua reads, and the hidden Direction set to match. Under
+  // them a top view of the compartments as a table (normal flow, IE7): each
+  // column's width in a box over it, each row's depth in a box to its left - the
+  // existing Space boxes, moved in - and the last row / column showing what is
+  // left. Roughly to scale; a column or row never narrower than its box.
+  //                                                     -- by Claude 11/28/2026 (hardi)
+  var MAX_GRID = 51;   // MAX_DIVIDERS + 1 compartments
+  // Size of the grid drawing: 1 = full size (about 440 x 300 px), 0.5 = half -
+  // trying half size (user, 11/28/2026); set back to 1 to undo. -- by Claude 11/28/2026
+  var DGRID_SCALE = 0.5;
+  // The drawing is fitted into this size, exactly to scale (since 11/29/2026; the
+  // size boxes sit beside it, not in it).               -- by Claude 11/29/2026 (hardi)
+  var DGRID_MAX_W = 440, DGRID_MAX_H = 300;   // full size; times DGRID_SCALE (0.5 = about 220 x 150 px) -- by Claude 11/30/2026 (hardi)
+  // lastRows / lastCols: the Rows / Columns the spaces were last laid out for
+  // (null until known), so a change is caught however it arrives. struct: the
+  // grid's current shape - only a new one rebuilds the table. -- by Claude 11/28/2026
+  var g_dgrid = { inited: false, sig: null, homes: {}, lastRows: null, lastCols: null, struct: null, rowKinds: [],
+                  locks: [{}, {}], lockN: 0 };   // fixed sizes per axis (0 rows, 1 columns): slot -> when -- by Claude 11/29/2026 (hardi)
+
+  // ── Fixing sizes (as in CaseWorks' sketch) ──
+  // Every row / column size can be typed, the last one too. What is typed stays
+  // fixed (bold); the difference goes to a free one - the nearest, else the one
+  // fixed longest ago, which is then free. Emptying a box frees it: it takes what
+  // the others leave. Only the Space boxes go to Lua - the last size follows from
+  // them. Count mode only; evenly spacing (count, Space Evenly) frees them all.
+  //                                                        -- by Claude 11/29/2026 (hardi)
+  function dgAxis(axis) {
+    var lay = axis ? dividerAlongLayout() : dividerLayout();
+    if (!lay || lay.spacing || lay.n < 1 || (axis ? !dividerAlongOn() : !dividerAcrossOn())) { return null; }
+    return { lay: lay, n: lay.n, prefix: axis ? "DividerAlongSpace" : "DividerSpace",
+             rest: axis ? "DividerAlongSpaceRestField" : "DividerSpaceRestField" };
+  }
+
+  function dgSlotField(A, i) {
+    return document.getElementById(i >= A.n ? A.rest : A.prefix + (i + 1) + "Field");
+  }
+
+  function dgFmt(v) { return calcFormat(Math.round(v * 1000) / 1000); }
+
+  // The first row / column (0-based) that comes out 0 or less, the last one too,
+  // or -1 - Count mode with every Space box holding a number.  -- by Claude 11/30/2026
+  function dgBadSlot(L) {
+    if (!L || L.spacing || L.n < 1) { return -1; }
+    for (var k = 1; k <= L.n; k++) { if (!isFinite(L.gaps[k])) { return -1; } }
+    var sizes = dividerGridSizes(L, L.n);
+    for (var i = 0; i <= L.n; i++) { if (sizes[i] <= 0.0001) { return i; } }
+    return -1;
+  }
+
+  // The message under the grid for it, "" when they all fit. word "Row" / "Column",
+  // counted from the front / left, inside the depth / width.  -- by Claude 11/30/2026
+  function dgFitMessage(L, word, from, dim) {
+    var i = dgBadSlot(L);
+    if (i < 0) { return ""; }
+    var size = dividerGridSizes(L, L.n)[i];
+    return word + " " + (i + 1) + " (from the " + from + ") comes to " + dgFmt(size) +
+           " - the " + word.toLowerCase() + "s don't fit in the inside " + dim + " of " + dgFmt(L.dt.inside) +
+           ". Make the other " + word.toLowerCase() + "s smaller.";
+  }
+
+  // The last row's / column's box red when it is the one at 0 or less: Lua only
+  // checks the Space boxes, this box is the page's own.      -- by Claude 11/30/2026
+  function dgFlagRest(id, L) {
+    var el = document.getElementById(id);
+    if (!el) { return; }
+    var on = !!L && dgBadSlot(L) === L.n;
+    var cls = el.className.replace(/\s*invalid/g, "") + (on ? " invalid" : "");
+    if (el.className !== cls) { el.className = cls; }
+  }
+
+  // the last size's box, unless it is being typed in
+  function dgSetRest(id, v) {
+    var el = document.getElementById(id), active = null;
+    try { active = document.activeElement; } catch (e) { active = null; }
+    if (el && el !== active) { var t = isFinite(v) ? dgFmt(v) : ""; if (el.value !== t) { el.value = t; } }
+  }
+
+  // keys that can't change a box's number: Tab, Enter, Shift / Ctrl / Alt, Caps
+  // Lock, Esc, Page Up / Down, End / Home, the arrows, Insert, the Windows keys,
+  // F1-F12, Num / Scroll Lock                                  -- by Claude 11/29/2026
+  function isNonTypingKey(kc) {
+    return kc === 9 || kc === 13 || (kc >= 16 && kc <= 18) || kc === 20 || kc === 27 ||
+           (kc >= 33 && kc <= 40) || kc === 45 || (kc >= 91 && kc <= 93) || (kc >= 112 && kc <= 123) || kc === 144 || kc === 145;
+  }
+
+  function onDividerSlotTyped(axis, slot, final) {
+    // as typed (onkeyup): a key that doesn't change the number - e.g. Tab released
+    // in the box just tabbed into - must not fix its size     -- by Claude 11/29/2026
+    if (!final) {
+      var kev = window.event;
+      if (kev && isNonTypingKey(kev.keyCode)) { return; }
+    }
+    var A = dgAxis(axis);
+    if (!A) { if (final) { onDividerFieldChanged(); } else { updateDividerInfo(); } return; }
+    var n = A.n, locks = g_dgrid.locks[axis], i;
+    if (slot < 0 || slot > n) { slot = n; }
+    var el = dgSlotField(A, slot);
+    if (!el) { return; }
+    var sizes = dividerGridSizes(A.lay, n);
+    var free = A.lay.dt.inside - n * A.lay.dt.td;
+    var raw = calcTrim(el.value), give = -1, sum, v;
+    if (raw === "") {
+      if (!final) { updateDividerInfo(); return; }
+      delete locks[slot];          // emptied: free again, it takes what the others leave
+      give = slot;
+    } else {
+      v = g_calcPlainNumber.test(raw) ? parseFloat(raw) : NaN;
+      if (!(v >= 0)) { if (final) { onDividerFieldChanged(); } else { updateDividerInfo(); } return; }   // half typed / an expression not yet computed
+      sizes[slot] = v;
+      locks[slot] = ++g_dgrid.lockN;
+      var bestKey = null, key;
+      for (i = 0; i <= n; i++) {   // free ones first, nearest first (ties: the one after); else fixed longest ago
+        if (i === slot) { continue; }
+        key = locks[i] ? [1, locks[i], 0] : [0, 0, Math.abs(i - slot) + (i < slot ? 0.5 : 0)];
+        if (bestKey === null || key[0] < bestKey[0] || (key[0] === bestKey[0] && (key[1] < bestKey[1] || (key[1] === bestKey[1] && key[2] < bestKey[2])))) {
+          bestKey = key; give = i;
+        }
+      }
+      if (give < 0) { return; }
+      delete locks[give];
+    }
+    sum = 0;
+    for (i = 0; i <= n; i++) { if (i !== give) { sum += isFinite(sizes[i]) ? sizes[i] : 0; } }
+    sizes[give] = free - sum;
+    // the Space boxes Lua reads (not the one being typed in); the last size follows
+    for (i = 0; i < n; i++) {
+      if (i !== slot || (final && raw === "")) { setFieldText(A.prefix + (i + 1) + "Field", dgFmt(sizes[i])); }
+    }
+    if (final || slot !== n) {
+      var restEl = document.getElementById(A.rest);
+      if (restEl) { var t = dgFmt(sizes[n]); if (restEl.value !== t) { restEl.value = t; } }
+    }
+    syncDividerSpacesList();
+    updateDividerInfo();
+    if (final) { onGeometryFieldChanged(); }
+  }
+
+  // bold the fixed boxes
+  function dgShowLocks() {
+    var axis, i, A, el, cls, on, tip;
+    for (axis = 0; axis < 2; axis++) {
+      A = dgAxis(axis);
+      if (!A) { continue; }
+      for (i = 0; i <= A.n; i++) {
+        el = dgSlotField(A, i);
+        if (!el) { continue; }
+        on = !!g_dgrid.locks[axis][i];
+        cls = el.className.replace(/\s*dgrid-fixed/g, "") + (on ? " dgrid-fixed" : "");
+        if (el.className !== cls) { el.className = cls; }
+        // its tooltip says which it is - unless Lua has a problem to report on it
+        // (red, its message as the tooltip)                     -- by Claude 11/29/2026
+        if ((" " + el.className + " ").indexOf(" invalid ") < 0) {
+          tip = on ? DG_TIP_LOCKED : DG_TIP_FREE;
+          if (el.title !== tip) { el.title = tip; }
+        }
+      }
+    }
+  }
+
+  // ── Locks: tooltips, unlocking by a click on the lock ─────────  -- by Claude 11/29/2026
+  var DG_TIP_LOCKED = "Fixed at the size you entered - the other sizes make room for it. Click the lock to unlock it: it keeps this size until the space is needed.";
+  var DG_TIP_FREE = "Worked out from the other sizes - it takes up what they leave. Type a size to fix it here (lock).";
+
+  // which axis / slot a size box is: [axis, slot], or null
+  function dgSlotOf(el) {
+    var m = /^Divider(Along)?Space(\d+)Field$/.exec(el.id || "");
+    if (m) { return [m[1] ? 1 : 0, parseInt(m[2], 10) - 1]; }
+    var axis = (el.id === "DividerSpaceRestField") ? 0 : (el.id === "DividerAlongSpaceRestField" ? 1 : -1);
+    if (axis < 0) { return null; }
+    var A = dgAxis(axis);
+    return A ? [axis, A.n] : null;
+  }
+
+  // Is the pointer over the lock - the right edge of a locked box? As a share of
+  // the box's width, so it holds whatever the Zoom Level (the lock is the last
+  // 12px padding + 2px border of the 57px box).
+  function dgOverLock(el, ev) {
+    var where = dgSlotOf(el);
+    if (!where || !g_dgrid.locks[where[0]][where[1]] || !el.getBoundingClientRect) { return false; }
+    var r = el.getBoundingClientRect(), w = r.right - r.left;
+    if (!(w > 0) || !ev) { return false; }
+    return (ev.clientX - r.left) / w >= 1 - 15 / 57;
+  }
+
+  // a click on the lock unlocks the box: it keeps its value, but may be resized
+  // again when the space is needed
+  function dgBoxClick(e) {
+    var ev = e || window.event;
+    if (!dgOverLock(this, ev)) { return true; }
+    var where = dgSlotOf(this);
+    delete g_dgrid.locks[where[0]][where[1]];
+    this.style.cursor = "";
+    dgShowLocks();
+    return true;
+  }
+
+  // a hand over the lock, so it reads as clickable
+  function dgBoxMouseMove(e) {
+    var want = dgOverLock(this, e || window.event) ? "pointer" : "";
+    if (this.style.cursor !== want) { this.style.cursor = want; }
+  }
+
+  // Space Evenly (the buttons): the space the locked boxes don't use is shared
+  // out equally among the unlocked ones; the locked keep their sizes. With
+  // nothing locked it is the plain Space Evenly. (A new count, box size or
+  // thickness spreads them all evenly and unlocks everything - fillEvenSpaces.)
+  function dividerSpaceEvenlyButton(axis) {
+    var A = dgAxis(axis), locks = g_dgrid.locks[axis], i, any = false;
+    for (i in locks) { if (locks.hasOwnProperty(i)) { any = true; } }
+    if (!A || !any) {
+      if (axis) { dividerAlongSpaceEvenly(); } else { dividerSpaceEvenly(); }
+      // the last size's box too: the redraw leaves it alone while it has the focus
+      // (typed in, or its lock just clicked), so it kept its old size -- by Claude 11/30/2026
+      A = dgAxis(axis);
+      if (A) {
+        var evenSizes = dividerGridSizes(A.lay, A.n);
+        setFieldText(A.rest, dgFmt(evenSizes[A.n]));
+      }
+      return;
+    }
+    var n = A.n, sizes = dividerGridSizes(A.lay, n);
+    var free = A.lay.dt.inside - n * A.lay.dt.td, used = 0, open = 0;
+    for (i = 0; i <= n; i++) { if (locks[i]) { used += isFinite(sizes[i]) ? sizes[i] : 0; } else { open++; } }
+    if (open === 0) { return; }   // all locked - nothing to share out
+    var even = Math.floor(Math.max(0, (free - used) / open) * 1000) / 1000, sum = 0, lastOpen = -1;
+    for (i = 0; i < n; i++) { if (!locks[i]) { sizes[i] = even; lastOpen = i; } }
+    // the rounding left over goes to the last unlocked box: the last size when it
+    // is free, else the last free Space box - a locked size stays exactly as typed
+    if (locks[n] && lastOpen >= 0) {
+      for (i = 0; i < n; i++) { if (i !== lastOpen) { sum += sizes[i]; } }
+      sizes[lastOpen] = free - sum - sizes[n];
+    }
+    sum = 0;
+    for (i = 0; i < n; i++) {
+      if (!locks[i]) { setFieldText(A.prefix + (i + 1) + "Field", dgFmt(sizes[i])); }
+      sum += sizes[i];
+    }
+    setFieldText(A.rest, dgFmt(free - sum));   // the last one: what is left
+    syncDividerSpacesList();
+    updateDividerInfo();
+    onGeometryFieldChanged();
+  }
+
+  function setSelectValue(id, value) {
+    var el = document.getElementById(id), i;
+    if (!el) { return; }
+    for (i = 0; i < el.options.length; i++) {
+      if (el.options[i].value === value) {
+        if (el.selectedIndex !== i) { el.selectedIndex = i; }
+        return;
+      }
+    }
+  }
+
+  function gridCount(id) {
+    var el = document.getElementById(id);
+    var n = el ? parseInt(el.value, 10) : 1;
+    if (!isFinite(n) || n < 1) { n = 1; }
+    return Math.min(n, MAX_GRID);
+  }
+
+  function setFieldText(id, text) {
+    var el = document.getElementById(id);
+    if (el && el.value !== text) { el.value = text; }
+  }
+
+  // Once, when the page starts: move the Count / Spacing dropdowns, minimum gap
+  // boxes and Space Evenly buttons next to Rows / Columns, remember where each
+  // Space box lives (it goes back there before the grid is rebuilt), and fill
+  // Rows / Columns from what Lua loaded.
+  function initDividerGrid() {
+    if (g_dgrid.inited) { return; }
+    var put = function (id, slot) {
+      var el = document.getElementById(id), s = document.getElementById(slot);
+      if (el && s) { s.appendChild(el); }
+    };
+    if (!document.getElementById("DividerGridBox")) { return; }
+    g_dgrid.inited = true;
+    put("DividerModeSelect", "DividerRowsCtl");
+    put("DividerMinGapField", "DividerRowsCtl2");
+    put("DividerSpaceEvenly", "DividerRowsCtl2");
+    put("DividerAlongModeSelect", "DividerColsCtl");
+    put("DividerAlongMinGapField", "DividerColsCtl2");
+    put("DividerAlongSpaceEvenly", "DividerColsCtl2");
+    var box = document.getElementById("DividerGridBox");
+    var info = document.getElementById("DividerAlongInfoText");
+    if (info && box && box.parentNode) { box.parentNode.insertBefore(info, box.nextSibling); }
+    var k, el;
+    for (k = 1; k <= MAX_DIVIDERS; k++) {
+      el = document.getElementById("DividerSpace" + k + "Field");
+      if (el) { g_dgrid.homes[el.id] = el.parentNode; }
+      el = document.getElementById("DividerAlongSpace" + k + "Field");
+      if (el) { g_dgrid.homes[el.id] = el.parentNode; }
+    }
+    for (k = 0; k < 2; k++) {   // the last row's / column's box -- by Claude 11/29/2026 (hardi)
+      el = document.getElementById(k ? "DividerAlongSpaceRestField" : "DividerSpaceRestField");
+      if (el) { g_dgrid.homes[el.id] = el.parentNode; }
+    }
+    // every size box: a click on its lock unlocks it, a hand over the lock -- by Claude 11/29/2026
+    var hid;
+    for (hid in g_dgrid.homes) {
+      if (g_dgrid.homes.hasOwnProperty(hid)) {
+        el = document.getElementById(hid);
+        if (el) { el.onclick = dgBoxClick; el.onmousemove = dgBoxMouseMove; }
+      }
+    }
+    dividerGridFromLua();
+  }
+
+  // Rows / Columns from the Direction and counts Lua loaded (startup, Import)
+  function dividerGridFromLua() {
+    var dir = dividerDirection();
+    var rows = (dir !== "Along") ? (dividerSpacingMode() ? 2 : dividerCount() + 1) : 1;
+    var cols = (dir === "Along" || dir === "Both") ? (dividerAlongSpacingMode() ? 2 : dividerAlongCount() + 1) : 1;
+    // Lua fills the Rows / Columns boxes with what was saved ("" when it doesn't
+    // know): a saved 1 x 1 (no dividers) stays 1 x 1 instead of being worked out
+    // from the counts, which are kept as they were.           -- by Claude 11/29/2026
+    var rIn = parseInt(document.getElementById("DividerGridRowsField").value, 10);
+    var cIn = parseInt(document.getElementById("DividerGridColsField").value, 10);
+    if (isFinite(rIn) && isFinite(cIn) && rIn <= 1 && cIn <= 1 && !dividerSpacingMode() && !dividerAlongSpacingMode()) { rows = 1; cols = 1; }
+    setFieldText("DividerGridRowsField", String(rows));
+    setFieldText("DividerGridColsField", String(cols));
+    g_dgrid.lastRows = rows;   // what Lua loaded: no re-spacing for it -- by Claude 11/28/2026
+    g_dgrid.lastCols = cols;
+  }
+
+  // Rows / Columns (and Spacing mode, which needs its axis on) -> the hidden
+  // counts and the Direction Lua reads. At least one of them is 2 or more.
+  // Returns which of them changed since last time ({rows, cols}). -- by Claude 11/28/2026
+  function syncDividerDirection() {
+    var rows = gridCount("DividerGridRowsField"), cols = gridCount("DividerGridColsField");
+    if (dividerSpacingMode() && rows < 2) { rows = 2; }
+    if (dividerAlongSpacingMode() && cols < 2) { cols = 2; }
+    // Rows 1 x Columns 1 is allowed now: no dividers are made (DividersCreated in
+    // Dividers.xlua, dividerGridEmpty here) - the Direction and counts are left as
+    // they were.                                               -- by Claude 11/29/2026
+    setFieldText("DividerGridRowsField", String(rows));
+    setFieldText("DividerGridColsField", String(cols));
+    if (rows >= 2) { setFieldText("DividerCountField", String(rows - 1)); }
+    if (cols >= 2) { setFieldText("DividerAlongCountField", String(cols - 1)); }
+    if (rows >= 2 || cols >= 2) {
+      setSelectValue("DividerDirectionSelect", (rows >= 2 && cols >= 2) ? "Both" : (cols >= 2 ? "Along" : "Across"));
+    }
+    var changed = {
+      rows: g_dgrid.lastRows !== null && rows !== g_dgrid.lastRows,
+      cols: g_dgrid.lastCols !== null && cols !== g_dgrid.lastCols
+    };
+    g_dgrid.lastRows = rows;
+    g_dgrid.lastCols = cols;
+    return changed;
+  }
+
+  // Rows or Columns typed: a whole number 1..51, then spaced evenly (like
+  // changing a divider count did).
+  function onDividerGridCountChanged(which) {
+    var rowsId = "DividerGridRowsField", colsId = "DividerGridColsField";
+    var id = (which === "cols") ? colsId : rowsId;
+    var other = (which === "cols") ? rowsId : colsId;
+    var n = gridCount(id);   // 0 counts as 1; 1 x 1 = no dividers -- by Claude 11/29/2026
+    setFieldText(id, String(n));
+    // -> syncDividerDirection, which re-spaces the axis whose count changed, the
+    // shown fields and the grid (drawn once, already evenly spaced) -- by Claude 11/28/2026
+    updateDividerSection();
+    onGeometryFieldChanged();
+  }
+
+  // Rows or Columns as they are typed: redraw the grid at once when the box holds
+  // a usable count, without touching the box (it may be half typed) or asking Lua -
+  // onchange (Tab / leaving the box) still does both. -- by Claude 11/29/2026 (hardi)
+  function onDividerGridCountTyped(which) {
+    var id = (which === "cols") ? "DividerGridColsField" : "DividerGridRowsField";
+    var other = (which === "cols") ? "DividerGridRowsField" : "DividerGridColsField";
+    var el = document.getElementById(id);
+    var n = el ? parseInt(el.value, 10) : NaN;
+    if (!isFinite(n) || n < 1 || n > MAX_GRID || String(n) !== el.value) { return; }
+    // a "1" that Spacing mode would turn into "2" may be the start of "12": wait
+    if (n < 2 && ((which === "cols") ? dividerAlongSpacingMode() : dividerSpacingMode())) { return; }
+    updateDividerSection();
+  }
+
+  // n + 1 sizes for one axis: the n gaps, then what is left after the last divider
+  function dividerGridSizes(L, n) {
+    var out = [], used = 0, k, g;
+    for (k = 1; k <= n; k++) {
+      g = L.gaps[k];
+      if (!isFinite(g)) { g = 0; }
+      out.push(g);
+      used += g + L.dt.td;
+    }
+    out.push(L.dt.inside - used);
+    return out;
+  }
+
+  function dividerGridFmt(v) {
+    return isFinite(v) ? calcFormat(Math.round(v * 1000) / 1000) : "?";
+  }
+
+  // (Re)draws the grid when anything it shows changed.
+  // Only a new shape (Rows / Columns / Count-or-Spacing) rebuilds the table - as
+  // one HTML string, much quicker in IE7 than a createElement per cell - with the
+  // Space boxes moved back to their homes first so the rebuild never destroys them
+  // (the focused one keeps the keyboard: captureFocus / restoreFocus). Anything
+  // else - a space, the width, depth or thickness - only resizes the columns and
+  // rows and rewrites the size labels in place: the boxes stay where they are.
+  // Sizes sit on the header row (column widths) and on each row's left wall cell
+  // (row heights); IE7's auto table layout takes the rest from them.
+  //                                       -- by Claude 11/28/2026 (hardi), reworked 11/28/2026
+  function renderDividerGrid() {
+    var box = document.getElementById("DividerGridBox");
+    var cb = document.getElementById("MakeDividers");
+    if (!box || !(cb && cb.checked)) { return; }
+    var lay = dividerLayout(), alay = dividerAlongLayout();
+    if (!lay || !alay) { return; }
+    var n = dividerAcrossOn() ? lay.n : 0, m = dividerAlongOn() ? alay.n : 0;
+    var rowsS = dividerGridSizes(lay, n), colsS = dividerGridSizes(alay, m);
+    var D = Math.max(lay.dt.inside, 1e-6), W = Math.max(alay.dt.inside, 1e-6);
+    // The drawing is exactly to scale: one scale for width and depth, fitted into
+    // about DGRID_MAX_W x DGRID_MAX_H px, every column and row as wide as its size.
+    // The size boxes are not part of the drawing any more: they sit in a strip
+    // over it (columns) and one to its left (rows), each as close to the middle
+    // of its column / row as it can get; where two would overlap they are pushed
+    // apart, and a short pointer shows which column / row a box belongs to only
+    // by its position. Floats and normal flow only (IE7 zoom).
+    //                                                     -- by Claude 11/29/2026 (hardi)
+    var s = Math.min(DGRID_MAX_W / W, DGRID_MAX_H / D) * DGRID_SCALE;   // half size again (gremlin, 11/29/2026) -- by Claude 11/30/2026 (hardi)
+    var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t;
+    if (sig === g_dgrid.sig) { return; }
+    g_dgrid.sig = sig;
+
+    var r, c, k;
+    var BW = 58, BH = 22, GAP = 2, RSW = 64;          // box size, gap between boxes, width of the rows strip
+    var struct = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing;
+    if (struct !== g_dgrid.struct || !document.getElementById("dgHw0")) {
+      g_dgrid.struct = struct;
+      var keep = captureFocus();
+      var id;
+      for (id in g_dgrid.homes) {
+        if (g_dgrid.homes.hasOwnProperty(id)) {
+          var inp = document.getElementById(id);
+          if (inp && inp.parentNode !== g_dgrid.homes[id]) { g_dgrid.homes[id].appendChild(inp); }
+        }
+      }
+      var H = [], kinds = [], li = 0;
+      var cell = function (cls, cid) {
+        H.push('<td' + (cls ? ' class="' + cls + '"' : '') + (cid ? ' id="' + cid + '"' : '') + '>&nbsp;</td>');
+      };
+      // one table row across: the left wall cell carries the row's height
+      var line = function (kind, cls) {
+        H.push('<tr>');
+        cell("dgrid-wall", "dgL" + li);
+        kinds.push(kind);
+        li++;
+        for (c = 0; c <= m; c++) {
+          cell(cls);
+          if (c < m) { cell(cls === "dgrid-wall" ? "dgrid-wall" : "dgrid-div"); }
+        }
+        cell("dgrid-wall");
+        H.push('</tr>');
+      };
+      var colRest = (alay.spacing || m === 0), rowRest = (lay.spacing || n === 0);
+      H.push('<table class="dgrid-inner" cellpadding="0" cellspacing="0" border="0"><tr><td colspan="2">');
+      // columns strip: spacer, box, spacer, box ... Left to Right
+      H.push('<div id="dgColStrip">');
+      for (c = 0; c <= m; c++) {
+        H.push('<div class="dgrid-sp" id="dgCs' + c + '" style="float: left; width: 0; height: ' + BH + 'px;"></div>');
+        H.push('<div class="dgrid-lab' + (colRest ? ' dgrid-rest' : '') + '" id="dgHc' + c + '" style="float: left;"></div>');
+      }
+      H.push('<div class="dgrid-sp" style="clear: both; height: 2px;"></div></div>');
+      H.push('</td></tr><tr><td style="width: ' + RSW + 'px;">');
+      // rows strip: spacer, box ... Back to Front
+      H.push('<div id="dgRowStrip" style="width: ' + RSW + 'px;">');
+      for (r = n; r >= 0; r--) {
+        H.push('<div class="dgrid-sp" id="dgRs' + r + '" style="height: 0; display: none;"></div>');
+        H.push('<div class="dgrid-lab dgrid-rowlab' + (rowRest ? ' dgrid-rest' : '') + '" id="dgR' + r + '"></div>');
+      }
+      H.push('</div></td><td>');
+      H.push('<table class="dgrid" cellpadding="0" cellspacing="0"><tbody>');
+      // first row: carries the column widths, 1 px high
+      H.push('<tr>');
+      cell("", "dgHw0");
+      for (c = 0; c <= m; c++) {
+        cell("", "dgCw" + c);
+        if (c < m) { cell("", "dgHd" + c); }
+      }
+      cell("", "dgHw1");
+      H.push('</tr>');
+      line("w", "dgrid-wall");                         // Back
+      for (r = n; r >= 0; r--) {                       // Back row first, Front row last
+        line(r, "dgrid-cell");
+        if (r > 0) { line("d", "dgrid-div"); }         // the across divider in front of it
+      }
+      line("w", "dgrid-wall");                         // Front
+      H.push('</tbody></table></td></tr></table>');
+      box.innerHTML = H.join("");
+      g_dgrid.rowKinds = kinds;
+      // the Space boxes into their places (Count mode); the rest show text
+      for (c = 0; c < m && !alay.spacing; c++) {
+        var cf = document.getElementById("DividerAlongSpace" + (c + 1) + "Field");
+        if (cf) { document.getElementById("dgHc" + c).appendChild(cf); }
+      }
+      for (r = 0; r < n && !lay.spacing; r++) {
+        var rf = document.getElementById("DividerSpace" + (r + 1) + "Field");
+        if (rf) { document.getElementById("dgR" + r).appendChild(rf); }
+      }
+      var restC = document.getElementById("DividerAlongSpaceRestField");
+      if (restC && m > 0 && !alay.spacing) { document.getElementById("dgHc" + m).appendChild(restC); }
+      var restR = document.getElementById("DividerSpaceRestField");
+      if (restR && n > 0 && !lay.spacing) { document.getElementById("dgR" + n).appendChild(restR); }
+      restoreFocus(keep);
+    }
+
+    // Pixel sizes from the running total, so rounding never adds up: the drawing
+    // is as wide as the box and every part where it belongs.
+    var segPx = function (mm) {
+      var out = [], cum = 0, prev = 0, q, nx;
+      for (q = 0; q < mm.length; q++) {
+        cum += isFinite(mm[q]) && mm[q] > 0 ? mm[q] : 0;
+        nx = Math.round(cum * s);
+        out.push(Math.max(1, nx - prev));
+        prev = Math.max(nx, prev + 1);
+      }
+      return out;
+    };
+    var t = lay.dt.t, td = lay.dt.td;
+    var xmm = [t], ymm = [t];
+    for (c = 0; c <= m; c++) { xmm.push(colsS[c]); if (c < m) { xmm.push(td); } }
+    xmm.push(t);
+    for (r = n; r >= 0; r--) { ymm.push(rowsS[r]); if (r > 0) { ymm.push(td); } }
+    ymm.push(t);
+    var xpx = segPx(xmm), ypx = segPx(ymm);
+
+    // Boxes on a line: each as near its wanted start as it can, none overlapping,
+    // all within lo .. hi. Returns the starts.
+    var placeBoxes = function (want, size, lo, hi) {
+      var out = [], q, cnt = want.length;
+      for (q = 0; q < cnt; q++) { out.push(Math.max(want[q], lo, q ? out[q - 1] + size + GAP : lo)); }
+      for (q = cnt - 1; q >= 0; q--) { out[q] = Math.min(out[q], q < cnt - 1 ? out[q + 1] - size - GAP : hi - size); }
+      for (q = 0; q < cnt; q++) { out[q] = Math.max(out[q], lo, q ? out[q - 1] + size + GAP : lo); }
+      return out;
+    };
+
+    var setW = function (e, v) { var tt = v + "px"; if (e && e.style.width !== tt) { e.style.width = tt; } };
+    var setH = function (e, v) { var tt = v + "px"; if (e && e.style.height !== tt) { e.style.height = tt; } };
+    var setText = function (cid, v) { var e = document.getElementById(cid), tt = dividerGridFmt(v); if (e && e.innerHTML !== tt) { e.innerHTML = tt; } };
+
+    // the drawing: column widths on the first row, row heights on the left wall
+    var gridW = 0, gridH = 0, xi = 0;
+    for (k = 0; k < xpx.length; k++) { gridW += xpx[k]; }
+    for (k = 0; k < ypx.length; k++) { gridH += ypx[k]; }
+    setW(document.getElementById("dgHw0"), xpx[xi++]);
+    var colMid = [], x = xpx[0];
+    for (c = 0; c <= m; c++) {
+      setW(document.getElementById("dgCw" + c), xpx[xi]);
+      colMid.push(x + xpx[xi] / 2);
+      x += xpx[xi++];
+      if (c < m) { setW(document.getElementById("dgHd" + c), xpx[xi]); x += xpx[xi++]; }
+    }
+    setW(document.getElementById("dgHw1"), xpx[xi]);
+    var rowMid = {}, y = 0, yi = 0;
+    for (k = 0; k < g_dgrid.rowKinds.length; k++) {
+      var kind = g_dgrid.rowKinds[k];
+      var hh = ypx[yi++];
+      setH(document.getElementById("dgL" + k), hh);
+      if (kind !== "w" && kind !== "d") { rowMid[kind] = y + hh / 2; }
+      y += hh;
+    }
+
+    // columns strip: lo = over the rows strip, hi = a little past the drawing
+    var want = [];
+    for (c = 0; c <= m; c++) { want.push(RSW + colMid[c] - BW / 2); }
+    var cx = placeBoxes(want, BW, 0, RSW + gridW + 40), endX = 0;
+    for (c = 0; c <= m; c++) {
+      setW(document.getElementById("dgCs" + c), Math.round(cx[c] - endX));
+      endX = Math.round(cx[c]) + BW;
+    }
+    setW(document.getElementById("dgColStrip"), endX + 4);
+    // rows strip: from the top of the drawing to a little below it
+    want = [];
+    for (r = n; r >= 0; r--) { want.push(1 + rowMid[r] - BH / 2); }
+    var ry = placeBoxes(want, BH, 0, gridH + 30), endY = 0, sp, gap;
+    for (r = n, k = 0; r >= 0; r--, k++) {
+      sp = document.getElementById("dgRs" + r);
+      gap = Math.round(ry[k] - endY);
+      if (sp) {
+        if (gap >= 1) { setH(sp, gap); if (sp.style.display !== "") { sp.style.display = ""; } }
+        else if (sp.style.display !== "none") { sp.style.display = "none"; }
+      }
+      endY = Math.round(ry[k]) + BH;
+    }
+
+    for (c = 0; c <= m; c++) {
+      if (alay.spacing || (c === m && m === 0)) { setText("dgHc" + c, colsS[c]); }
+    }
+    if (m > 0 && !alay.spacing) { dgSetRest("DividerAlongSpaceRestField", colsS[m]); }
+    if (n > 0 && !lay.spacing) { dgSetRest("DividerSpaceRestField", rowsS[n]); }
+    for (r = 0; r <= n; r++) {
+      if (lay.spacing || (r === n && n === 0)) { setText("dgR" + r, rowsS[r]); }
+    }
+  }
+
+  function onDividerDirectionChanged() {
+    updateDividerSection();
+    onGeometryFieldChanged();
+  }
+
+  function onDividerAlongModeChanged() {
+    updateDividerSection();
+    onGeometryFieldChanged();
+  }
+
+  function fillDividerAlongSpacesFromList() {
+    var src = document.getElementById("DividerAlongSpacesList");
+    if (!src || !src.value) { return; }
+    var parts = src.value.split(","), k, el;
+    for (k = 1; k <= MAX_DIVIDERS && k <= parts.length; k++) {
+      el = document.getElementById("DividerAlongSpace" + k + "Field");
+      if (el && el.value !== parts[k - 1]) { el.value = parts[k - 1]; }
+    }
+  }
+
+  function syncDividerAlongSpacesList() {
+    var dst = document.getElementById("DividerAlongSpacesList");
+    if (!dst) { return; }
+    var parts = [], k, el;
+    for (k = 1; k <= MAX_DIVIDERS; k++) {
+      el = document.getElementById("DividerAlongSpace" + k + "Field");
+      parts.push(el ? calcTrim(el.value) : "");
+    }
+    var text = parts.join(",");
+    if (dst.value !== text) { dst.value = text; }
+  }
+
+  // InvalidDividerAlongSpaces ("k:message|...") onto the along Space boxes
+  var g_dividerAlongSpaceFlagsLast = null;
+  function updateDividerAlongSpaceFlags() {
+    var src = document.getElementById("InvalidDividerAlongSpaces");
+    var value = src ? src.value : "";
+    if (value === g_dividerAlongSpaceFlagsLast) { return; }
+    g_dividerAlongSpaceFlagsLast = value;
+    var msgs = {}, parts = value ? value.split("|") : [], i, k, el, cls, at;
+    for (i = 0; i < parts.length; i++) {
+      at = parts[i].indexOf(":");
+      if (at > 0) { msgs[parseInt(parts[i].substring(0, at), 10)] = parts[i].substring(at + 1); }
+    }
+    for (k = 1; k <= MAX_DIVIDERS; k++) {
+      el = document.getElementById("DividerAlongSpace" + k + "Field");
+      if (!el) { continue; }
+      cls = el.className.replace(" invalid", "").replace("invalid", "");
+      if (msgs[k]) {
+        if (el.className !== cls + " invalid") { el.className = cls + " invalid"; }
+        if (el.title !== msgs[k]) { el.title = msgs[k]; }
+      } else {
+        if (el.className !== cls) { el.className = cls; }   // its lock tooltip comes back below -- by Claude 11/29/2026
+      }
+    }
+    if (g_dgrid.inited) { dgShowLocks(); }
+  }
+
+  // The reading under the along Space boxes: what is left before Right, or in
+  // Spacing mode how many fit and the gap. (InvalidDividers, the general message,
+  // shows under the across boxes - or here when only along dividers are made.)
+  function updateDividerAlongInfo() {
+    var out = document.getElementById("DividerAlongInfoText");
+    if (!out) { return; }
+    updateDividerAlongSpaceFlags();
+    var text = "", bad = false;
+    var errEl = document.getElementById("InvalidDividers");
+    var err = errEl ? errEl.value : "";
+    var lay = dividerAlongLayout();
+    if (err && !dividerAcrossOn()) {
+      text = err;
+      bad = true;
+    } else if (lay && lay.spacing) {
+      // only when none fits or the count is capped (the grid shows the rest) -- by Claude 11/29/2026
+      bad = lay.n < 1;
+      text = bad ? "No column divider fits at that gap - make it smaller."
+                 : (lay.n >= MAX_DIVIDERS ? "At most " + MAX_DIVIDERS + " column dividers - the gaps are bigger than the minimum." : "");
+    } else if (lay) {
+      // every column, the last one too, bigger than 0 -- by Claude 11/30/2026
+      text = dgFitMessage(lay, "Column", "left", "width");
+      bad = text !== "";
+    }
+    dgFlagRest("DividerAlongSpaceRestField", lay);
+    setDividerInfo(out, text, bad);
+  }
+
+  function dividerAlongSpaceEvenly() {
+    var dt = dividerWidthAndThickness();
+    if (!dt) { return; }
+    fillEvenSpaces("DividerAlongSpace", dt, dividerAlongCount());
+    syncDividerAlongSpacesList();
+    updateDividerInfo();
+    onGeometryFieldChanged();
+  }
+
+  function onDividerAlongCountChanged() {
+    var el = document.getElementById("DividerAlongCountField");
+    if (el) {
+      var n = String(dividerAlongCount());
+      if (el.value !== n) { el.value = n; }
+    }
+    updateDividerSection();
+    dividerAlongSpaceEvenly();
+  }
 
   // Width/Depth/Height/joint widths/dovetail angle/allowance are plain number
   // fields with no LuaButton class, so edits don't reach Lua on their own.
@@ -1506,7 +2811,9 @@
       if (g_iso && g_iso.mode) { isoUpdate(); }
       pollInvalidFieldFlags();
       updateLidTabLabels();
+      updateFoldedSectionFlags();   // No toolpath / Roundover row -> Tools red or not -- by Claude 11/28/2026
       updateDividerInfo();   // depth / spaces changed -- by Claude 11/26/2026
+      renderDividerGrid();   // the grid follows the sizes -- by Claude 11/28/2026 (hardi)
       restoreFocus(keepFocus);
     }, 50);
   }
@@ -1526,6 +2833,77 @@
     document.addEventListener("click", onDocumentClickForRefresh, false);
   } else if (document.attachEvent) {
     document.attachEvent("onclick", onDocumentClickForRefresh);
+  }
+
+  // ── Enter doesn't OK the dialog ───────────────────────────────────────
+  // VCarve's host presses the default button (ButtonOK) on Enter. In a text box
+  // or a dropdown, Enter is cancelled where the host would act (keydown /
+  // keypress) and works like Tab instead: on keyup - after the box's own keyup,
+  // where the calculator computes it and runs its onchange - focus moves to the
+  // next visible text box / dropdown, its text selected. On a checkbox Enter just
+  // does nothing; on a button (OK, Cancel, Space Evenly, ...) it still presses it.
+  // Trial (user, 11/29/2026) - to undo, delete this block.    -- by Claude 11/29/2026
+  function enterTarget(ev) {
+    var el = ev ? (ev.target || ev.srcElement) : null;
+    if (!el || !el.tagName) { return null; }
+    var tag = el.tagName.toUpperCase(), type = (el.type || "").toLowerCase();
+    if (tag === "SELECT") { return el; }
+    if (tag === "INPUT" && type !== "button" && type !== "submit" && type !== "reset" && type !== "image" && type !== "hidden") { return el; }
+    return null;
+  }
+
+  function isTextBox(el) {
+    var tag = el.tagName.toUpperCase(), type = (el.type || "").toLowerCase();
+    return tag === "SELECT" || (tag === "INPUT" && (type === "text" || type === "number" || type === ""));
+  }
+
+  function onEnterKeyDown(e) {
+    var ev = e || window.event;
+    var code = ev ? (ev.keyCode || ev.which) : 0;
+    if (code !== 13 || !enterTarget(ev)) { return true; }
+    if (ev.preventDefault) { ev.preventDefault(); }
+    if (ev.stopPropagation) { ev.stopPropagation(); }
+    ev.returnValue = false;
+    ev.cancelBubble = true;
+    return false;
+  }
+
+  // the next visible, enabled text box / dropdown after `el`, in page order
+  function nextTextBox(el) {
+    var all = document.getElementsByTagName("*"), seen = false, i, n;
+    for (i = 0; i < all.length; i++) {
+      n = all[i];
+      if (n === el) { seen = true; continue; }
+      if (!seen || !n.tagName || !isTextBox(n)) { continue; }
+      if (n.disabled || n.readOnly || !(n.offsetWidth > 0 && n.offsetHeight > 0)) { continue; }
+      return n;
+    }
+    return null;
+  }
+
+  function onEnterKeyUp(e) {
+    var ev = e || window.event;
+    var code = ev ? (ev.keyCode || ev.which) : 0;
+    var el = (code === 13) ? enterTarget(ev) : null;
+    if (!el || !isTextBox(el)) { return true; }
+    var next = nextTextBox(el);
+    if (next) {
+      try {
+        next.focus();
+        if (next.select && next.tagName.toUpperCase() === "INPUT") { next.select(); }
+      } catch (eFocus) { /* hidden meanwhile - stay put */ }
+    }
+    return true;
+  }
+
+  if (document.addEventListener) {
+    document.addEventListener("keydown", onEnterKeyDown, true);
+    document.addEventListener("keypress", onEnterKeyDown, true);
+    document.addEventListener("keyup", onEnterKeyUp, false);
+  } else if (document.attachEvent) {
+    document.attachEvent("onkeydown", onEnterKeyDown);
+    document.attachEvent("onkeypress", onEnterKeyDown);
+    document.attachEvent("onkeyup", onEnterKeyUp);
   }
 
   // ===========================================================================
@@ -1847,6 +3225,16 @@
       return true;
     };
 
+    // What the field held when it got focus, so Enter only counts as a change when
+    // something was typed (Enter now moves on to the next field - see onEnterKeyUp -
+    // and an untouched divider Space box must not become fixed). -- by Claude 11/29/2026
+    var previousFocus = el.onfocus;
+    el.onfocus = function () {
+      this.calcFocusValue = this.value;
+      if (previousFocus) { return previousFocus.call(this); }
+      return true;
+    };
+
     // "=" or Enter computes straight away instead of waiting for focus to leave,
     // then runs the field's own onchange so the live validation keeps up.
     var previousKeyUp = el.onkeyup;
@@ -1854,7 +3242,10 @@
       var ev = e || window.event;
       var code = ev ? (ev.keyCode || ev.which) : 0;
       if (code === 13 || code === 187 || code === 61) {
-        if (calcEvaluateField(this) && this.onchange) { this.onchange(); }
+        var computed = calcEvaluateField(this);
+        var changed = (code !== 13) || (this.value !== this.calcFocusValue);   // Enter: only after typing -- by Claude 11/29/2026
+        if (computed && changed && this.onchange) { this.onchange(); }
+        if (code === 13) { this.calcFocusValue = this.value; }
       }
       if (previousKeyUp) { return previousKeyUp.call(this, ev); }
       return true;
@@ -1909,7 +3300,9 @@
     "InvalidDividerInset":      "DividerInsetField",    // dividers -- by Claude 11/26/2026
     "InvalidDividerCount":      "DividerCountField",    // the Space fields: InvalidDividerSpaces, see updateDividerSpaceFlags -- by Claude 11/27/2026
     "InvalidDividerThickness":  "DividerThicknessField",
-    "InvalidDividerMinGap":     "DividerMinGapField"    // Spacing mode -- by Claude 11/27/2026
+    "InvalidDividerMinGap":     "DividerMinGapField",   // Spacing mode -- by Claude 11/27/2026
+    "InvalidDividerAlongCount":  "DividerAlongCountField",   // along dividers -- by Claude 11/27/2026 (hardi)
+    "InvalidDividerAlongMinGap": "DividerAlongMinGapField"
   };
 
   // Each field's own tooltip before any invalid-message override, so it can
@@ -1930,6 +3323,49 @@
     "WarnLidGrooveDepth":     "LidGrooveDepthField",
     "WarnLidHoleDepth":       "LidHoleDepthField"
   };
+
+  // Notices (yellow): worked out on the page, not by Lua - fieldId -> message.
+  // An error or a warning on the same field wins.             -- by Claude 11/29/2026
+  var g_noticeMessages = {};
+
+  function setFieldNotice(fieldId, message) {
+    if ((g_noticeMessages[fieldId] || "") === message) { return; }
+    g_noticeMessages[fieldId] = message;
+    refreshFieldFlag(fieldId);
+  }
+
+  // Grooved lid / bottom: yellow where a value means extra work -
+  //  * Groove width less than the panel's thickness: a rabbet is milled along the
+  //    panel's edges to fit the groove (the same rule as CreateFaces.xlua);
+  //  * Thickness less than the material: the panel goes on a sheet of its own and
+  //    needs stock that thick.
+  // From the rabbet hints (typing) and onIdleTick (the material thickness Lua fills).
+  function updateGroovedPanelNotices() {
+    var nf = function (v) { return calcFormat(Math.round(v * 1000) / 1000); };   // 0.375, not 0.38
+    var mt = calcHiddenNumber("MaterialThickness");
+    var parts = [["Lid", "lid"], ["Bottom", "bottom"]];
+    for (var i = 0; i < parts.length; i++) {
+      var P = parts[i][0], word = parts[i][1];
+      var tEl = document.getElementById(P + "ThicknessField");
+      var wEl = document.getElementById(P + "GrooveWidthField");
+      var cEl = document.getElementById(P + "RabbetCorrectionField");
+      var t = tEl ? parseFloat(tEl.value) : NaN, w = wEl ? parseFloat(wEl.value) : NaN;
+      var c = cEl ? parseFloat(cEl.value) : 0;
+      if (!isFinite(c)) { c = 0; }
+      var tMsg = "", wMsg = "";
+      if (isFinite(t) && t > 0 && mt !== null && t < mt - 0.0001) {
+        tMsg = P + " thickness (" + nf(t) + ") is less than the material thickness (" + nf(mt) +
+               "): the " + word + " goes on a sheet of its own and needs stock that thick.";
+      }
+      var rabbet = (isFinite(t) && isFinite(w)) ? Math.max(0, t - w + c) : 0;
+      if (isFinite(t) && isFinite(w) && t - w > 0.0001 && rabbet > 0.0001) {
+        wMsg = "Groove width (" + nf(w) + ") is less than the " + word + " thickness (" + nf(t) +
+               "): a rabbet " + nf(rabbet) + " deep is milled along the " + word + "'s edges so it fits the groove.";
+      }
+      setFieldNotice(P + "ThicknessField", tMsg);
+      setFieldNotice(P + "GrooveWidthField", wMsg);
+    }
+  }
 
   // The error / warning message currently set for a field, "" if none.
   function messageForField(map, fieldId) {
@@ -1954,8 +3390,10 @@
 
     var error = messageForField(g_invalidFieldMap, fieldId);
     var warning = error ? "" : messageForField(g_warningFieldMap, fieldId);
+    var notice = (error || warning) ? "" : (g_noticeMessages[fieldId] || "");   // yellow -- by Claude 11/29/2026
     var className = field.className.replace(" invalid", "").replace("invalid", "")
-                                   .replace(" warning", "").replace("warning", "");
+                                   .replace(" warning", "").replace("warning", "")
+                                   .replace(" notice", "").replace("notice", "");
 
     if (error) {
       field.className = className + " invalid";
@@ -1963,6 +3401,9 @@
     } else if (warning) {
       field.className = className + " warning";
       field.title = warning;
+    } else if (notice) {
+      field.className = className + " notice";
+      field.title = notice;
     } else {
       field.className = className;
       var originalTitle = g_originalTitles[fieldId];
@@ -2334,7 +3775,7 @@
   //                                                           -- by Claude 11/26/2026
   function isoDividerSettings(t) {
     var cb = document.getElementById("MakeDividers");
-    var D = { ys: [], key: "off", inset: 0, groove: false, td: t };
+    var D = { ys: [], xs: [], key: "off", inset: 0, groove: false, td: t };   // xs: along -- by Claude 11/27/2026 (hardi)
     if (!(cb && cb.checked) || !(t > 0)) { return D; }
     var tdEl = document.getElementById("DividerThicknessField");   // the dividers' own thickness -- by Claude 11/27/2026
     var tdv = tdEl ? parseFloat(tdEl.value) : NaN;
@@ -2346,7 +3787,7 @@
     // where they go: the same layout the readout uses - Count + Space fields, or in
     // Spacing mode as many as fit at the minimum gap         -- by Claude 11/27/2026
     var lay = dividerLayout(), y = t, k, s;
-    var n = lay ? lay.n : 0;
+    var n = (lay && dividerAcrossOn()) ? lay.n : 0;   // Direction Along: none across -- by Claude 11/27/2026 (hardi)
     for (k = 1; k <= n; k++) {
       s = lay.gaps[k];
       if (!isFinite(s) || s < 0) { s = 0; }
@@ -2354,7 +3795,20 @@
       D.ys.push(y);
       y += D.td;
     }
-    D.key = D.ys.join(",") + "/" + D.inset + "/" + D.groove + "/" + D.td;
+    // along dividers: xs = each one's face towards Left, from Left's outer face
+    // (the view has Left at x = w, so it is drawn at w - x - td .. w - x)
+    //                                                    -- by Claude 11/27/2026 (hardi)
+    D.xs = [];
+    var alay = dividerAlongOn() ? dividerAlongLayout() : null, x = t;
+    var na = alay ? alay.n : 0;
+    for (k = 1; k <= na; k++) {
+      s = alay.gaps[k];
+      if (!isFinite(s) || s < 0) { s = 0; }
+      x += s;
+      D.xs.push(x);
+      x += D.td;
+    }
+    D.key = D.ys.join(",") + "/" + D.xs.join(",") + "/" + D.inset + "/" + D.groove + "/" + D.td;
     return D;
   }
 
@@ -2479,12 +3933,15 @@
   // big box stays quick in IE7's slow JScript.               -- by Claude 11/26/2026
   var ISO_EPS = 0.05;
 
-  function isoPiece(pts, col) {
+  // rect: an edge strip - always a rectangle, so convex without checking (most
+  // pieces are strips).                                       -- by Claude 11/28/2026
+  function isoPiece(pts, col, rect) {
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, k, n = pts.length, sgn = 0, convex = true, cr, a, b, c;
     for (k = 0; k < n; k++) {
       a = pts[k];
       if (a[0] < x0) { x0 = a[0]; } if (a[0] > x1) { x1 = a[0]; }
       if (a[1] < y0) { y0 = a[1]; } if (a[1] > y1) { y1 = a[1]; }
+      if (rect) { continue; }
       b = pts[(k + 1) % n]; c = pts[(k + 2) % n];
       cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
       if (Math.abs(cr) > 1e-9) {
@@ -2521,17 +3978,53 @@
     return true;
   }
 
+  // Each batch keeps its pieces in a coarse grid of ISO_CELL px cells as well, so
+  // a piece is only tested against the batch's pieces in the cells it covers -
+  // not all of them (a batch of edge strips spans the whole box, so its bounding
+  // box overlaps nearly everything). Two pieces whose boxes overlap always share
+  // a cell, so the batches come out exactly as before; it was half the time of a
+  // redraw with dividers.                                    -- by Claude 11/28/2026
+  var ISO_CELL = 32;
+
+  function isoBatchHit(B, piece, stamp) {
+    if (!isoBoxesOverlap(B.bb, piece.bb)) { return false; }
+    var pb = piece.bb, cx0 = Math.floor(pb[0] / ISO_CELL), cx1 = Math.floor(pb[2] / ISO_CELL);
+    var cy0 = Math.floor(pb[1] / ISO_CELL), cy1 = Math.floor(pb[3] / ISO_CELL), cx, cy, list, j, q;
+    for (cy = cy0; cy <= cy1; cy++) {
+      for (cx = cx0; cx <= cx1; cx++) {
+        list = B.grid[cy * 4096 + cx];
+        if (!list) { continue; }
+        for (j = 0; j < list.length; j++) {
+          q = list[j];
+          if (q.stamp === stamp) { continue; }   // already tested from another cell
+          q.stamp = stamp;
+          if (isoPiecesOverlap(q, piece)) { return true; }
+        }
+      }
+    }
+    return false;
+  }
+
+  function isoBatchAdd(B, piece) {
+    var pb = piece.bb, cx0 = Math.floor(pb[0] / ISO_CELL), cx1 = Math.floor(pb[2] / ISO_CELL);
+    var cy0 = Math.floor(pb[1] / ISO_CELL), cy1 = Math.floor(pb[3] / ISO_CELL), cx, cy, key;
+    for (cy = cy0; cy <= cy1; cy++) {
+      for (cx = cx0; cx <= cx1; cx++) {
+        key = cy * 4096 + cx;
+        if (B.grid[key]) { B.grid[key].push(piece); } else { B.grid[key] = [piece]; }
+      }
+    }
+  }
+
   function isoBatchPieces(items) {
-    var batches = [], i, b, B, k, hit, joined, LOOKBACK = 60, piece;
+    var batches = [], i, b, B, hit, joined, LOOKBACK = 60, piece, stamp = 0;
     for (i = 0; i < items.length; i++) {
       piece = items[i];
       joined = false;
       for (b = batches.length - 1; b >= 0 && b >= batches.length - LOOKBACK; b--) {
         B = batches[b];
-        hit = false;
-        if (isoBoxesOverlap(B.bb, piece.bb)) {
-          for (k = 0; k < B.pieces.length && !hit; k++) { hit = isoPiecesOverlap(B.pieces[k], piece); }
-        }
+        stamp++;
+        hit = isoBatchHit(B, piece, stamp);
         if (hit) {
           // a different colour painted in between: can't move in front of it.
           // The same colour: can't join it (even-odd), but passing it changes
@@ -2541,13 +4034,18 @@
         }
         if (B.col === piece.col) {
           B.pieces.push(piece);
+          isoBatchAdd(B, piece);
           if (piece.bb[0] < B.bb[0]) { B.bb[0] = piece.bb[0]; } if (piece.bb[1] < B.bb[1]) { B.bb[1] = piece.bb[1]; }
           if (piece.bb[2] > B.bb[2]) { B.bb[2] = piece.bb[2]; } if (piece.bb[3] > B.bb[3]) { B.bb[3] = piece.bb[3]; }
           joined = true;
           break;
         }
       }
-      if (!joined) { batches.push({ col: piece.col, pieces: [piece], bb: piece.bb.slice(0) }); }
+      if (!joined) {
+        B = { col: piece.col, pieces: [piece], bb: piece.bb.slice(0), grid: {} };
+        isoBatchAdd(B, piece);
+        batches.push(B);
+      }
     }
     return batches;
   }
@@ -2586,7 +4084,6 @@
     // darker as it lies in the box's shadow            -- by Claude 11/1/2026
     var floor = "#e6cfa6";
     var text = dark ? "#e3e8f2" : "#1f3b63";
-    var gapCol = "#c2410c";   // divider gap numbers: stand out on the box in either mode -- by Claude 11/27/2026
     var lidTop = "#f3e2c4";
     var lidFront = "#e3c99c";
     var lidSide = "#d2b07a";
@@ -3479,7 +4976,7 @@
     // back divider first, so each one stands in front of the one behind it. The
     // lids come later anyway (LIDS layer).                     -- by Claude 11/26/2026
     var dvs = isoDividerSettings(t);
-    if (open && dvs.ys.length) {
+    if (open && (dvs.ys.length || dvs.xs.length)) {   // along too -- by Claude 11/27/2026 (hardi)
       var dz0, dz1, dJB, dJL;
       if (bType === "Fingers" || bType === "Flat" || bType === "Inset") { dz0 = t; dJB = fc.bottom || fc.tabs; }
       else if (bType === "Grooved") { dz0 = t; dJB = false; }     // stands on the slide-in panel (drawn at t)
@@ -3490,12 +4987,26 @@
       else { dz1 = h; dJL = false; }
       // Top inset: that much lower, and no longer reaching the lid -- by Claude 11/26/2026
       if (dvs.inset > 1e-9) { dz1 -= dvs.inset; dJL = false; }
-      if (dz1 - dz0 <= 1e-9) { dvs.ys = []; }   // nothing left of them - the dialog flags it
+      if (dz1 - dz0 <= 1e-9) { dvs.ys = []; dvs.xs = []; }   // nothing left of them - the dialog flags it
       var dJLeft = fc.left || fc.tabs, dJRight = fc.right || fc.tabs;   // Left is the x = w wall
 
       var dvSide = isoDividerSpans(dz1 - dz0, isoNum("SideTabWidthField"), dz0);
       var dvBot = dJB ? isoDividerSpans(w - 2 * t, isoJointWidth("bottom"), t) : [];
       var dvLid = dJL ? isoDividerSpans(w - 2 * t, isoJointWidth("lid"), t) : [];
+      // where along dividers cross, the across ones have no lid fingers within one
+      // divider thickness (AddDividerSlotsToFaces)     -- by Claude 11/28/2026 (hardi)
+      if (dvLid.length && dvs.xs.length) {
+        var dvLidKept = [], lq, lx, near;
+        for (lq = 0; lq < dvLid.length; lq++) {
+          near = false;
+          for (lx = 0; lx < dvs.xs.length; lx++) {
+            var cx0 = w - dvs.xs[lx] - dvs.td, cx1 = w - dvs.xs[lx];
+            if (dvLid[lq][1] > cx0 - dvs.td && dvLid[lq][0] < cx1 + dvs.td) { near = true; break; }
+          }
+          if (!near) { dvLidKept.push(dvLid[lq]); }
+        }
+        dvLid = dvLidKept;
+      }
       // Dividers: Groove - no fingers at all; the tongues sit in the grooves. What
       // shows of the grooves is drawn per divider below.          -- by Claude 11/26/2026
       var dvGroove = dvs.groove;
@@ -3516,15 +5027,79 @@
       var dPin = function () { dStep++; return dBase + DETAIL + dStep * 1e-7; };
       var segsOf = function (spans) { var r = [], q; for (q = 0; q < spans.length; q++) { r.push([spans[q][0], spans[q][1]]); } return r; };
 
+      // Along dividers (parallel to Left / Right): drawn as plain slabs, piece by
+      // piece between the across dividers, in the same back-to-front run as those
+      // (each piece pinned with dPin, so emission order is paint order): the
+      // pieces behind an across divider before it, its crossings' tops after it -
+      // where they cross, the along divider is the top half (the across one is
+      // notched from the top), so its top runs on over the across divider. Their
+      // joints into Front / Back are not drawn.          -- by Claude 11/27/2026 (hardi)
+      var alongX = function (ai) { return [w - dvs.xs[ai] - dvs.td, w - dvs.xs[ai]]; };
+      // read once, not once per divider (a field read is slow in IE7) -- by Claude 11/28/2026
+      var dvAllow = isoNum("AllowanceField"), dvToolR = isoNum("ToolDiameterInfo") / 2;
+      // Grooved: the along dividers sit in grooves in Front and Back the way the
+      // across ones sit in Right / Left - the same rules as those below: the top
+      // runs on into each groove by the tongue (groove depth less the allowance),
+      // Back's groove strip is drawn BEFORE the piece so the tongue lies over it,
+      // the rim notches show only the gap beyond the tongue, and a top level with
+      // the rims is laid over them (aTopPin).                  -- by Claude 11/28/2026
+      var aJF = fc.front || fc.tabs, aJBk = fc.back || fc.tabs;
+      var aTongue = dvGroove ? Math.max(0, t / 2 - dvAllow) : 0;
+      var aTF = (dvGroove && aJF) ? aTongue : 0, aTB = (dvGroove && aJBk) ? aTongue : 0;
+      var aThrough = dvGroove && (lid.type === "None" || lid.type === "OpenChamfer") && !(dvs.inset > 1e-9);
+      var aTopZ = aThrough ? zT : dz1 + dvAllow + dvToolR;
+      var aOverRims = (lid.type === "Grooved") ? OUTER - 1 : LIDS - 2000;
+      var aAtRim = dz1 >= zT - 1e-9;
+      var aTopOver = dvGroove && aAtRim && aTopZ >= zT - 1e-9 && lid.type !== "OpenChamfer";
+      var alongPieces = function (ya, yb, frontEnd) {
+        if (!(yb - ya > EPSB)) { return; }
+        var atFront = ya <= t + 1e-9, atBack = yb >= d - t - 1e-9;
+        var ya2 = atFront ? t - aTF : ya, yb2 = atBack ? d - t + aTB : yb;
+        for (var ai = dvs.xs.length - 1; ai >= 0; ai--) {   // farthest (nearest Right) first
+          var ax = alongX(ai);
+          if (ax[0] < t - 1e-9) { continue; }   // doesn't fit - the dialog flags it
+          // the groove above it in Back's inside face (it faces the camera)
+          if (atBack && dvGroove && fc.back && aJBk && lid.type !== "OpenChamfer") {
+            var aStrip = Math.min(aTopZ, lid.type === "Grooved" ? lidZ0 : zT);
+            if (aStrip - dz1 > EPSB) { F([[ax[0],d-t,dz1],[ax[1],d-t,dz1],[ax[1],d-t,aStrip],[ax[0],d-t,aStrip]], holeCol, dPin()); }
+          }
+          if (frontEnd) { F([[ax[0],ya2,dz0],[ax[1],ya2,dz0],[ax[1],ya2,dz1],[ax[0],ya2,dz1]], front, dPin()); }
+          F([[ax[1],ya,dz0],[ax[1],yb,dz0],[ax[1],yb,dz1],[ax[1],ya,dz1]], side, dPin());
+          if (!aTopOver) { F([[ax[0],ya2,dz1],[ax[1],ya2,dz1],[ax[1],yb2,dz1],[ax[0],yb2,dz1]], top, dPin()); }
+        }
+      };
+      // Over the rims, the tops all sort in the order they are added, so each along
+      // top goes in as ONE piece after the across ones (alongTopsOverRims) - in
+      // pieces, every piece outlined itself and each crossing showed a little
+      // diamond.                                                 -- by Claude 11/28/2026
+      var alongTopsOverRims = function () {
+        for (var ai = dvs.xs.length - 1; ai >= 0; ai--) {
+          var ax = alongX(ai);
+          if (ax[0] < t - 1e-9) { continue; }
+          var ya2 = t - aTF, yb2 = d - t + aTB;
+          F([[ax[0],ya2,dz1],[ax[1],ya2,dz1],[ax[1],yb2,dz1],[ax[0],yb2,dz1]], top, aOverRims);
+        }
+      };
+      var alongCells = function (ya, yb) {
+        if (aTopOver) { return; }   // the one-piece tops cover the crossings
+        for (var ai = dvs.xs.length - 1; ai >= 0; ai--) {
+          var ax = alongX(ai);
+          if (ax[0] < t - 1e-9) { continue; }
+          F([[ax[0],ya,dz1],[ax[1],ya,dz1],[ax[1],yb,dz1],[ax[0],yb,dz1]], top, dPin());
+        }
+      };
+      var aFront = d - t;   // front end of the next along pieces to draw (going forwards)
+
       var dk, dy0, dy1, q, sp;
       for (dk = dvs.ys.length - 1; dk >= 0; dk--) {
         dy0 = dvs.ys[dk]; dy1 = dy0 + dvs.td;   // the dividers' own thickness -- by Claude 11/27/2026
         if (dy1 > d - t + 1e-9) { continue; }   // doesn't fit - the dialog flags it
+        alongPieces(dy1, aFront, false);   // the along pieces behind this divider -- by Claude 11/27/2026 (hardi)
         // Grooved: how far the divider reaches into each groove (groove depth less
         // the allowance, like MakeGroovedDividerFace) - into Right / Left, and up
         // into the lid's groove when it joints into the lid (Fingers / Flat / Inset,
         // no Top inset): then its middle stands that much taller. -- by Claude 11/26/2026
-        var tongue = dvGroove ? Math.max(0, t / 2 - isoNum("AllowanceField")) : 0;
+        var tongue = dvGroove ? Math.max(0, t / 2 - dvAllow) : 0;
         var tR = (dvGroove && dJRight) ? tongue : 0, tL = (dvGroove && dJLeft) ? tongue : 0;
         var tT = (dvGroove && dJL) ? tongue : 0;
         var dzTop = dz1 + tT;   // top of the divider's middle
@@ -3553,7 +5128,7 @@
         // their notches have to follow them there.         -- by Claude 11/26/2026
         var overRims = (lid.type === "Grooved") ? OUTER - 1 : LIDS - 2000;
         var gThrough = dvGroove && (lid.type === "None" || lid.type === "OpenChamfer") && !(dvs.inset > 1e-9);
-        var gTopZ = gThrough ? zT : dz1 + isoNum("AllowanceField") + isoNum("ToolDiameterInfo") / 2;
+        var gTopZ = gThrough ? zT : dz1 + dvAllow + dvToolR;
         if (dvGroove && fc.right && !(gThrough && lid.type === "OpenChamfer")) {
           var gStrip = Math.min(gTopZ, zT);
           if (gStrip - dz1 > EPSB) { F([[t,dy0,dz1],[t,dy1,dz1],[t,dy1,gStrip],[t,dy0,gStrip]], holeCol, dPin()); }
@@ -3632,6 +5207,59 @@
               lidClosed ? top : holeCol, lidClosed ? LATEST + DETAIL : depthAt(w / 2, d / 2, lzTop));
           }
           layer = 0;
+        }
+        // along dividers: their tops over this divider, then on to the next one
+        //                                                -- by Claude 11/27/2026 (hardi)
+        alongCells(dy0, dy1);
+        aFront = dy0;
+      }
+      // the along pieces in front of the first across divider (or the whole
+      // length when there are none), their front end showing if Front isn't there
+      alongPieces(t, aFront, !fc.front);
+      if (aTopOver) { alongTopsOverRims(); }   // after the across tops -- by Claude 11/28/2026
+
+      // Along dividers' joints into Front / Back (and the lid), as far as they can
+      // be seen - the same rules as the across ones into Right / Left above:
+      // Fingers: their end grain on Front's outer face and on a closed Fingers lid
+      // (or the empty slots in a lifted Flat / Inset lid). Grooved: the groove above
+      // the divider in Back's inside face (it faces the camera), and the notches a
+      // groove leaves in the rims of Front and Back where it reaches the top.
+      //                                                  -- by Claude 11/28/2026 (hardi)
+      if (dvs.xs.length) {
+        // (aJF / aJBk, aTopZ, aOverRims and the tongues aTF / aTB are worked out
+        // with the along pieces above; Back's groove strip is drawn there too)
+        var aSide = dvGroove ? [] : isoDividerSpans(dz1 - dz0, isoNum("SideTabWidthField"), dz0);
+        var aLid = (dJL && !dvGroove) ? isoDividerSpans(d - 2 * t, isoJointWidth("lid"), t) : [];
+        var aGd = t / 2, ai2, ax2, q2;
+        for (ai2 = dvs.xs.length - 1; ai2 >= 0; ai2--) {
+          ax2 = alongX(ai2);
+          if (ax2[0] < t - 1e-9) { continue; }
+          if (dvGroove) {
+            // the notches in the rims; level with the rims, the tongue fills its
+            // part of the groove, so only the gap beyond it shows dark -- by Claude 11/28/2026
+            if (aTopZ >= zT - 1e-9 && lid.type !== "OpenChamfer") {
+              var nF1 = aAtRim ? t - aTF : t, nB0 = aAtRim ? d - t + aTB : d - t;
+              if (fc.front && aJF && nF1 - (t - aGd) > EPSB) { F([[ax2[0],t-aGd,zT],[ax2[1],t-aGd,zT],[ax2[1],nF1,zT],[ax2[0],nF1,zT]], holeCol, aOverRims); }
+              if (fc.back && aJBk && (d - t + aGd) - nB0 > EPSB) { F([[ax2[0],nB0,zT],[ax2[1],nB0,zT],[ax2[1],d-t+aGd,zT],[ax2[0],d-t+aGd,zT]], holeCol, aOverRims); }
+            }
+          } else {
+            // through Front: end grain on its outer face (outer plane, after the wall)
+            if (aJF && fc.front) {
+              for (q2 = 0; q2 < aSide.length; q2++) {
+                F([[ax2[0],0,aSide[q2][0]],[ax2[1],0,aSide[q2][0]],[ax2[1],0,aSide[q2][1]],[ax2[0],0,aSide[q2][1]]], front);
+              }
+            }
+            // through the lid, like the across dividers' lid fingers
+            if (dJL && fc.lid) {
+              layer = LIDS;
+              var aLz = lidClosed ? h : zT + Math.max(h * 0.3, 2 * t) + t;   // same lift as the lid
+              for (q2 = 0; q2 < aLid.length; q2++) {
+                F([[ax2[0],aLid[q2][0],aLz],[ax2[1],aLid[q2][0],aLz],[ax2[1],aLid[q2][1],aLz],[ax2[0],aLid[q2][1],aLz]],
+                  lidClosed ? top : holeCol, lidClosed ? LATEST + DETAIL : depthAt(w / 2, d / 2, aLz));
+              }
+              layer = 0;
+            }
+          }
         }
       }
     }
@@ -3848,21 +5476,8 @@
       [ isoFmt(h), q0[0] + 6, (q0[1] + q4[1]) / 2 - 8 ]
     ];
 
-    // Divider gaps: each Space's number, over the middle of its gap at the top of
-    // the walls, so a gap in the picture can be matched to its Space field. The gap
-    // behind the last divider is what's left, so it has no number. Drawn as labels
-    // (on top, in their own colour), so they show even under a lid.
-    //                                                         -- by Claude 11/27/2026
-    if (open && dvs && dvs.ys.length) {
-      var gy0 = t;
-      for (var gk = 0; gk < dvs.ys.length; gk++) {
-        var gy1 = dvs.ys[gk];
-        if (gy1 + dvs.td > d - t + 1e-9) { break; }   // doesn't fit - not drawn
-        var gp = Q(w / 2, (gy0 + gy1) / 2, zT);
-        labels.push([ "" + (gk + 1), gp[0], gp[1] - 10, "center", "gap" ]);
-        gy0 = gy1 + dvs.td;
-      }
-    }
+    // (The red divider gap numbers that were drawn here are gone: the grid in
+    // Divider Options shows every space now.)                 -- by Claude 11/28/2026
 
     var zf = isoZoomFix(view);
     var html = "";
@@ -3918,7 +5533,7 @@
           if (dl < 1e-6) { continue; }
           dx = dx / dl * hw; dy = dy / dl * hw;
           items.push(isoPiece([[ax - dx - dy, ay - dy + dx], [bx + dx - dy, by + dy + dx],
-                               [bx + dx + dy, by + dy - dx], [ax - dx + dy, ay - dy - dx]], line));
+                               [bx + dx + dy, by + dy - dx], [ax - dx + dy, ay - dy - dx]], line, true));
         }
       }
       // One v:shape per batch of pieces instead of one per piece - typically a
@@ -3944,13 +5559,9 @@
       var lb = labels[i];
       var align = lb[3] === "right";
       var zd = zf.div;   // zoom fix for the labels, see isoZoomFix
-      // gap numbers: centred on their point, smaller, in an accent colour -- by Claude 11/27/2026
-      var gapLabel = lb[4] === "gap";
-      var place = gapLabel
-        ? ('left:' + Math.round((lb[1] - 15) * zd) + 'px; width:' + Math.round(30 * zd) + 'px; text-align:center;')
-        : (align ? ('left:' + Math.round((lb[1] - 60) * zd) + 'px; width:' + Math.round(60 * zd) + 'px; text-align:right;') : ('left:' + Math.round(lb[1] * zd) + 'px;'));
+      var place = align ? ('left:' + Math.round((lb[1] - 60) * zd) + 'px; width:' + Math.round(60 * zd) + 'px; text-align:right;') : ('left:' + Math.round(lb[1] * zd) + 'px;');
       html += '<div style="position:absolute; top:' + Math.round(lb[2] * zd) + 'px; ' + place +
-              ' font: bold ' + Math.round((gapLabel ? 13 : 14) * zd) + 'px Tahoma, Arial, sans-serif; color:' + (gapLabel ? gapCol : text) + '; white-space:nowrap;">' + lb[0] + '</div>';
+              ' font: bold ' + Math.round(14 * zd) + 'px Tahoma, Arial, sans-serif; color:' + text + '; white-space:nowrap;">' + lb[0] + '</div>';
     }
     // Everything goes into one wrapper the size of the drawing, so that if it lands
     // in the wrong place the whole drawing can be moved back in one go - see
@@ -3997,6 +5608,7 @@
     var currentName = toolNameField.innerHTML;
     if (currentName !== g_lastToolName) {
       g_lastToolName = currentName;
+      updateFoldedSectionFlags();   // Tools red / not red at once -- by Claude 11/28/2026
       onGeometryFieldChanged();
     }
   }
@@ -4092,6 +5704,7 @@
     updateBottomRabbetInfo();
     updateLidRabbetInfo();
     fillDividerSpacesFromList();   // Lua put the imported spaces into the list -- by Claude 11/27/2026
+    if (g_dgrid.inited) { dividerGridFromLua(); }   // Rows / Columns from the imported counts -- by Claude 11/28/2026 (hardi)
     updateDividerSection();   // keep the imported spaces, don't re-space -- by Claude 11/26/2026
     if (zoomSelect) { onZoomLevelChanged(zoomSelect); }
     if (darkMode) { onDarkModeChanged(darkMode); }
@@ -4107,7 +5720,9 @@
     checkSettingsImport();
     pollToolNameChanged();
     pollInvalidFieldFlags();
+    updateGroovedPanelNotices();   // follows the material thickness Lua fills -- by Claude 11/29/2026
     updateLidTabLabels();
+    updateFoldedSectionFlags();   // red title on a folded section with an invalid field -- by Claude 11/28/2026 (hardi)
     updateDividerInfo();
     updateMaterialInfo();   // material size by the ISO view -- by Claude 11/27/2026
     // (no preview poll: every change that alters the picture redraws it through
@@ -4135,6 +5750,7 @@
     if (darkMode) {
       onDarkModeChanged(darkMode);
     }
+    initFoldableSections();   // fold the sections left folded last time -- by Claude 11/28/2026 (hardi)
 
     g_initDeferLua = true;   // the handlers below would each call Lua - once, in phase 2
     try {
@@ -4157,6 +5773,8 @@
       // Count as a whole number (a host without integer fields fills it as "3.000") -- by Claude 11/27/2026
       var countField = document.getElementById("DividerCountField");
       if (countField && countField.value !== String(dividerCount())) { countField.value = String(dividerCount()); }
+      var alongCountField = document.getElementById("DividerAlongCountField");   // the same for the along count -- by Claude 11/27/2026 (hardi)
+      if (alongCountField && alongCountField.value !== String(dividerAlongCount())) { alongCountField.value = String(dividerAlongCount()); }
       fillDividerSpacesFromList();   // the Space boxes from the one list Lua filled -- by Claude 11/27/2026
       updateDividerSection();   // Divider Options open if Dividers is ticked -- by Claude 11/26/2026
       isoInit(true);            // view box in place of the picture, drawn in phase 2
@@ -4170,6 +5788,10 @@
       onJointTypeChanged();
     } finally {
       g_initDeferLua = false;
+      // Single section: at most one right-hand section open as the dialog
+      // opens; from now on a section coming into view opens itself -- by Claude 11/28/2026
+      try { enforceSingleSection(); } catch (eSingle) { /* leave the layout as it is */ }
+      g_singleSectionReady = true;
       document.body.style.visibility = "visible";
     }
 
