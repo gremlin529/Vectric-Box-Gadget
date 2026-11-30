@@ -566,3 +566,17 @@ function SheetEnsureExists(job, base_sheet_id, base_sheet_name, sheet_num)
   DisplayMessageBox("Unable to create " .. sheet_name .. ".")
   return false
 end
+
+-- Set the thickness of the named sheet, keeping its width and height. New sheets
+-- copy the active sheet's thickness, so sheets for parts cut from other stock
+-- (e.g. thinner dividers) need this after SheetEnsureExists. width/height are
+-- passed in (the material size) since the API has no getter for a sheet's size
+-- by id. The design is not scaled.                           -- by Claude 11/29/2026
+function SheetSetThickness(job, sheet_name, width, height, thickness)
+  local id = SheetFindId(job, sheet_name)
+  if id == nil or thickness == nil or thickness <= 0 then
+    return false
+  end
+  job.SheetManager:ResizeSheet(id, width, height, thickness, false)
+  return true
+end

@@ -489,7 +489,7 @@ input.ToolPicker:hover {
 }
 /* fixed width so margin auto centres the floated cells in IE7 */
 .footer-options-group {
-  width: 456px;
+  width: 604px;   /* 136 + 130 + 148 + 190 (Single section added) -- by Claude 11/28/2026 */
   margin: 0 auto;
 }
 .footer-option-cell {
@@ -501,6 +501,7 @@ input.ToolPicker:hover {
 }
 #LabelFacesCell { width: 136px; }
 #DarkModeCell   { width: 130px; }
+#SingleSectionCell { width: 148px; }
 #ZoomLevelCell  { width: 190px; }
 .footer-option-cell input {
   vertical-align: middle;

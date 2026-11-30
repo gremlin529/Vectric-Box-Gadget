@@ -634,82 +634,100 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
     sheet_names[sheet_num] = SheetNameForIndex(base_sheet_name, sheet_num)
   end
 
-  -- Bottom and lid both cut from the same thinner stock: one shared sheet
-  -- "Bottom + Lid Panel <thickness>" instead of two.          -- by Claude 10/26/2026
-  local bottom_sheet_format = "Bottom Panel %g"
-  if IsSharedPanelSheet(options) and #bottom_faces > 0 and #lid_faces > 0 then
-    for i = 1, #lid_faces do
-      bottom_faces[#bottom_faces + 1] = lid_faces[i]
+  -- Parts cut from other stock than the material - a Grooved bottom / lid thinner
+  -- than the material, dividers of another thickness - go on sheets of their own,
+  -- set to that stock's thickness. Parts of the same thickness share: bottom and
+  -- lid ("Bottom + Lid Panel <t>"), and either with the dividers ("Bottom Panel +
+  -- Dividers (<t>)"). Groups without dividers keep their one sheet (anything that
+  -- doesn't fit overhangs it) and their old names; groups with dividers get as many
+  -- sheets as they need ("... (<t>)", then "-2", "-3" ...), or one with "Fit to
+  -- single sheet".               -- by Claude 10/26/2026, groups by Claude 11/29/2026
+  local stock_groups = {}
+  local function AddToStockGroup(group_faces, thickness, label, is_dividers)
+    if #group_faces == 0 then
+      return
     end
-    lid_faces = {}
-    bottom_sheet_format = "Bottom + Lid Panel %g"
-  end
-
-  if #bottom_faces > 0 then
-    if #faces == 0 then
-      required_sheets = 0  -- only the bottom is being made: it gets the only sheet
-    end
-    bottom_faces = ArrangeContours(bottom_faces, part_gap, job.XLength, job.YLength, clampingMargin, options.partLayout)
-    local bottom_sheet_num = required_sheets + 1
-    local bottom_sheet_name = string.format(bottom_sheet_format, options.bottomThickness)
-    if not SheetEnsureExists(job, base_sheet_id, bottom_sheet_name, 1) then
-      return nil
-    end
-    sheet_names[bottom_sheet_num] = bottom_sheet_name
-    for i = 1, #bottom_faces do
-      bottom_faces[i].sheet_number = bottom_sheet_num
-      faces[#faces + 1] = bottom_faces[i]
-    end
-    required_sheets = bottom_sheet_num
-  end
-
-  if #lid_faces > 0 then
-    if #faces == 0 then
-      required_sheets = 0  -- only the lid is being made: it gets the only sheet
-    end
-    lid_faces = ArrangeContours(lid_faces, part_gap, job.XLength, job.YLength, clampingMargin, options.partLayout)
-    local lid_sheet_num = required_sheets + 1
-    local lid_sheet_name = string.format("Lid Panel %g", options.lidThickness)
-    if not SheetEnsureExists(job, base_sheet_id, lid_sheet_name, 1) then
-      return nil
-    end
-    sheet_names[lid_sheet_num] = lid_sheet_name
-    for i = 1, #lid_faces do
-      lid_faces[i].sheet_number = lid_sheet_num
-      faces[#faces + 1] = lid_faces[i]
-    end
-    required_sheets = lid_sheet_num
-  end
-
-  -- Dividers on sheets of their own: as many as they need ("Dividers (<thickness>)",
-  -- then "-2", "-3" ...), shared by the dividers but no box parts. With "Fit to
-  -- single sheet" they get one sheet and any that don't fit overhang it, like the
-  -- box parts.                                             -- by Claude 11/27/2026
-  if #divider_faces > 0 then
-    if #faces == 0 then
-      required_sheets = 0  -- only dividers are being made: they get the only sheets
-    end
-    local divider_sheets = 1
-    if options.useSingleSheet then
-      divider_faces = ArrangeContours(divider_faces, part_gap, job.XLength, job.YLength, clampingMargin, options.partLayout)
-      for i = 1, #divider_faces do
-        divider_faces[i].sheet_number = 1
+    local group = nil
+    for g = 1, #stock_groups do
+      if math.abs(stock_groups[g].thickness - thickness) < 0.0001 then
+        group = stock_groups[g]
+        break
       end
-    else
-      divider_faces, divider_sheets = ArrangeContoursToSheets(divider_faces, part_gap, job.XLength, job.YLength, clampingMargin, options.partLayout)
     end
-    local divider_sheet_base = DividerSheetName(options)
-    for k = 1, divider_sheets do
-      if not SheetEnsureExists(job, base_sheet_id, divider_sheet_base, k) then
+    if group == nil then
+      group = { thickness = thickness, faces = {}, panel_labels = {}, has_dividers = false }
+      stock_groups[#stock_groups + 1] = group
+    end
+    for i = 1, #group_faces do
+      group.faces[#group.faces + 1] = group_faces[i]
+    end
+    if is_dividers then
+      group.has_dividers = true
+    else
+      group.panel_labels[#group.panel_labels + 1] = label
+    end
+  end
+  AddToStockGroup(bottom_faces, options.bottomThickness, "Bottom", false)
+  AddToStockGroup(lid_faces, options.lidThickness, "Lid", false)
+  AddToStockGroup(divider_faces, DividerThickness(options), "Dividers", true)
+
+  -- New sheets copy the active sheet: keep the material's width and height and
+  -- set the thickness with ResizeSheet.                         -- by Claude 11/29/2026
+  local sheet_width, sheet_height = job.XLength, job.YLength
+  for g = 1, #stock_groups do
+    local group = stock_groups[g]
+    -- "Bottom Panel", "Lid Panel", "Bottom + Lid Panel", then "+ Dividers"
+    local label = ""
+    if #group.panel_labels > 0 then
+      label = table.concat(group.panel_labels, " + ") .. " Panel"
+    end
+    if group.has_dividers then
+      if label == "" then
+        label = "Dividers"
+      else
+        label = label .. " + Dividers"
+      end
+    end
+
+    if #faces == 0 then
+      required_sheets = 0  -- only these parts are being made: they get the only sheets
+    end
+    local group_faces = group.faces
+    local group_sheets = 1
+    local sheet_base
+    if group.has_dividers and not options.useSingleSheet then
+      group_faces, group_sheets = ArrangeContoursToSheets(group_faces, part_gap, sheet_width, sheet_height, clampingMargin, options.partLayout)
+    else
+      group_faces = ArrangeContours(group_faces, part_gap, sheet_width, sheet_height, clampingMargin, options.partLayout)
+      for i = 1, #group_faces do
+        group_faces[i].sheet_number = 1
+      end
+    end
+    if group.has_dividers then
+      -- in brackets, so SheetNameForIndex numbers more sheets "-2", "-3" instead
+      -- of counting up the thickness at the end
+      sheet_base = string.format("%s (%g)", label, group.thickness)
+    else
+      sheet_base = string.format("%s %g", label, group.thickness)
+    end
+
+    for k = 1, group_sheets do
+      if not SheetEnsureExists(job, base_sheet_id, sheet_base, k) then
         return nil
       end
-      sheet_names[required_sheets + k] = SheetNameForIndex(divider_sheet_base, k)
+      sheet_names[required_sheets + k] = SheetNameForIndex(sheet_base, k)
+      SheetSetThickness(job, sheet_names[required_sheets + k], sheet_width, sheet_height, group.thickness)
     end
-    for i = 1, #divider_faces do
-      divider_faces[i].sheet_number = required_sheets + (divider_faces[i].sheet_number or 1)
-      faces[#faces + 1] = divider_faces[i]
+    for i = 1, #group_faces do
+      group_faces[i].sheet_number = required_sheets + (group_faces[i].sheet_number or 1)
+      faces[#faces + 1] = group_faces[i]
     end
-    required_sheets = required_sheets + divider_sheets
+    required_sheets = required_sheets + group_sheets
+  end
+  if #stock_groups > 0 then
+    -- Later sheets (the flip sheet) copy the active sheet: start them from the
+    -- material sheet again, not from a thinner one.            -- by Claude 11/29/2026
+    job.SheetManager.ActiveSheetId = base_sheet_id
   end
 
   if flip_face ~= nil then

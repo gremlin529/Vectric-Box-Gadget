@@ -2,6 +2,108 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-11-30 (divider grid)
+
+Branch `users/hardiagithub/collapsible-sections`, after `3cb46bd`.
+
+- **A row or column that doesn't fit is always reported**
+  Typing a size too big for the box can take another row / column to 0 or below, not only the last one. The page only checked the last one, so e.g. 12 typed into the last of two columns in a 9 wide box gave Column 1 -3.5 with no message. Every row and column is now checked (`dgBadSlot` / `dgFitMessage`): "Column 1 (from the left) comes to -3.5 - the columns don't fit in the inside width of 9. Make the other columns smaller.", the same for rows. The grid's size boxes also turn red now (`div.dgrid-lab input.invalid`): they aren't in a `.field-row`, so Lua's invalid flag on a Space box never showed. The last box, which Lua doesn't check, is flagged by the page (`dgFlagRest`). Checked in IE7 (mshta).
+
+- **Space Evenly with nothing locked fills the last box too**
+  With no size locked, Space Evenly set the Space boxes but left the last column's / row's box to the grid redraw, which skips that box while it has the focus (just typed in, or its lock just clicked). So with two columns it looked as if nothing happened. `dividerSpaceEvenlyButton` now writes the last box itself, as it already did with sizes locked. Checked in IE7 (mshta): 3 / 5.5 now becomes 4.25 / 4.25 with the last box focused.
+
+- **Divider grid at half size again**
+  The to-scale drawing is fitted into 440 x 300 px times `DGRID_SCALE` (0.5 = about 220 x 150 px), as before the size boxes moved out of it. It stays exactly to scale; the boxes beside it are pushed apart where columns or rows are narrower than a box.
+
+### 2026-11-29 (divider grid)
+
+Branch `users/hardiagithub/collapsible-sections`, after `0177c04`.
+
+- **Panel and divider sheets share by thickness**
+  A thinner Grooved bottom / lid and dividers of another thickness are now grouped by thickness in `LayoutFacesOnSheets`: parts of the same thickness share sheets, e.g. "Bottom Panel + Dividers (0.25)" or "Bottom + Lid Panel + Dividers (0.25)". Every such sheet gets its group's thickness. Groups without dividers keep their single sheet and old names ("Bottom Panel 0.25", "Lid Panel 0.125", "Bottom + Lid Panel 0.25"). Groups with dividers get as many sheets as they need, numbered "-2", "-3" ..., or one sheet with "Fit to single sheet". Each kind of part still has its own layers and cutout toolpath, so a shared sheet has one cutout per kind, all at the same depth.
+
+- **Divider sheets get the dividers' thickness** (trial confirmed in VCarve)
+  New sheets copy the active sheet, so the "Dividers (<thickness>)" sheets kept the material's thickness. Each one is now set to the divider thickness with `ResizeSheet` (new `SheetSetThickness` in SheetArrangement.xlua), keeping the material's width and height and without scaling the design. The material sheet is made active again afterwards, so the "Front Groove (flipped)" sheet that follows is copied from it rather than from a divider sheet.
+
+- **Divider grid exactly to scale**
+  The drawing has one scale for width and depth, fitted into about 400 x 300 px, and every column and row is as wide as its size - also a 10 mm compartment next to a 90 mm one. The size boxes are no longer part of the drawing: the column boxes sit in a strip above it, the row boxes in a strip to its left, each as close to the middle of its column / row as it can get. Where two would overlap (very narrow compartments) they are pushed apart, in order. This replaces the separate width / height scales and the 58 px / 24 px minimum sizes below.
+
+- **Divider grid to scale again at half size**
+  With `DGRID_SCALE = 0.5` every column came out narrower than its box and was clamped to the same 58 px, so typing a width changed nothing in the drawing. Now each direction gets its own scale when needed: the widths are stretched until the narrowest column fits its box (at most about 600 px across), the same for the rows (24 px, about 400 px). Within a direction the sizes stay in proportion.
+
+- **The grid follows typing**
+  Space boxes and the Rows / Columns boxes redraw the grid on every key, not only when the box is left. Rows / Columns only while the box holds a usable count; leaving it still checks it and sends it to Lua.
+
+- **Columns 1 (or 0) allowed with a single row: no dividers**
+  Rows 1 x Columns 1 no longer forces one of them back to 2. It makes no dividers - the same as unticking Dividers - while the box stays ticked and the counts, spaces and Direction are kept, so raising Rows or Columns again picks up where it was. In Lua a computed `DividersCreated(options)` (Dividers ticked and Rows or Columns over 1; `options.createDividers`) replaces `makeDividers` where dividers are counted and validated, instead of changing that logic. The Rows / Columns boxes now go to Lua (`dividerGridRows` / `dividerGridCols`, saved in the registry and Export / Import), so a 1 x 1 grid comes back as 1 x 1. Folded, the title reads "1x1, no dividers".
+
+- **Locks: tooltips, click to unlock, Space Evenly keeps them**
+  A locked size box's tooltip says it is fixed at the size entered, an unlocked one's that it is worked out from the other sizes (Lua's error message still takes over a box with a problem). A click on the lock unlocks the box: it keeps its value but may be resized again when the space is needed; the pointer turns into a hand over the lock (`dgBoxClick`, `dgOverLock` - measured as a share of the box width, so it holds at any Zoom Level). The Space Evenly buttons now share the space the locked boxes leave among the unlocked ones and keep the locked sizes exactly (`dividerSpaceEvenlyButton`); a new Rows / Columns count, box size or divider thickness still spreads them all evenly and unlocks everything.
+
+- **Locked size boxes show a lock**
+  A row / column size that was typed (locked) now shows a small lock icon at the right of its box (`Images/lock.png`, a background image on the input - normal flow, so the Zoom Level scales it), with room kept for it so the number never runs under it; the box stays the same size. The light blue stays; the dark-mode navy background is gone, as it left the black number unreadable. The caption under the grid now says "locked (lock icon)" instead of "fixed (bold)".
+
+- **Enter no longer OKs the dialog** (trial, to be tested in VCarve)
+  VCarve presses the default button (`ButtonOK`) on Enter. In a text box or dropdown, Enter is now cancelled at keydown / keypress and works like Tab: the box is computed as before, then focus moves to the next visible text box / dropdown with its text selected. On a checkbox Enter does nothing; on a button (OK, Cancel, Space Evenly, ...) it still presses it. Whether VCarve's host lets the page cancel the key needs testing there. To undo, delete the "Enter doesn't OK the dialog" block (`onEnterKeyDown` / `onEnterKeyUp`).
+
+- **Divider Space boxes: only typing fixes a size**
+  Tab, Shift, the arrows etc. released in a Space box (e.g. the box just tabbed into) marked it as a typed, fixed (bold) size; they are now ignored (`isNonTypingKey`). The calculator's Enter only counts as a change when the value differs from what the box held when it got focus, so Enter in an untouched box doesn't fix it either.
+
+- **No remaining-space text under the divider grid**
+  "Space behind divider N ..." / "Space after along divider N ..." and Spacing mode's "N dividers, gaps of ..." are gone - the last row / column box and the grid show that. The two lines under the grid now only appear for a message: Lua's divider errors, "The dividers don't fit", no divider fitting the minimum gap, or the 50-divider cap; empty, they take no room (`setDividerInfo`, `divider-info-empty`) - the section is 32 px shorter.
+
+- **Box size change re-spaces the dividers**
+  Changing Width spreads the columns evenly again, Depth the rows (each only with dividers in that direction, Count mode - Spacing mode follows the size anyway); fixed (bold) sizes are freed, as with Space Evenly (`onBoxSizeChanged`). Performance check of the live (per key) grid handlers in the IE engine: a key in a Space box costs 2-2.5 ms up to 15 x 15, a key in Rows / Columns 4.5-15 ms (rebuilding the grid's shape) - neither asks Lua or redraws the iso view, which still wait for the box to be left.
+
+- **Grooved lid / bottom: yellow where a value means extra work**
+  A new yellow "notice" state (below the orange warning and the red error, which still win). Groove width less than the lid / bottom thickness turns the Groove width yellow, its tooltip giving the rabbet that will be milled ("Groove width (0.375) is less than the lid thickness (0.5): a rabbet 0.125 deep is milled ..."). A lid / bottom thickness less than the material turns the Thickness yellow - the panel goes on a sheet of its own and needs stock that thick. Worked out on the page (`updateGroovedPanelNotices`), with the same rabbet rule as `CreateFaces.xlua`.
+
+- **Size boxes: the number set in from the left edge**
+  4 px of padding inside the row and column boxes beside the grid (they had IE's 1 px), 3 px narrower so they stay the same size overall.
+
+- **Fixed sizes, every size typeable**
+  The last row and column have a box too instead of a read-only number. A typed size stays fixed (bold, light blue); the difference goes to a free row / column - the nearest, else the one fixed longest ago, which is then free again. Emptying a box frees it: it takes what the others leave. Only the Space boxes go to Lua - the last size follows from them. Space Evenly or a new count frees them all. Count mode only; the fixes last while the dialog is open.
+
+### 2026-11-28 (collapsible sections)
+
+Branch `users/hardiagithub/collapsible-sections`, after `3dbbc75`.
+
+- **Foldable dialog sections** (`046b311`)
+  A click on a blue section title folds its card away; the arrow shows which way and the folded sections are remembered (`CollapsedSections`). A folded section's title turns red while its card holds an invalid field.
+
+- **Divider grid: Rows controls styled like Columns**
+  The Rows Count dropdown, box and Space Evenly button had no `field-row` styling, so IE7 drew them in its default font - far too big when zoomed, pushing the Columns row (and its Space Evenly button) off to the right.
+
+- **Re-spacing follows the count and the thickness**
+  Changing Rows or Columns spreads that axis evenly whenever the count really changes, not only on the box's change event (which IE can lose when a slow redraw hands focus back while typing). Changing the divider Thickness spreads both axes evenly again (Count mode). Hand-edited and imported spaces are kept.
+
+- **Faster divider grid and preview**
+  The grid table is only rebuilt (as one HTML string) when its shape changes; a space, width, depth or thickness change resizes it in place - a Space edit went from ~30 ms to ~1 ms at 7x7 (IE engine). The VML batching keeps a coarse spatial index per batch - same batches, about half the time; edge strips skip the convexity check.
+
+- **Tools section in an error state without a tool**
+  With no cutting tool (unless No toolpath is ticked), or no Roundover tool while its row is shown - the same rule as OK - the Tools title turns red and the missing tool's name red and bold.
+
+- **Folded Tools title shows the cutting tool** (trial)
+  While folded: "TOOLS - Cutting: <tool>", or "No cutting tool selected" / "No toolpath (vectors only)".
+
+- **Isometric view: grooved along dividers set into Front / Back**
+  Their tops now run on into the grooves by the tongue, Back's groove strip is drawn under them, the rim notches show only the gap beyond the tongue, and at rim level their tops are laid over the rims in one piece, so they pass cleanly over the crossings - the same treatment the across dividers already had in Left / Right.
+
+- **Isometric view: divider gap numbers removed**
+  The red Space numbers are gone; the grid in Divider Options shows every space.
+
+- **"Single section" option (footer, default on)**
+  With it ticked, only one of the right-hand sections (Faces To Machine and below) is open at a time: opening one by its title folds the others, and so does a section coming into view (ticking Dividers, picking a grooved lid / bottom or Open Chamfer). Ticking it keeps the topmost open section; at startup the saved layout is trimmed the same way. Saved in the registry (`SingleSection`, `options.single_section`); footer group widened to 604 px.
+
+- **Lid Type and Bottom Type fold, with their options**
+  Their titles fold like the other sections, taking their option sections with them (Open Chamfer / Grooved Lid under Lid Type, Grooved Bottom under Bottom Type) - those no longer fold on their own. Folded, the title shows the type ("LID TYPE - Grooved"), and turns red while a hidden option field is invalid. With Single section on they count as one section each: picking a type that brings its options opens the group and folds the others. Folded section titles now keep the 10 px gap their card had, so folded bars are evenly spaced.
+
+- **Folded Divider Options shows the layout**
+  While folded the title reads e.g. "DIVIDER OPTIONS - 6x1": the compartments as rows x columns (front to back x left to right) as they will be made - in Spacing mode the count that fits (`dividerHeaderText`).
+
+- **Divider grid drawn at half size** (trial)
+  `DGRID_SCALE = 0.5` in the dialog; set it back to 1 for full size. Columns stay at least as wide as their Space box.
+
 ### 2026-11-28
 
 Branch `users/hardiagithub/dividers-test`, based on `users/gremlin/Dividers` (`c5f2366`).
