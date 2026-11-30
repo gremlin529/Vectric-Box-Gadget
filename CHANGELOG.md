@@ -2,6 +2,13 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-11-30 (divider grid)
+
+Branch `users/hardiagithub/collapsible-sections`, after `3cb46bd`.
+
+- **Divider grid at half size again**
+  The to-scale drawing is fitted into 440 x 300 px times `DGRID_SCALE` (0.5 = about 220 x 150 px), as before the size boxes moved out of it. It stays exactly to scale; the boxes beside it are pushed apart where columns or rows are narrower than a box.
+
 ### 2026-11-29 (divider grid)
 
 Branch `users/hardiagithub/collapsible-sections`, after `0177c04`.

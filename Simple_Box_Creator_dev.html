@@ -2024,7 +2024,7 @@
   var DGRID_SCALE = 0.5;
   // The drawing is fitted into this size, exactly to scale (since 11/29/2026; the
   // size boxes sit beside it, not in it).               -- by Claude 11/29/2026 (hardi)
-  var DGRID_MAX_W = 400, DGRID_MAX_H = 300;
+  var DGRID_MAX_W = 440, DGRID_MAX_H = 300;   // full size; times DGRID_SCALE (0.5 = about 220 x 150 px) -- by Claude 11/30/2026 (hardi)
   // lastRows / lastCols: the Rows / Columns the spaces were last laid out for
   // (null until known), so a change is caught however it arrives. struct: the
   // grid's current shape - only a new one rebuilds the table. -- by Claude 11/28/2026
@@ -2395,7 +2395,7 @@
     // apart, and a short pointer shows which column / row a box belongs to only
     // by its position. Floats and normal flow only (IE7 zoom).
     //                                                     -- by Claude 11/29/2026 (hardi)
-    var s = Math.min(DGRID_MAX_W / W, DGRID_MAX_H / D);
+    var s = Math.min(DGRID_MAX_W / W, DGRID_MAX_H / D) * DGRID_SCALE;   // half size again (gremlin, 11/29/2026) -- by Claude 11/30/2026 (hardi)
     var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t;
     if (sig === g_dgrid.sig) { return; }
     g_dgrid.sig = sig;
