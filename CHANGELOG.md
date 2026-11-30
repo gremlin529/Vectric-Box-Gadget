@@ -6,6 +6,12 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/hardiagithub/collapsible-sections`, after `0177c04`.
 
+- **Panel and divider sheets share by thickness**
+  A thinner Grooved bottom / lid and dividers of another thickness are now grouped by thickness in `LayoutFacesOnSheets`: parts of the same thickness share sheets, e.g. "Bottom Panel + Dividers (0.25)" or "Bottom + Lid Panel + Dividers (0.25)". Every such sheet gets its group's thickness. Groups without dividers keep their single sheet and old names ("Bottom Panel 0.25", "Lid Panel 0.125", "Bottom + Lid Panel 0.25"). Groups with dividers get as many sheets as they need, numbered "-2", "-3" ..., or one sheet with "Fit to single sheet". Each kind of part still has its own layers and cutout toolpath, so a shared sheet has one cutout per kind, all at the same depth.
+
+- **Divider sheets get the dividers' thickness** (trial confirmed in VCarve)
+  New sheets copy the active sheet, so the "Dividers (<thickness>)" sheets kept the material's thickness. Each one is now set to the divider thickness with `ResizeSheet` (new `SheetSetThickness` in SheetArrangement.xlua), keeping the material's width and height and without scaling the design. The material sheet is made active again afterwards, so the "Front Groove (flipped)" sheet that follows is copied from it rather than from a divider sheet.
+
 - **Divider grid exactly to scale**
   The drawing has one scale for width and depth, fitted into about 400 x 300 px, and every column and row is as wide as its size - also a 10 mm compartment next to a 90 mm one. The size boxes are no longer part of the drawing: the column boxes sit in a strip above it, the row boxes in a strip to its left, each as close to the middle of its column / row as it can get. Where two would overlap (very narrow compartments) they are pushed apart, in order. This replaces the separate width / height scales and the 58 px / 24 px minimum sizes below.
 

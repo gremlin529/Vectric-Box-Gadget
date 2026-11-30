@@ -684,12 +684,6 @@ function SplitOffDividerFaces(faces, options)
   return rest, dividers
 end
 
--- Name of the dividers' (first) sheet. In brackets, so SheetNameForIndex numbers
--- any more as "-2", "-3" instead of counting up the thickness at the end.
-function DividerSheetName(options)
-  return string.format("Dividers (%g)", DividerThickness(options))
-end
-
 -- Cutout depth / name for the dividers on their own sheets: their own thickness.
 function DividerCutoutName(options)
   return string.format("Cut Out Dividers (%g)", DividerThickness(options))
