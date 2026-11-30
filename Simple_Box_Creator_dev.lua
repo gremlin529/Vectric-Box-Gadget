@@ -55,6 +55,7 @@ G_width = 1240
 G_height = 940                                               
 G_htmlFile = "Simple_Box_Creator_" .. G_version .. ".html"       
 G_fingerSideLayerName = "Finger Roundover"
+G_fingerStepLayerName = "Finger Steps"            -- stepped finger relief with the cutting bit -- by Claude 11/29/2026
 G_boxLayerName = "Box"
 G_labelsLayerName = "Labels"
 G_cutoutLayerName = "CutOut"
@@ -82,7 +83,8 @@ local documentOptionFields = {
   "lidGripOverhang", "lidGripWidth", "lidGripRadius", "end1Height", "end2Height",
   "end1ChamferAngle", "end2ChamferAngle", "label_faces", "no_toolpath",
   "create_dogbones", "useSingleSheet", "roundover_cut_depth",
-  "create_tabs_for_missing_faces"
+  "create_tabs_for_missing_faces",
+  "fingerStepOver", "fingerStepDepth"   -- stepped finger relief -- by Claude 11/29/2026
   -- the divider options are appended in main(), once Dividers.xlua is loaded -- by Claude 11/26/2026
 }
 
@@ -158,6 +160,7 @@ function main(script_path)
     lidHoleShape = { Round = 1, Rectangle = 2 },
     lidGripShape = { Square = 1, Rounded = 2, Arc = 3 },
     partLayout = { Auto = 1, Normal = 2, Rotated = 3 },
+    fingerRelief = FingerReliefCodes,   -- Roundover Bit / Stepped Cuts (DisplayDialog.xlua) -- by Claude 11/29/2026
     ZoomLevel = { Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
       ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 },
     dividerJoint = DividerJointCodes,  -- Dividers.xlua -- by Claude 11/26/2026
@@ -253,6 +256,12 @@ function main(script_path)
   options.useSingleSheet = false --- if true, pack everything onto one sheet and let non-fitting pieces overhang instead of creating new sheets
   options.partLayout = "Auto"    --- "Auto" picks whichever orientation fits each part best, "Normal" never rotates parts, "Rotated" always rotates every part 90 degrees
   options.roundover_cut_depth = 0.125      --- cut depth for the finger roundover tool (box joints, no dogbones only)
+  -- No dogbones: how the finger edges are relieved to fit the round notch corners. -- by Claude 11/29/2026
+  --   "Roundover Bit" = roundover bit along the finger sides (as before)
+  --   "Stepped Cuts"  = the cutting bit, several passes stepping in and up (ComputeFingerStepPasses)
+  options.fingerRelief = "Roundover Bit"
+  options.fingerStepOver = 10              --- stepped cuts: largest sideways step, % of the cutting bit diameter
+  options.fingerStepDepth = 0.15 / 25.4    --- stepped cuts: largest depth change between passes (0.15mm)
 
   options.ZoomLevel = "Auto"
   options.dark_mode     = true        --- default to dark mode on
@@ -319,6 +328,7 @@ function main(script_path)
     options.clampingMargin = Truncate(options.clampingMargin * multiplier, 2)
     options.partSpacing = Truncate(options.partSpacing * multiplier, 2)
     options.roundover_cut_depth = Truncate(options.roundover_cut_depth * multiplier, 2)
+    options.fingerStepDepth = Truncate(options.fingerStepDepth * multiplier, 4)   -- tiny, keep 4 places -- by Claude 11/29/2026
     options.bottomGrooveOffset = Truncate(options.bottomGrooveOffset * multiplier, 2)
     options.bottomGrooveOffsetInput = Truncate(options.bottomGrooveOffsetInput * multiplier, 2)  -- by Claude 10/15/2026
     options.bottomGrooveDepth = Truncate(options.bottomGrooveDepth * multiplier, 2)
@@ -845,6 +855,18 @@ end
 function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
   local offset_radius = 0.5 * converted_tool_diameter - options.allowance
 
+  -- Stepped finger relief passes, the same for every sheet. Steps under 2% of
+  -- the bit are widened and passes under 1% deep dropped (below wood tolerance).
+  --                                                         -- by Claude 11/29/2026
+  local finger_step_passes = {}
+  if not options.create_dogbones and not options.dovetailJoint and options.fingerRelief == "Stepped Cuts" then
+    finger_step_passes = ComputeFingerStepPasses(
+      0.5 * converted_tool_diameter, options.allowance,
+      converted_tool_diameter * options.fingerStepOver / 100, options.fingerStepDepth,
+      math.min(converted_tool_diameter * options.fingerStepOver / 100, 0.02 * converted_tool_diameter),
+      0.01 * converted_tool_diameter)
+  end
+
   -- Grooved bottom thinner than the material: it has to be cut from separate stock,
   -- so its vectors go on their own layers with their own (shallower) cutout toolpath
   -- (and LayoutFacesOnSheets already put it on its own sheet).
@@ -969,7 +991,17 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         AddCadListToJob(job, GetAllProfileCadContours(flip_faces), G_flipOutlineLayerName)
       end
 
-      if not options.create_dogbones and not options.dovetailJoint then
+      if not options.create_dogbones and not options.dovetailJoint and options.fingerRelief == "Stepped Cuts" then
+        -- Stepped finger relief: the cutting bit steps along each finger side
+        -- instead of a roundover bit (ComputeFingerStepPasses).  -- by Claude 11/29/2026
+        if #finger_step_passes > 0 then
+          local step_objects = AddFingerStepVectors(job, sheet_faces, finger_step_passes,
+            0.5 * converted_tool_diameter, G_fingerStepLayerName)
+          if not options.no_toolpath and jointsOnSheet[FaceJointType.Fingers] then
+            CreateFingerStepToolpaths(job, options.tool, finger_step_passes, step_objects)
+          end
+        end
+      elseif not options.create_dogbones and not options.dovetailJoint then
         local finger_side_objects = {}
         for i = 1, #fingerSideContours do
           finger_side_objects[#finger_side_objects + 1] =

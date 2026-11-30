@@ -14,6 +14,10 @@ local G_decimalPlaces = 3  --- Number of decimal places to show in the UI for jo
 local G_dialogOptions
 local G_settingsImportCounter = 0
 
+-- No dogbones: "Finger corners" dropdown value <-> number for document variables
+-- and settings files (option texts in the HTML must match).  -- by Claude 11/29/2026
+FingerReliefCodes = { ["Roundover Bit"] = 1, ["Stepped Cuts"] = 2 }
+
 -- The live checks write ~50 hidden message fields (Invalid*/Warn*) on every
 -- change, nearly always with the same text as before (usually ""), and each
 -- write is a call across into the dialog's page. Remember what each one last
@@ -1429,6 +1433,10 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddToolPicker("RoundoverToolChooseButton", "RoundoverToolNameField", options.roundover_default_toolid)
   dialog:AddToolPickerValidToolType("RoundoverToolChooseButton", Tool.FORM_TOOL)
   dialog:AddDoubleField("RoundoverCutDepthField", options.roundover_cut_depth)
+  -- Finger corners (no dogbones): roundover bit or stepped cuts with the cutting bit  -- by Claude 11/29/2026
+  dialog:AddDropDownList("FingerReliefSelect", options.fingerRelief)
+  dialog:AddDoubleField("FingerStepOverField", options.fingerStepOver)
+  dialog:AddDoubleField("FingerStepDepthField", options.fingerStepDepth)
 
 -- Tab Type: 1 = Finger Joint, 2 = Dovetail Joint
   local tab_default_index
@@ -1612,6 +1620,20 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
 
     -- Roundover tool + cut depth are only required for box joints with no dogbones (mirrors HTML/JS visibility)
     local roundover_needed = (not options.no_toolpath) and (not options.dovetailJoint) and (not options.create_dogbones)
+    -- Stepped cuts use the cutting bit, no roundover tool; their step sizes are
+    -- checked even with No toolpath since they also shape the vectors.  -- by Claude 11/29/2026
+    local stepped = (not options.dovetailJoint) and (not options.create_dogbones) and options.fingerRelief == "Stepped Cuts"
+    if stepped then
+      roundover_needed = false
+      if type(options.fingerStepOver) ~= "number" or options.fingerStepOver <= 0 or options.fingerStepOver > 50 then
+        DisplayMessageBox("Finger corners, Stepped Cuts: Step Over must be more than 0 and at most 50% of the cutting bit diameter.")
+        return false
+      end
+      if type(options.fingerStepDepth) ~= "number" or options.fingerStepDepth <= 0 then
+        DisplayMessageBox("Finger corners, Stepped Cuts: Depth Step must be greater than 0.")
+        return false
+      end
+    end
     if roundover_needed then
       if not Tool_ok(options.roundover_tool) then
         DisplayMessageBox("No roundover tool selected or tool diameter is invalid.\n\nClick 'Select Roundover Tool' and pick a valid tool.")
@@ -1842,6 +1864,9 @@ function ReadOptionsFromDialog(dialog, options, sideDoveTail, bottomDoveTail, li
   -- Roundover tool + cut depth
   options.roundover_tool = dialog:GetTool("RoundoverToolChooseButton")
   options.roundover_cut_depth = dialog:GetDoubleField("RoundoverCutDepthField")
+  options.fingerRelief = dialog:GetDropDownListValue("FingerReliefSelect")   -- by Claude 11/29/2026
+  options.fingerStepOver = dialog:GetDoubleField("FingerStepOverField")
+  options.fingerStepDepth = dialog:GetDoubleField("FingerStepDepthField")
 
   ------------------------------------------------------------------
   -- NEW: clamp Joint Width (SideTabWidthField) to
@@ -1975,6 +2000,9 @@ function SaveDefaultsToRegistry(options, justwindowinfo)
   registry:SetString("PartLayout", options.partLayout)
 
   registry:SetDouble("RoundoverCutDepth", options.roundover_cut_depth)
+  registry:SetString("FingerRelief", options.fingerRelief)            -- by Claude 11/29/2026
+  registry:SetDouble("FingerStepOver", options.fingerStepOver)
+  registry:SetDouble("FingerStepDepth", options.fingerStepDepth)
   if options.roundover_tool ~= nil then
     options.roundover_tool.ToolDBId:SaveDefaults("BoxCreator_"..G_version, "Roundover")
   end
@@ -2083,6 +2111,10 @@ function LoadDefaultsFromRegistry(options, sideDoveTail, bottomDoveTail, lidDove
   options.default_toolid = ToolDBId("BoxCreator_"..G_version, "")
 
   options.roundover_cut_depth = registry:GetDouble("RoundoverCutDepth", options.roundover_cut_depth)
+  options.fingerRelief = registry:GetString("FingerRelief", options.fingerRelief)          -- by Claude 11/29/2026
+  if FingerReliefCodes[options.fingerRelief] == nil then options.fingerRelief = "Roundover Bit" end
+  options.fingerStepOver = registry:GetDouble("FingerStepOver", options.fingerStepOver)
+  options.fingerStepDepth = registry:GetDouble("FingerStepDepth", options.fingerStepDepth)
   options.roundover_default_toolid = ToolDBId("BoxCreator_"..G_version, "Roundover")
 
   options.dark_mode     = registry:GetBool("DarkMode", true)     -- default ON
@@ -2147,7 +2179,8 @@ function OnLuaButton_ExportSettings(dialog)
     "lidHoleLength", "lidHoleThrough", "lidHoleDepth", "lidHoleDistance", "lidHoleRadius",
     "lidGripOverhang", "lidGripWidth", "lidGripRadius", "end1Height", "end2Height",
     "end1ChamferAngle", "end2ChamferAngle", "label_faces", "no_toolpath", "create_dogbones",
-    "useSingleSheet", "roundover_cut_depth", "create_tabs_for_missing_faces"
+    "useSingleSheet", "roundover_cut_depth", "create_tabs_for_missing_faces",
+    "fingerStepOver", "fingerStepDepth"   -- by Claude 11/29/2026
   }
   for _, name in ipairs(DividerDocumentFieldNames()) do   -- Dividers.xlua -- by Claude 11/26/2026
     numeric_fields[#numeric_fields + 1] = name
@@ -2167,6 +2200,7 @@ function OnLuaButton_ExportSettings(dialog)
     lidHoleShape = { Round = 1, Rectangle = 2 },
     lidGripShape = { Square = 1, Rounded = 2, Arc = 3 },
     partLayout = { Auto = 1, Normal = 2, Rotated = 3 },
+    fingerRelief = FingerReliefCodes,   -- by Claude 11/29/2026
     ZoomLevel = { Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
       ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 },
     dividerJoint = DividerJointCodes,  -- Dividers.xlua -- by Claude 11/26/2026
@@ -2265,7 +2299,7 @@ function OnLuaButton_ImportSettings(dialog)
     local factor = G_dialogOptions.InMM and 25.4 or (1 / 25.4)
     for _, name in ipairs({
       "width", "height", "depth", "sideOrAllTabWidth", "bottomTabWidth", "lidTabWidth",
-      "allowance", "partSpacing", "clampingMargin", "roundover_cut_depth",
+      "allowance", "partSpacing", "clampingMargin", "roundover_cut_depth", "fingerStepDepth",
       "bottomGrooveOffsetInput", "bottomGrooveDepth", "bottomGrooveWidth", "bottomGrooveClearance",
       "bottomRabbetDepthCorrection", "bottomThickness", "lidThickness", "lidGrooveWidth",
       "lidGrooveDepth", "lidGrooveClearance", "lidRabbetDepthCorrection", "lidHoleSize",
@@ -2296,7 +2330,8 @@ function OnLuaButton_ImportSettings(dialog)
     lidGripWidth = "LidGripWidthField", lidGripRadius = "LidGripRadiusField",
     end1Height = "End1HeightField", end2Height = "End2HeightField",
     end1ChamferAngle = "End1ChamferAngleField", end2ChamferAngle = "End2ChamferAngleField",
-    roundover_cut_depth = "RoundoverCutDepthField"
+    roundover_cut_depth = "RoundoverCutDepthField",
+    fingerStepOver = "FingerStepOverField", fingerStepDepth = "FingerStepDepthField"   -- by Claude 11/29/2026
   }
   for name, field_id in pairs(double_fields) do
     if values[name] ~= nil then dialog:UpdateDoubleField(field_id, values[name]) end
@@ -2348,6 +2383,7 @@ function OnLuaButton_ImportSettings(dialog)
   update_enum("lidHoleShape", "LidHoleShape", invert({ Round = 1, Rectangle = 2 }))
   update_enum("lidGripShape", "LidGripShape", invert({ Square = 1, Rounded = 2, Arc = 3 }))
   update_enum("partLayout", "PartLayoutSelect", invert({ Auto = 1, Normal = 2, Rotated = 3 }))
+  update_enum("fingerRelief", "FingerReliefSelect", invert(FingerReliefCodes))   -- by Claude 11/29/2026
   update_enum("ZoomLevel", "ZoomLevel", invert({ Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
     ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 }))
 

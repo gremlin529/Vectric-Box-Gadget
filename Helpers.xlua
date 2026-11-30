@@ -667,6 +667,203 @@ function CreateFingerSideToolpath(fingerSideLayerName, roundover_tool, job, roun
 end
 
 
+--[[  ---------------- ComputeFingerStepPasses ----------------
+| Stepped finger relief: instead of a roundover bit, the cutting bit itself
+| takes a series of profile passes along each finger side, each one stepped
+| further into the finger and shallower, so together they leave a staircase
+| that stays clear of the round inside corner (radius = bit radius) the same
+| bit leaves in the mating notch.
+|
+| Cross-section across a finger side, x into the finger from its side face,
+| z down from the top face. The mating notch is cut with its walls `allowance`
+| further out, so its corner fillet is a circle of radius R centred at
+| (c, c), c = R - allowance. Finger material outside that circle has to go:
+|     z(x) = c - sqrt(R^2 - (c - x)^2)     for 0 <= x <= x_end
+|     x_end = c - sqrt(R^2 - c^2)           (where it meets the top face)
+| With allowance 0 that's the plain quarter round of radius R.
+|
+| Each pass covers [x_prev, x_next]: the bit's edge at x_next, cut to the
+| depth the curve has at x_prev (the deepest point of that strip), so the
+| staircase is always on the safe side of the curve. A step is no wider than
+| step_over and no deeper than depth_step, so it's fine where the curve is
+| steep (near the side face) and wide where it's flat. Steps narrower than
+| min_width are widened (the curve is nearly vertical there anyway) and
+| passes shallower than min_depth are dropped.
+|
+| Returns { {edge = x_next, depth = z}, ... } deepest first, or {} when the
+| allowance alone already clears the fillet.            -- by Claude 11/29/2026
+]]
+function ComputeFingerStepPasses(bit_radius, allowance, step_over, depth_step, min_width, min_depth)
+  local R = bit_radius
+  local c = math.min(R, R - allowance)
+  local passes = {}
+  if R <= 0 or c <= 0 or step_over <= 0 or depth_step <= 0 then
+    return passes
+  end
+  local x_end = c - math.sqrt(math.max(0, R*R - c*c))
+  if x_end <= 0 then
+    return passes
+  end
+  local function depth_at(x)
+    local t = c - x
+    return math.max(0, c - math.sqrt(math.max(0, R*R - t*t)))
+  end
+  local function x_at_depth(d)
+    local t = c - d
+    return c - math.sqrt(math.max(0, R*R - t*t))
+  end
+  local x = 0
+  local guard = 0
+  while x < x_end - 1e-9 and guard < 500 do
+    guard = guard + 1
+    local d = depth_at(x)
+    local nx = math.min(x_end, x + step_over, x_at_depth(math.max(0, d - depth_step)))
+    if nx - x < min_width then
+      nx = math.min(x_end, x + min_width)
+    end
+    if d >= min_depth then
+      passes[#passes + 1] = { edge = nx, depth = d }
+    end
+    x = nx
+  end
+  return passes
+end
+
+-- Corner points of a face outline, for PointInOutline (arcs as chords - the
+-- finger edges are all straight).                         -- by Claude 11/29/2026
+local function OutlinePoints(contour)
+  local pts = {}
+  local pos = contour:GetHeadPosition()
+  while pos ~= nil do
+    local span
+    span, pos = contour:GetNext(pos)
+    local p = span.StartPoint2D
+    pts[#pts + 1] = { x = p.x, y = p.y }
+  end
+  return pts
+end
+
+-- Even-odd ray cast: is (x, y) inside the polygon?        -- by Claude 11/29/2026
+local function PointInOutline(pts, x, y)
+  local inside = false
+  local n = #pts
+  local j = n
+  for i = 1, n do
+    local xi, yi = pts[i].x, pts[i].y
+    local xj, yj = pts[j].x, pts[j].y
+    if ((yi > y) ~= (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi) + xi) then
+      inside = not inside
+    end
+    j = i
+  end
+  return inside
+end
+
+--[[  ---------------- AddFingerStepVectors ----------------
+| One group of vectors per pass: every finger side line on this sheet moved
+| off the finger, into the gap next to it, so the bit's edge sits `edge` into
+| the finger, i.e. its centre is (bit_radius - edge) outside it.
+|
+| Which side is the finger can't be taken from how the line was drawn - the
+| edges are built in different directions (first try assumed it and put the
+| passes over the fingers). So it's tested: a point a little to each side of
+| the line's middle, against the face's own outline; the side inside the part
+| is the finger. A line where that isn't clear-cut is left out rather than
+| risk cutting into the part.
+| Returns the cad objects, one per pass, in pass order.   -- by Claude 11/29/2026
+]]
+function AddFingerStepVectors(job, faces, passes, bit_radius, layer_name)
+  -- each finger side once: start, end, unit normal pointing away from the finger
+  local sides = {}
+  for f = 1, #faces do
+    local face = faces[f]
+    if face.fingerSides ~= nil and face.contour ~= nil then
+      local pts = OutlinePoints(face.contour)
+      local pos = face.fingerSides:GetHeadPosition()
+      while pos ~= nil do
+        local ctr
+        ctr, pos = face.fingerSides:GetNext(pos)
+        local a = ctr.StartPoint2D
+        local b = ctr.EndPoint2D
+        local dx = b.x - a.x
+        local dy = b.y - a.y
+        local len = math.sqrt(dx*dx + dy*dy)
+        if len > 1e-9 then
+          local nx, ny = -dy/len, dx/len          -- left of a -> b
+          local eps = math.min(0.25*bit_radius, 0.25*len)
+          local mx, my = 0.5*(a.x + b.x), 0.5*(a.y + b.y)
+          local left_in = PointInOutline(pts, mx + eps*nx, my + eps*ny)
+          local right_in = PointInOutline(pts, mx - eps*nx, my - eps*ny)
+          if left_in ~= right_in then
+            if left_in then nx, ny = -nx, -ny end   -- finger on the left: go right
+            sides[#sides + 1] = { a = a, b = b, nx = nx, ny = ny }
+          end
+        end
+      end
+    end
+  end
+
+  local objects = {}
+  if #sides == 0 then
+    return objects
+  end
+  for p = 1, #passes do
+    local off = bit_radius - passes[p].edge
+    local group = ContourGroup(true)
+    for s = 1, #sides do
+      local sd = sides[s]
+      local ox, oy = sd.nx*off, sd.ny*off
+      group:AddTail(MakeLine(Point2D(sd.a.x + ox, sd.a.y + oy), Point2D(sd.b.x + ox, sd.b.y + oy)))
+    end
+    objects[p] = AddGroupToJob(job, group, layer_name)
+  end
+  return objects
+end
+
+--[[  ---------------- CreateFingerStepToolpaths ----------------
+| One profile (ON) toolpath per pass with the cutting bit, deepest first.
+| They have to run before the cutout (the cutout has no tabs), so the first
+| pass slots through what will be the neighbouring notch - that material is
+| coming out anyway.                                     -- by Claude 11/29/2026
+]]
+function CreateFingerStepToolpaths(job, tool, passes, step_objects)
+  if not Tool_ok(tool) then
+    DisplayMessageBox("Finger Step Toolpaths: Please select a valid tool before continuing.")
+    return false
+  end
+  local n = #passes
+  for p = 1, n do
+    if step_objects[p] ~= nil and SelectExactObjects(job, { step_objects[p] }) then
+      local profile_data = ProfileParameterData()
+      profile_data.CutDepth = passes[p].depth
+      profile_data.StartDepth = 0.0
+      profile_data.ProfileSide = ProfileParameterData.PROFILE_ON
+      profile_data.UseTabs = false
+
+      local ramping_data = RampingData()
+      ramping_data.DoRamping = false
+
+      local toolpath_manager = ToolpathManager()
+      local toolpath = toolpath_manager:CreateProfilingToolpath(
+        string.format("Finger Step %d of %d", p, n),
+        tool,
+        profile_data,
+        ramping_data,
+        LeadInOutData(),
+        ToolpathPosData(),
+        GeometrySelector(),
+        true,
+        true
+      )
+      if toolpath == nil then
+        DisplayMessageBox("Error creating finger step toolpath " .. p .. ".")
+        return false
+      end
+    end
+  end
+  return true
+end
+
 function CreateCutoutToolpath(tool, job, thickness, tab_length, layer_name, exact_objects, toolpath_name)
 
   if not Tool_ok(tool) then

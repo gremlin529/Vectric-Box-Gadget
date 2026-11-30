@@ -352,6 +352,23 @@ input.ToolPicker:hover {
   vertical-align: middle;
   font-size: 15px;
 }
+/* Finger Corners row and the Stepped Cuts fields: inline, normal flow
+   (IE7 zoom skips absolute positioning)                -- by Claude 11/29/2026 */
+.finger-relief-select {
+  margin-left: 8px;
+  vertical-align: middle;
+  font-size: 15px;
+}
+.finger-steps {
+  font-size: 15px;
+  color: #374151;
+}
+.finger-steps span {
+  vertical-align: middle;
+}
+.finger-step-label {
+  margin-left: 24px;
+}
 
 /* ── Joint type / Lid type panels ─────────────────────────────────── */
 .type-column {
@@ -662,6 +679,10 @@ body.dark-mode .tool-bar-right {
 body.dark-mode .cut-depth-label {
   color: #b0b8cc;
 }
+body.dark-mode .finger-steps {
+  color: #b0b8cc;
+}
+body.dark-mode .finger-relief-select,   /* by Claude 11/29/2026 */
 body.dark-mode .cut-depth-input {
   background-color: #1a1d24;
   border-color: #383d4a;

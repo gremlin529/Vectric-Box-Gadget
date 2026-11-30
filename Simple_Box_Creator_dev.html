@@ -348,7 +348,21 @@
         </div>
       </div>
 
-      <!-- Roundover tool picker (box joints without dogbones only) -->
+      <!-- Finger corners (box joints without dogbones only): a roundover bit, or
+           stepped cuts with the cutting bit itself. Option texts are read back by
+           Lua (FingerReliefCodes), keep them as they are. Normal flow only (IE7
+           zoom).                                              -- by Claude 11/29/2026 -->
+      <div class="tool-bar clearfix" id="showHideFingerRelief" style="display: none;">
+        <div class="tool-bar-left" title="Without dogbones the notches keep the round inside corners the bit leaves, so the finger edges that go into them have to be relieved. A roundover bit does it in one pass. Stepped Cuts does it with the cutting bit: several passes along each finger side, each one further in and shallower, staying outside the curve of the corner.">
+          <label for="FingerReliefSelect" class="cut-depth-label">Finger Corners</label>
+          <select id="FingerReliefSelect" class="finger-relief-select" onchange="updateRoundoverToolVisibility()">
+            <option value="Roundover Bit">Roundover Bit</option>
+            <option value="Stepped Cuts">Stepped Cuts</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Roundover tool picker (box joints without dogbones, Finger Corners = Roundover Bit) -->
       <div class="tool-bar clearfix" id="showHideRoundoverTool" style="display: none; margin-bottom: 0;">
         <div class="tool-bar-left">
           <input type="button" class="ToolPicker" name="RoundoverToolChooseButton" id="RoundoverToolChooseButton" value="Roundover" title="The tool used for rounding over the finger edges. It is recommended to use a tool with a radius half the diameter of the cutting bit."/>
@@ -357,6 +371,17 @@
         <div class="tool-bar-right">
           <label for="RoundoverCutDepthField" class="cut-depth-label">Cut Depth</label>
           <input title="Depth of cut for rounding over the finger edges (check with bit manufacturer but should be less than or equal to the roundover radius)" type="number" step="any" id="RoundoverCutDepthField" class="cut-depth-input calcfield" placeholder="Cut Depth"/>
+        </div>
+      </div>
+
+      <!-- Stepped cuts with the cutting bit (Finger Corners = Stepped Cuts) -- by Claude 11/29/2026 -->
+      <div class="tool-bar clearfix" id="showHideFingerSteps" style="display: none; margin-bottom: 0;">
+        <div class="tool-bar-left finger-steps">
+          <span title="Uses the Cutting tool above, one toolpath per step">Cutting bit passes</span>
+          <label for="FingerStepOverField" class="cut-depth-label finger-step-label" title="Largest sideways step between passes, as a percentage of the cutting bit diameter">Step Over %</label>
+          <input title="Largest sideways step between passes, as a percentage of the cutting bit diameter (10% tested with a 1/8in bit)" type="number" step="any" id="FingerStepOverField" class="cut-depth-input calcfield" placeholder="%"/>
+          <label for="FingerStepDepthField" class="cut-depth-label finger-step-label" title="Largest change in depth between one pass and the next">Depth Step</label>
+          <input title="Largest change in depth between one pass and the next (0.15mm tested with a 1/8in bit). Smaller steps fit closer but take more passes." type="number" step="any" id="FingerStepDepthField" class="cut-depth-input calcfield" placeholder="Depth"/>
         </div>
       </div>
 
@@ -5624,11 +5649,20 @@
     var boxRadio = document.getElementById("TabTypeRadio1");
     var dogbones = document.getElementById("CreateDogbones");
     var roundoverRow = document.getElementById("showHideRoundoverTool");
-    if (roundoverRow) {
-      var isBoxJoint = boxRadio && boxRadio.checked;
-      var noDogbones = !(dogbones && dogbones.checked);
-      roundoverRow.style.display = (isBoxJoint && noDogbones) ? "block" : "none";
-    }
+    // Finger Corners: roundover bit or stepped cuts, each its own row -- by Claude 11/29/2026
+    var reliefRow = document.getElementById("showHideFingerRelief");
+    var stepsRow = document.getElementById("showHideFingerSteps");
+    var reliefSel = document.getElementById("FingerReliefSelect");
+    var isBoxJoint = boxRadio && boxRadio.checked;
+    var noDogbones = !(dogbones && dogbones.checked);
+    var relieve = isBoxJoint && noDogbones;
+    var stepped = reliefSel && reliefSel.selectedIndex >= 0 &&
+                  reliefSel.options[reliefSel.selectedIndex].value === "Stepped Cuts";
+    if (reliefRow) { reliefRow.style.display = relieve ? "block" : "none"; }
+    if (roundoverRow) { roundoverRow.style.display = (relieve && !stepped) ? "block" : "none"; }
+    if (stepsRow) { stepsRow.style.display = (relieve && stepped) ? "block" : "none"; }
+    // the Roundover tool is only needed while its row shows -- by Claude 11/29/2026
+    if (typeof g_sections !== "undefined" && g_sections) { updateFoldedSectionFlags(); }
   }
 
   function onZoomLevelChanged(select) {
