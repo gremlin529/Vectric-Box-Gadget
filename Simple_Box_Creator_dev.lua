@@ -71,6 +71,11 @@ G_scriptPath = ""                               -- set in main(), the moulding t
 -- 0.5 = half a bit diameter shorter at the inside end; the outside end stays.
 -- Change freely (FingerSides.xlua, AddRails).                   -- by Claude 12/1/2026
 G_mouldingRailInsideTrim = 0.5
+-- Moulding finger edges (trial): true = the toolpaths the templates create get
+-- the cutting bit used for the rest of the box, swapped in before the
+-- recalculate; false = they keep the template's own bit (FingerSides.xlua).
+--                                                               -- by Claude 12/2/2026
+G_mouldingUseBoxTool = true
 
 local libraryModule
 
@@ -477,7 +482,7 @@ function main(script_path)
   -- recalculated (FingerSides.xlua).                            -- by Claude 12/1/2026
   if mouldingFingerSides and not options.no_toolpath then
     pcall(function() job:Refresh2DView() end)
-    CreateFingerSideMouldingToolpaths(job, G_scriptPath)
+    CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool)   -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026
   end
 
   SaveDefaultsToRegistry(options, false)

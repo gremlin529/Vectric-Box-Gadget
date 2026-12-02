@@ -275,16 +275,82 @@ function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
   return true
 end
 
+-- A toolpath's id as a string, for telling the template's new toolpaths from
+-- the ones there before.                                       -- by Claude 12/2/2026
+local function ToolpathKey(tp)
+  local ok, s = pcall(function() return luaUUID(tp.Id):AsString() end)
+  if ok and s then return s end
+  ok, s = pcall(function() return tostring(tp.Id) end)
+  if ok then return s end
+  return nil
+end
+
+-- Every toolpath in the job (all sheets).                      -- by Claude 12/2/2026
+local function AllToolpaths(tpm)
+  local list = {}
+  local pos = tpm:GetHeadPosition()
+  while pos ~= nil do
+    local tp
+    tp, pos = tpm:GetNext(pos)
+    list[#list + 1] = tp
+  end
+  return list
+end
+
+-- Stepover of a toolpath's bit as a fraction of its diameter (both are in the
+-- tool's own units), or nil when it can't be read.            -- by Claude 12/2/2026
+local function ToolpathStepoverFraction(tp)
+  local ok, frac = pcall(function()
+    local t = tp.Tool
+    if t.ToolDia > 0 and t.Stepover > 0 then return t.Stepover / t.ToolDia end
+    return nil
+  end)
+  if ok then return frac end
+  return nil
+end
+
+-- A new bit, a copy of `tool` (geometry, feeds, speeds, stepdown, tool number),
+-- with its stepover set to `fraction` of its diameter (or its own stepover when
+-- fraction is nil). `tool` itself is left alone.             -- by Claude 12/2/2026
+local function CopyToolWithStepover(tool, fraction)
+  local copy = Tool(tool.Name, tool.ToolType)
+  copy.InMM = tool.InMM
+  copy.ToolDia = tool.ToolDia
+  copy.RateUnits = tool.RateUnits
+  copy.FeedRate = tool.FeedRate
+  copy.PlungeRate = tool.PlungeRate
+  copy.SpindleSpeed = tool.SpindleSpeed
+  copy.Stepdown = tool.Stepdown
+  copy.ToolNumber = tool.ToolNumber
+  pcall(function() copy.Notes = tool.Notes end)
+  pcall(function() if tool.Tip_Radius > 0 then copy.Tip_Radius = tool.Tip_Radius end end)
+  if fraction then
+    copy.Stepover = fraction * tool.ToolDia
+  else
+    copy.Stepover = tool.Stepover
+  end
+  return copy
+end
+
 --[[  ---------------- CreateFingerSideMouldingToolpaths ----------------
 | Loads the OutsideIn / InsideOut moulding templates (they pick their rails and
-| profiles by layer name), then Recalculate All Toolpaths. Run once,
-| after every sheet's vectors are in; with several sheets VCarve asks whether
-| to apply the template to all of them. Returns false (after a message) when a
-| template is missing or doesn't load.                       -- by Claude 12/1/2026
+| profiles by layer name), swaps `box_tool` (the box's cutting bit) into the
+| toolpaths they create when G_mouldingUseBoxTool is on (trial, 12/2/2026), then
+| Recalculate All Toolpaths. Run once, after every sheet's vectors are in; with
+| several sheets VCarve asks whether to apply the template to all of them.
+| Returns false (after a message) when a template is missing or doesn't load,
+| or the bit couldn't be swapped.                              -- by Claude 12/1/2026
 ]]
-function CreateFingerSideMouldingToolpaths(job, script_path)
+function CreateFingerSideMouldingToolpaths(job, script_path, box_tool)
   local tpm = ToolpathManager()
   job.Selection:Clear()
+
+  -- the toolpaths already there, so the template's can be found afterwards -- by Claude 12/2/2026
+  local existing = {}
+  for _, tp in ipairs(AllToolpaths(tpm)) do
+    local key = ToolpathKey(tp)
+    if key then existing[key] = true end
+  end
 
   local problems = {}
   for _, name in ipairs(G_mouldingTemplates) do
@@ -292,6 +358,32 @@ function CreateFingerSideMouldingToolpaths(job, script_path)
     local ok, loaded = pcall(function() return tpm:LoadToolpathTemplate(path) end)
     if not ok or loaded == false then
       problems[#problems + 1] = "Could not load the moulding template " .. path
+    end
+  end
+
+  -- Trial (G_mouldingUseBoxTool, main file): the templates' toolpaths - every one
+  -- that wasn't there before loading, on every sheet - get the bit the rest of
+  -- the box is cut with instead of the template's own, before the recalculate.
+  -- The toolpath must be told it changed (ToolpathModified).  -- by Claude 12/2/2026
+  -- Each one gets its own copy of the box's bit, carrying the stepover of the
+  -- bit the template put in it - as a percentage of the diameter, so a 40%
+  -- stepover on the template's 1/8" stays 40% on the box's bit.
+  --                                                            -- by Claude 12/2/2026
+  if G_mouldingUseBoxTool and Tool_ok(box_tool) then
+    local failed = 0
+    for _, tp in ipairs(AllToolpaths(tpm)) do
+      local key = ToolpathKey(tp)
+      if key and not existing[key] then
+        local ok = pcall(function()
+          local bit = CopyToolWithStepover(box_tool, ToolpathStepoverFraction(tp))
+          tp:ReplaceTool(bit)
+          tpm:ToolpathModified(tp)
+        end)
+        if not ok then failed = failed + 1 end
+      end
+    end
+    if failed > 0 then
+      problems[#problems + 1] = "Could not change the bit in " .. failed .. " moulding toolpath(s) - they keep the template's bit."
     end
   end
 

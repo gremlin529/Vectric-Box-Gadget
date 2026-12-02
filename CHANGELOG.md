@@ -6,6 +6,9 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/gremlin/Moulding`.
 
+- **Moulding toolpaths cut with the box's bit** (trial, may be backed out)
+  The toolpaths the moulding templates create used the template's own bit (a 1/8" end mill). Before loading, the gadget records the ids of the toolpaths already in the job. Every toolpath that's new after both templates load, on every sheet, gets the cutting bit picked for the rest of the box (`ReplaceTool` + `ToolpathModified`), and then everything is recalculated. Each toolpath gets its own copy of that bit (`CopyToolWithStepover`), keeping the stepover of the bit the template put in as a percentage of the diameter (`ToolpathStepoverFraction`), e.g. 40% of 1/8" becomes 40% of the box's bit. If that stepover can't be read, the copy keeps the box bit's own. The box's bit itself isn't changed. A message lists any toolpath whose bit couldn't be changed. `G_mouldingUseBoxTool` in Simple_Box_Creator_dev.lua switches it off (false) to back it out.
+
 - **Finger dividers always get dogbones**
   Finger dividers (fingers through slots) followed the Dogbones setting. On Moulding or Roundover Bit, their slots had round corners, their own cutout wasn't dogboned, and their finger sides got roundover / moulding rails. Now, whatever the setting, the slots always get corner reliefs (`AddDividerSlotVectors`) and the divider cutouts always get the dogbone offset (`CreateBoxToolpaths`, new `IsFingerDividerFace` in Dividers.xlua). The dividers carry no finger sides, so nothing rounds them over. Grooved dividers still follow the setting. Everything else is unchanged.
 
