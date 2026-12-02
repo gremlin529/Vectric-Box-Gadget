@@ -470,7 +470,7 @@ function main(script_path)
     return false
   end
 
-  local _, mouldingFingerSides = CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
+  local _, mouldingSheets = CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
 
   SetSheet(job, base_sheet_name)
 
@@ -479,10 +479,12 @@ function main(script_path)
   -- not the last sheet added. Redraw first so the switch takes effect - the
   -- CaseWorks gadget found a template otherwise lands on the sheet shown before.
   -- The templates pick up every sheet's rails and profiles by layer name and are
-  -- recalculated (FingerSides.xlua).                            -- by Claude 12/1/2026
-  if mouldingFingerSides and not options.no_toolpath then
+  -- recalculated (FingerSides.xlua). Afterwards the toolpaths are checked against
+  -- the sheets that should have them: removed from others, a warning when one is
+  -- missing.                                                    -- by Claude 12/1/2026, 12/2/2026
+  if mouldingSheets and #mouldingSheets > 0 and not options.no_toolpath then
     pcall(function() job:Refresh2DView() end)
-    CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool)   -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026
+    CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool, mouldingSheets)   -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026
   end
 
   SaveDefaultsToRegistry(options, false)
@@ -870,7 +872,7 @@ end
 ]]
 function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
   local offset_radius = 0.5 * converted_tool_diameter - options.allowance
-  local mouldingFingerSides = false   -- any sheet got moulding rails for finger joints -- by Claude 12/1/2026
+  local mouldingSheets = {}   -- names of the sheets that got moulding rails for finger joints -- by Claude 12/1/2026, list 12/2/2026
 
   -- Grooved bottom thinner than the material: it has to be cut from separate stock,
   -- so its vectors go on their own layers with their own (shallower) cutout toolpath
@@ -1013,7 +1015,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         if UsesMouldingFingerEdges(options) then
           if AddFingerSideMouldingVectors(job, fingerSideContours, 0.5 * converted_tool_diameter)
               and jointsOnSheet[FaceJointType.Fingers] then
-            mouldingFingerSides = true
+            mouldingSheets[#mouldingSheets + 1] = sheet_name   -- by Claude 12/2/2026
           end
         else
           AddFingerSideRoundover(job, options, fingerSideContours,
@@ -1124,6 +1126,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
   end -- for sheet_num = 1, required_sheets do
 
   -- Moulding templates are loaded by main() once everything is made; this only
-  -- says whether any sheet got moulding rails.               -- by Claude 12/1/2026
-  return true, mouldingFingerSides
+  -- says which sheets got moulding rails (so the template's toolpaths can be
+  -- checked against them).                                   -- by Claude 12/1/2026, 12/2/2026
+  return true, mouldingSheets
 end

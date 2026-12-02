@@ -275,13 +275,40 @@ function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
   return true
 end
 
+-- An id (toolpath, sheet) as a string, so ids can be compared and used as table
+-- keys; nil when it can't be read.                             -- by Claude 12/2/2026
+local function IdKey(id)
+  if id == nil then return nil end
+  local ok, s = pcall(function() return luaUUID(id):AsString() end)
+  if ok and s then return s end
+  ok, s = pcall(function() return tostring(id) end)
+  if ok then return s end
+  return nil
+end
+
 -- A toolpath's id as a string, for telling the template's new toolpaths from
 -- the ones there before.                                       -- by Claude 12/2/2026
 local function ToolpathKey(tp)
-  local ok, s = pcall(function() return luaUUID(tp.Id):AsString() end)
-  if ok and s then return s end
-  ok, s = pcall(function() return tostring(tp.Id) end)
-  if ok then return s end
+  local ok, id = pcall(function() return tp.Id end)
+  if ok then return IdKey(id) end
+  return nil
+end
+
+-- The id of the sheet a toolpath is on, as a string (nil if unreadable).
+--                                                              -- by Claude 12/2/2026
+local function ToolpathSheetKey(tp)
+  local ok, id = pcall(function() return tp.SheetId end)
+  if ok then return IdKey(id) end
+  return nil
+end
+
+-- Which template a toolpath came from, by its name ("OutsideIn Moulding" /
+-- "InsideOut Moulding" in the templates), or nil.             -- by Claude 12/2/2026
+local function MouldingKind(tp)
+  local ok, name = pcall(function() return tp.Name end)
+  if not ok or type(name) ~= "string" then return nil end
+  if string.find(name, "OutsideIn", 1, true) then return "OutsideIn" end
+  if string.find(name, "InsideOut", 1, true) then return "InsideOut" end
   return nil
 end
 
@@ -332,16 +359,87 @@ local function CopyToolWithStepover(tool, fraction)
   return copy
 end
 
+--[[  ---------------- CheckMouldingToolpathSheets ----------------
+| After the templates are loaded and everything is recalculated: the template's
+| toolpaths (every toolpath whose id isn't in `existing`) are checked against
+| `sheet_names`, the sheets that got moulding rails.
+|  - one on any other sheet ("Apply to all sheets" puts them on every sheet) is
+|    deleted;
+|  - a sheet in the list without both an OutsideIn and an InsideOut moulding
+|    toolpath is reported in `problems`, asking the user to try again and answer
+|    Yes to "Would you like to apply this template to all sheets".
+| The toolpaths are listed afresh: the recalculate replaced the old ones (same
+| ids). If no new toolpath's sheet can be read, nothing is deleted or reported.
+|                                                              -- by Claude 12/2/2026
+]]
+function CheckMouldingToolpathSheets(job, tpm, existing, sheet_names, problems)
+  local wanted, order = {}, {}
+  for _, name in ipairs(sheet_names or {}) do
+    local key = IdKey(SheetFindId(job, name))
+    if key and not wanted[key] then
+      wanted[key] = name
+      order[#order + 1] = key
+    end
+  end
+  if #order == 0 then return end
+
+  local have, to_delete, readable = {}, {}, 0
+  for _, tp in ipairs(AllToolpaths(tpm)) do
+    local key = ToolpathKey(tp)
+    if key and not existing[key] then
+      local sheet = ToolpathSheetKey(tp)
+      if sheet then
+        readable = readable + 1
+        if wanted[sheet] then
+          have[sheet] = have[sheet] or {}
+          local kind = MouldingKind(tp)
+          if kind then
+            have[sheet][kind] = true
+          else
+            -- a name we don't recognise still counts for the sheet
+            have[sheet].OutsideIn = true
+            have[sheet].InsideOut = true
+          end
+        else
+          to_delete[#to_delete + 1] = tp
+        end
+      end
+    end
+  end
+  if readable == 0 then return end
+
+  -- Known issue: this leaves the (now empty) toolpath group the template put
+  -- them in behind; deleting it by GroupId didn't work. -- by Claude 12/2/2026
+  for _, tp in ipairs(to_delete) do
+    pcall(function() tpm:DeleteToolpath(tp) end)
+  end
+
+  local missing = {}
+  for _, key in ipairs(order) do
+    local h = have[key]
+    if not (h and h.OutsideIn and h.InsideOut) then
+      missing[#missing + 1] = wanted[key]
+    end
+  end
+  if #missing > 0 then
+    problems[#problems + 1] = "The moulding toolpath was not properly created on: "
+      .. table.concat(missing, ", ") .. ".\n\nPlease try again, and answer Yes when asked "
+      .. "\"Would you like to apply this template to all sheets\"."
+  end
+end
+
 --[[  ---------------- CreateFingerSideMouldingToolpaths ----------------
 | Loads the OutsideIn / InsideOut moulding templates (they pick their rails and
 | profiles by layer name), swaps `box_tool` (the box's cutting bit) into the
 | toolpaths they create when G_mouldingUseBoxTool is on (trial, 12/2/2026), then
-| Recalculate All Toolpaths. Run once, after every sheet's vectors are in; with
-| several sheets VCarve asks whether to apply the template to all of them.
-| Returns false (after a message) when a template is missing or doesn't load,
-| or the bit couldn't be swapped.                              -- by Claude 12/1/2026
+| Recalculate All Toolpaths, then CheckMouldingToolpathSheets against
+| `sheet_names` (the sheets with moulding rails). Run once, after every sheet's
+| vectors are in; with several sheets VCarve asks whether to apply the template
+| to all of them. Returns false (after a message) when a template is missing or
+| doesn't load, the bit couldn't be swapped, or a sheet is missing its moulding
+| toolpaths.                                                   -- by Claude 12/1/2026
 ]]
-function CreateFingerSideMouldingToolpaths(job, script_path, box_tool)
+function CreateFingerSideMouldingToolpaths(job, script_path, box_tool, sheet_names)
   local tpm = ToolpathManager()
   job.Selection:Clear()
 
@@ -392,6 +490,8 @@ function CreateFingerSideMouldingToolpaths(job, script_path, box_tool)
   -- one, left them unusable; Recalculate All works (checked in VCarve).
   --                                                            -- by Claude 12/2/2026
   pcall(function() tpm:RecalculateAllToolpaths() end)
+
+  CheckMouldingToolpathSheets(job, tpm, existing, sheet_names, problems)   -- by Claude 12/2/2026
 
   if #problems > 0 then
     DisplayMessageBox(table.concat(problems, "\n"))
