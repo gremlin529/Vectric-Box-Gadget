@@ -10,6 +10,8 @@
         "Dovetails.xlua",
         "SheetArrangement.xlua",
         "DisplayDialog.xlua",
+        "FingerSides.xlua",
+        "Templates",
         "stylesheets",
         "images"
     ]

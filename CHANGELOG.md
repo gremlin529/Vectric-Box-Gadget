@@ -2,9 +2,22 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-01 (moulding finger edges)
+
+Branch `users/gremlin/Moulding`, after `28fa8c8`.
+
+- **Finger edges can be rounded with a moulding profile** (trial, not yet run in VCarve)
+  The Create dogbones checkbox (Machining & Layout, Box joints only) is now a **Dogbones** dropdown: Normal (dogbones, the default), Moulding, or Roundover Bit (the roundover bit, as with the checkbox unticked before). The roundover tool shows only for Roundover Bit. Behind it are the same two options as before, `create_dogbones` and `fingerEdgeMethod` (`DogbonesSelectValue` / `ApplyDogbonesSelectValue` in FingerSides.xlua), so saved settings carry over. An earlier version had a separate Finger Edges dropdown under the checkbox. Checked in IE7 (mshta). For each sheet it puts the finger sides onto rail layers by direction, each running the way its layer is named: "InsideOut Rail" gets the side drawn from the base of the finger out to the edge (the first of each pair), "OutsideIn Rail" the side drawn from the edge back in. Every rail line is reversed before it's added (`AddRails`), because in VCarve the InsideOut lines started at the box's outside edge. Each line stays where it is and on its layer, but now InsideOut starts towards the inside of the box and goes out, and OutsideIn the opposite way. The rails stop short of the inside end of the finger by `G_mouldingRailInsideTrim` (in Simple_Box_Creator_dev.lua) times the cutting bit diameter. It starts at 0.5, and 0 gives the full length. The outside end doesn't move, and a rail no longer than the trim is left out. Each line is its own vector. It also draws a quarter arc onto "OutsideIn Profile" (0 degrees, 90 anti-clockwise, ending at 90) and "InsideOut Profile" (180 degrees, 90 clockwise, ending at 90). These were first drawn the other way up, ending at 270, and on each other's layer, with a radius equal to the cutting tool's radius, to the left of the job. After the last sheet, `Templates\OutsideIn.ToolpathTemplate` and `InsideOut.ToolpathTemplate` are loaded (they pick these layers by name) and their toolpaths recalculated. This happens in `main`, after `CreateBoxToolpaths` has made every sheet, vector and other toolpath. Before loading, the sheet the gadget started on is made active again and the 2D view redrawn. Loading from the last sheet added is suspected of causing a bug. If a template is missing, OK stops with a message. The choice is saved in the registry (`FingerEdgeMethod`) and in the document / exported settings.
+
+- **Finger side roundover code moved to FingerSides.xlua**
+  `CreateFingerSideToolpath` (from Helpers.xlua) and the no-dogbones block from `CreateBoxToolpaths` (now `AddFingerSideRoundover`) live in the new FingerSides.xlua, along with the moulding code. FingerSides.xlua and the Templates folder are added to `Release.config.json`.
+
 ### 2026-11-30 (divider grid)
 
 Branch `users/hardiagithub/collapsible-sections`, after `3cb46bd`.
+
+- **Tools is the section open on a first run**
+  With nothing saved, the dialog used to open with Faces To Machine open, as the topmost right-hand section, and Tools folded. The default for the saved folded sections (`CollapsedSections` in the registry) is now "FACES TO MACHINE", so with Single section (default on) Tools opens and Divider Options, Lid Type and Bottom Type fold. A layout already saved is kept as it was. Checked in IE7 (mshta).
 
 - **A row or column that doesn't fit is always reported**
   Typing a size too big for the box can take another row / column to 0 or below, not only the last one. The page only checked the last one, so e.g. 12 typed into the last of two columns in a 9 wide box gave Column 1 -3.5 with no message. Every row and column is now checked (`dgBadSlot` / `dgFitMessage`): "Column 1 (from the left) comes to -3.5 - the columns don't fit in the inside width of 9. Make the other columns smaller.", the same for rows. The grid's size boxes also turn red now (`div.dgrid-lab input.invalid`): they aren't in a `.field-row`, so Lua's invalid flag on a Space box never showed. The last box, which Lua doesn't check, is flagged by the page (`dgFlagRest`). Checked in IE7 (mshta).

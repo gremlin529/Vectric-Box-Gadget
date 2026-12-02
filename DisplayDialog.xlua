@@ -1420,7 +1420,9 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddToolPicker("ToolChooseButton", "ToolNameField", options.default_toolid)
   dialog:AddToolPickerValidToolType("ToolChooseButton", Tool.END_MILL)
   dialog:AddCheckBox("NoToolpath", options.no_toolpath)
-  dialog:AddCheckBox("CreateDogbones", options.create_dogbones)
+  -- Dogbones: one dropdown (Normal / Moulding / Roundover Bit) for create_dogbones
+  -- and fingerEdgeMethod (FingerSides.xlua)                  -- by Claude 12/1/2026
+  dialog:AddDropDownList("DogbonesSelect", DogbonesSelectValue(options))
   dialog:AddCheckBox("UseSingleSheet", options.useSingleSheet)
   dialog:AddDropDownList("PartLayoutSelect", options.partLayout)
 
@@ -1611,7 +1613,18 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
     end
 
     -- Roundover tool + cut depth are only required for box joints with no dogbones (mirrors HTML/JS visibility)
+    -- ... and only when the finger edges are rounded by the roundover bit, not the moulding profile -- by Claude 12/1/2026
     local roundover_needed = (not options.no_toolpath) and (not options.dovetailJoint) and (not options.create_dogbones)
+      and not UsesMouldingFingerEdges(options)
+    -- Moulding profile: its toolpaths come from the Templates folder, which has to be there -- by Claude 12/1/2026
+    if (not options.no_toolpath) and UsesMouldingFingerEdges(options) then
+      local missing = MissingMouldingTemplates(G_scriptPath)
+      if #missing > 0 then
+        DisplayMessageBox("The moulding toolpath templates are missing:\n\n" .. table.concat(missing, "\n")
+          .. "\n\nThey belong in " .. G_scriptPath .. "\\Templates.\nPick Roundover for the finger edges, or put the templates back.")
+        return false
+      end
+    end
     if roundover_needed then
       if not Tool_ok(options.roundover_tool) then
         DisplayMessageBox("No roundover tool selected or tool diameter is invalid.\n\nClick 'Select Roundover Tool' and pick a valid tool.")
@@ -1708,7 +1721,7 @@ function ReadOptionsFromDialog(dialog, options, sideDoveTail, bottomDoveTail, li
   options.collapsedSections = dialog:GetTextField("CollapsedSections") or ""   -- by Claude 11/28/2026 (hardi)
 
   options.no_toolpath  = dialog:GetCheckBox("NoToolpath")
-  options.create_dogbones  = dialog:GetCheckBox("CreateDogbones")
+  ApplyDogbonesSelectValue(options, dialog:GetDropDownListValue("DogbonesSelect"))   -- create_dogbones + fingerEdgeMethod -- by Claude 12/1/2026
   options.useSingleSheet = dialog:GetCheckBox("UseSingleSheet")
   options.partLayout = dialog:GetDropDownListValue("PartLayoutSelect")
   options.facesToMake.lid      = dialog:GetCheckBox("MakeLid")
@@ -1973,6 +1986,7 @@ function SaveDefaultsToRegistry(options, justwindowinfo)
   registry:SetBool("CreateDogbones", options.create_dogbones)
   registry:SetBool("SingleSheetBestEffort", options.useSingleSheet)
   registry:SetString("PartLayout", options.partLayout)
+  registry:SetString("FingerEdgeMethod", options.fingerEdgeMethod)   -- by Claude 12/1/2026
 
   registry:SetDouble("RoundoverCutDepth", options.roundover_cut_depth)
   if options.roundover_tool ~= nil then
@@ -2089,11 +2103,18 @@ function LoadDefaultsFromRegistry(options, sideDoveTail, bottomDoveTail, lidDove
   options.label_faces   = registry:GetBool("LabelFaces", true)    -- default ON
   options.single_section = registry:GetBool("SingleSection", true)   -- default ON -- by Claude 11/28/2026
   options.ZoomLevel = registry:GetString("ZoomLevel", options.ZoomLevel) -- default Auto
-  options.collapsedSections = registry:GetString("CollapsedSections", "")   -- folded dialog sections -- by Claude 11/28/2026 (hardi)
+  -- folded dialog sections -- by Claude 11/28/2026 (hardi)
+  -- Nothing saved yet: Faces To Machine starts folded, so (with Single section,
+  -- default on) Tools - which has to be filled in - is the section that opens and
+  -- the ones below it fold. A saved layout, even an empty one, is kept as it was.
+  --                                                           -- by Claude 11/30/2026
+  options.collapsedSections = registry:GetString("CollapsedSections", "FACES TO MACHINE")
   options.no_toolpath = registry:GetBool("NoToolpath", options.no_toolpath)
   options.create_dogbones = registry:GetBool("CreateDogbones", options.create_dogbones)
   options.useSingleSheet = registry:GetBool("SingleSheetBestEffort", options.useSingleSheet)
   options.partLayout = registry:GetString("PartLayout", options.partLayout)
+  options.fingerEdgeMethod = registry:GetString("FingerEdgeMethod", options.fingerEdgeMethod)   -- by Claude 12/1/2026
+  if FingerEdgeMethodCodes[options.fingerEdgeMethod] == nil then options.fingerEdgeMethod = G_fingerEdgeRoundover end
 
   options.facesToMake.lid = registry:GetBool("MakeLid", options.facesToMake.lid)
   options.facesToMake.bottom = registry:GetBool("MakeBottom", options.facesToMake.bottom)
@@ -2167,6 +2188,7 @@ function OnLuaButton_ExportSettings(dialog)
     lidHoleShape = { Round = 1, Rectangle = 2 },
     lidGripShape = { Square = 1, Rounded = 2, Arc = 3 },
     partLayout = { Auto = 1, Normal = 2, Rotated = 3 },
+    fingerEdgeMethod = FingerEdgeMethodCodes,   -- FingerSides.xlua -- by Claude 12/1/2026
     ZoomLevel = { Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
       ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 },
     dividerJoint = DividerJointCodes,  -- Dividers.xlua -- by Claude 11/26/2026
@@ -2306,7 +2328,7 @@ function OnLuaButton_ImportSettings(dialog)
   local checkbox_fields = {
     useAllJointWidths = "AllJointWidths", bottomFrontGrooveFlip = "BottomFrontGrooveFlip",
     lidFrontGrooveFlip = "LidFrontGrooveFlip", lidHoleThrough = "LidHoleThrough",
-    label_faces = "LabelFaces", no_toolpath = "NoToolpath", create_dogbones = "CreateDogbones",
+    label_faces = "LabelFaces", no_toolpath = "NoToolpath",   -- create_dogbones: DogbonesSelect below -- by Claude 12/1/2026
     useSingleSheet = "UseSingleSheet", create_tabs_for_missing_faces = "CreateTabsForMissingFaces",
     face_lid = "MakeLid", face_bottom = "MakeBottom", face_side1 = "MakeSide1",
     face_side2 = "MakeSide2", face_end1 = "MakeEnd1", face_end2 = "MakeEnd2"
@@ -2348,6 +2370,16 @@ function OnLuaButton_ImportSettings(dialog)
   update_enum("lidHoleShape", "LidHoleShape", invert({ Round = 1, Rectangle = 2 }))
   update_enum("lidGripShape", "LidGripShape", invert({ Square = 1, Rounded = 2, Arc = 3 }))
   update_enum("partLayout", "PartLayoutSelect", invert({ Auto = 1, Normal = 2, Rotated = 3 }))
+  -- Dogbones dropdown from create_dogbones + fingerEdgeMethod; whichever isn't in
+  -- the imported settings keeps its current value.           -- by Claude 12/1/2026
+  if values.create_dogbones ~= nil or values.fingerEdgeMethod ~= nil then
+    local dog = { create_dogbones = G_dialogOptions.create_dogbones, fingerEdgeMethod = G_dialogOptions.fingerEdgeMethod }
+    if values.create_dogbones ~= nil then dog.create_dogbones = values.create_dogbones ~= 0 end
+    if values.fingerEdgeMethod ~= nil then
+      dog.fingerEdgeMethod = invert(FingerEdgeMethodCodes)[values.fingerEdgeMethod] or dog.fingerEdgeMethod
+    end
+    dialog:UpdateDropDownListValue("DogbonesSelect", DogbonesSelectValue(dog))
+  end
   update_enum("ZoomLevel", "ZoomLevel", invert({ Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
     ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 }))
 

@@ -291,9 +291,20 @@
             <label for="ClampingMargin">Clamping Margin</label>
             <input type="number" class="calcfield" id="ClampingMargin" placeholder="Clamping Margin"/>
           </div>
-          <div class="checkbox-row" id="showHideDogbones" title="When checked will create the dogbones. Warning! parts will require additional processing for joints to work">
-            <input type="checkbox" class="LuaButton" id="CreateDogbones" onclick="updateRoundoverToolVisibility()" />
-            <label for="CreateDogbones">Create dogbones</label>
+          <!-- Dogbones (box joints only): one dropdown in place of the Create dogbones
+               checkbox + Finger Edges dropdown. Normal = dogbones; Moulding = no
+               dogbones, finger edges rounded by moulding toolpaths from the Templates
+               folder; Roundover Bit = no dogbones, rounded by the roundover bit picked
+               under Tools. Option texts are read back by Lua (DogbonesSelectValue in
+               FingerSides.xlua), keep them as they are. Normal-flow field-row, so the
+               IE7 zoom applies.                                 -- by Claude 12/1/2026 -->
+          <div class="field-row" id="showHideDogbones" title="Normal: dogbones in the inside corners of the finger joints. Moulding: no dogbones, the finger edges are rounded over by moulding toolpaths along each finger side, loaded from the gadget's Templates folder. Roundover Bit: no dogbones, the finger edges are rounded over by a roundover bit, picked under Tools.">
+            <label for="DogbonesSelect">Dogbones</label>
+            <select id="DogbonesSelect" onchange="updateRoundoverToolVisibility()">
+              <option value="Normal">Normal</option>
+              <option value="Moulding">Moulding</option>
+              <option value="Roundover Bit">Roundover Bit</option>
+            </select>
           </div>
           <div class="checkbox-row" title="When checked, fits as many pieces as possible onto a single sheet instead of creating additional sheets. Pieces that still don't fit will be placed outside the sheet boundary.">
             <input type="checkbox" class="LuaButton" id="UseSingleSheet" />
@@ -5652,15 +5663,19 @@
   }
 
   // The finger roundover tool only applies to box (finger) joints that are not using dogbones.
+  // The Dogbones dropdown: the roundover tool row only for Roundover Bit.
+  //                                                           -- by Claude 12/1/2026
   function updateRoundoverToolVisibility() {
     var boxRadio = document.getElementById("TabTypeRadio1");
-    var dogbones = document.getElementById("CreateDogbones");
+    var dogSel = document.getElementById("DogbonesSelect");
     var roundoverRow = document.getElementById("showHideRoundoverTool");
+    var isBoxJoint = boxRadio && boxRadio.checked;
+    var roundoverBit = dogSel && dogSel.selectedIndex >= 0 &&
+      dogSel.options[dogSel.selectedIndex].value === "Roundover Bit";
     if (roundoverRow) {
-      var isBoxJoint = boxRadio && boxRadio.checked;
-      var noDogbones = !(dogbones && dogbones.checked);
-      roundoverRow.style.display = (isBoxJoint && noDogbones) ? "block" : "none";
+      roundoverRow.style.display = (isBoxJoint && roundoverBit) ? "block" : "none";
     }
+    updateFoldedSectionFlags();   // Tools red / header text follow the roundover row -- by Claude 12/1/2026
   }
 
   function onZoomLevelChanged(select) {
