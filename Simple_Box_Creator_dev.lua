@@ -940,7 +940,15 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         local vdcontours = GetAllProfileContours(group_faces)
         local cdcontours = GetAllProfileCadContours(group_faces)
         local cutout_cadcontours
-        if options.create_dogbones or options.dovetailJoint then
+        -- Finger dividers are dogboned whatever the Dogbones setting (Dividers.xlua,
+        -- IsFingerDividerFace); without dogbones everything else is offset plainly,
+        -- as before.                                           -- by Claude 12/2/2026
+        local dogbone_all = options.create_dogbones or options.dovetailJoint
+        local any_dogbones = dogbone_all
+        for i = 1, #group_faces do
+          if IsFingerDividerFace(group_faces[i], options) then any_dogbones = true end
+        end
+        if any_dogbones then
           -- A Grooved (sliding) lid has no joints to dogbone, and the dogbone offset
           -- only handles straight spans - it turned the grip tab's arcs into chords
           -- and notched the tab's inner corners. Offset the lid normally instead,
@@ -949,8 +957,10 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
           for i = 1, #group_faces do
             if group_faces[i].facetype == FaceType.Lid and group_faces[i].jointtype == FaceJointType.Grooved then
               plain_faces[#plain_faces + 1] = group_faces[i]
-            else
+            elseif dogbone_all or IsFingerDividerFace(group_faces[i], options) then
               dogbone_faces[#dogbone_faces + 1] = group_faces[i]
+            else
+              plain_faces[#plain_faces + 1] = group_faces[i]   -- no dogbones: plain offset -- by Claude 12/2/2026
             end
           end
           local offset_contours = ContourGroup(true)

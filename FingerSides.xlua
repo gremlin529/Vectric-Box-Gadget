@@ -277,14 +277,13 @@ end
 
 --[[  ---------------- CreateFingerSideMouldingToolpaths ----------------
 | Loads the OutsideIn / InsideOut moulding templates (they pick their rails and
-| profiles by layer name) and recalculates the toolpaths they add. Run once,
+| profiles by layer name), then Recalculate All Toolpaths. Run once,
 | after every sheet's vectors are in; with several sheets VCarve asks whether
 | to apply the template to all of them. Returns false (after a message) when a
 | template is missing or doesn't load.                       -- by Claude 12/1/2026
 ]]
 function CreateFingerSideMouldingToolpaths(job, script_path)
   local tpm = ToolpathManager()
-  local before = tpm.Count
   job.Selection:Clear()
 
   local problems = {}
@@ -296,25 +295,11 @@ function CreateFingerSideMouldingToolpaths(job, script_path)
     end
   end
 
-  -- The templates' toolpaths are added at the end of the list. Recalculating
-  -- recreates a toolpath (the one we hold is no good afterwards), so take them
-  -- all first, then recalculate each.
-  local news, idx = {}, 0
-  local pos = tpm:GetHeadPosition()
-  while pos ~= nil do
-    local tp
-    tp, pos = tpm:GetNext(pos)
-    idx = idx + 1
-    if idx > before then news[#news + 1] = tp end
-  end
-  local all_ok = true
-  for _, tp in ipairs(news) do
-    local ok, res = pcall(function() return tpm:RecalculateToolpath(tp) end)
-    if not (ok and res == true) then all_ok = false end
-  end
-  if not all_ok then
-    tpm:RecalculateAllToolpaths()
-  end
+  -- Once both templates are loaded, Recalculate All Toolpaths. With several
+  -- sheets ("Apply to all sheets") recalculating only the new toolpaths, one by
+  -- one, left them unusable; Recalculate All works (checked in VCarve).
+  --                                                            -- by Claude 12/2/2026
+  pcall(function() tpm:RecalculateAllToolpaths() end)
 
   if #problems > 0 then
     DisplayMessageBox(table.concat(problems, "\n"))

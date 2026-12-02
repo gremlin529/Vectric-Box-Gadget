@@ -707,7 +707,9 @@ function AddDividerSlotVectors(job, options, main_faces, offset_radius, box_laye
   local slot_outlines = CadObjectList(true)
   local slot_paths = CadObjectList(true)
   local slot_count = 0
-  local slot_dogbones = options.create_dogbones or options.dovetailJoint
+  -- Always dogboned, whatever the Dogbones setting: the divider fingers are
+  -- square and nothing rounds them for these slots.           -- by Claude 12/2/2026
+  local slot_dogbones = true
   for i = 1, #main_faces do
     local slots = main_faces[i].slot_contours
     if slots ~= nil then
@@ -1312,7 +1314,17 @@ function MakeDividerFace(options, facesToMake, index, axis)
   DrawDividerEdge(contour, Point2D(x0, y1), -unit_y, -unit_x, inner_h,
     f.lo and side_spans or none, t, tablist, fingerSides)
 
-  return Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, fingerSides)
+  -- No finger sides on the face: finger dividers are always dogboned
+  -- (IsFingerDividerFace), so their fingers are never rounded over by the
+  -- roundover bit or the moulding.                            -- by Claude 12/2/2026
+  return Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, nil)
+end
+
+-- A Finger divider (fingers through slots), as opposed to a Grooved one. These are
+-- dogboned whatever the Dogbones setting: their cutout (CreateBoxToolpaths) and the
+-- slots they go into (AddDividerSlotVectors).                 -- by Claude 12/2/2026
+function IsFingerDividerFace(face, options)
+  return face.facetype == FaceType.Divider and not DividerUsesGrooves(options)
 end
 
 -- Height in the side wall's own drawing that matches box height z: the wall's

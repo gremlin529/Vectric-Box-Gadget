@@ -2,6 +2,16 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-02 (moulding finger edges)
+
+Branch `users/gremlin/Moulding`.
+
+- **Finger dividers always get dogbones**
+  Finger dividers (fingers through slots) followed the Dogbones setting. On Moulding or Roundover Bit, their slots had round corners, their own cutout wasn't dogboned, and their finger sides got roundover / moulding rails. Now, whatever the setting, the slots always get corner reliefs (`AddDividerSlotVectors`) and the divider cutouts always get the dogbone offset (`CreateBoxToolpaths`, new `IsFingerDividerFace` in Dividers.xlua). The dividers carry no finger sides, so nothing rounds them over. Grooved dividers still follow the setting. Everything else is unchanged.
+
+- **Moulding toolpaths work with several sheets**
+  With several sheets, answering Yes to "Apply to all sheets" seemed to work through the sheets but left no usable toolpaths. The gadget was recalculating only the new toolpaths, one by one. It now runs one Recalculate All Toolpaths after both templates are loaded (`CreateFingerSideMouldingToolpaths`), which works in VCarve. The trial switch used to find this (`G_mouldingRecalculate`) is removed.
+
 ### 2026-12-01 (moulding finger edges)
 
 Branch `users/gremlin/Moulding`, after `28fa8c8`.
