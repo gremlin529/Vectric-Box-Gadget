@@ -284,7 +284,17 @@
         local bisector = Vector2D(material_sign*(dir_in.x - dir_out.x), material_sign*(dir_in.y - dir_out.y))
         bisector:Normalize()
 
-        local shift = radius / math.sin(0.5*corner_angle)
+        -- corner_angle is the TURN between the edges (0 = straight on), not the
+        -- angle between them, so the miter point is radius / cos(turn/2) from
+        -- the vertex. It used to be sin(turn/2), which is only the same at 90
+        -- degrees: at a dovetail corner (turn 100 / 80 degrees with an 80
+        -- degree dovetail) it put the cutout 0.16*radius too close to the flank
+        -- at the base and 0.19*radius too far at the tip, so the tail flank
+        -- came out at the wrong angle and left a gap. It was also behind the
+        -- 2.6x spike at the chamfer that the MITER_LIMIT below works around.
+        -- The dogbone tip (vertex - radius*bisector) was right all along.
+        --                                                 -- by Claude 12/01/2026 (hardi)
+        local shift = radius / math.cos(0.5*corner_angle)
 
         -- A pure miter join is exact, but it stretches further from the
         -- vertex the MILDER (more open) the turn is - shift grows without
@@ -478,8 +488,20 @@
     along:Normalize()
     out:Normalize()
 
-    local t = 0.0
-    while t <= thickness + 0.0001 do
+    -- Spread the flutes evenly from the outer edge (t = 0) to one tool radius
+    -- short of the inside face, so the last one's cutting edge ends exactly on
+    -- the inside face. Stepping by the stepover from 0 to the thickness left
+    -- whatever remainder was over at the inside - e.g. 15.2 mm board, 1.27 mm
+    -- stepover: the last flute sat 1.23 mm in and its 1/8in bit cut 0.36 mm
+    -- past the inside face; with a bigger remainder it stopped short.
+    -- The spacing never gets wider than the stepover.   -- by Claude 12/01/2026 (hardi)
+    if flute_spacing <= 0 then flute_spacing = tool_radius end
+    local t_last = thickness - tool_radius
+    if t_last <= 0 then t_last = thickness end
+    local steps = math.max(1, math.ceil(t_last / flute_spacing - 0.0001))
+    local step = t_last / steps
+    for k = 0, steps do
+      local t = k * step
       local left_wall  = socket.start_pt + (flute_fit_offset * along) + (t * out)
       local left_start = left_wall - (flute_length * along)
       CreateOpenLine(flutingGroup, left_start.x, left_start.y, left_wall.x, left_wall.y)
@@ -488,7 +510,23 @@
       local right_start = right_wall + (flute_length * along)
       CreateOpenLine(flutingGroup, right_start.x, right_start.y, right_wall.x, right_wall.y)
 
-      t = t + flute_spacing
+      -- Dogbone for the dovetail bit. The straight bit's dogbones sit in the
+      -- socket-bottom corners where the wall is straight; at the face where
+      -- the dovetail bit is widest the wall is undercut by flute_length, so
+      -- that corner is somewhere else and kept the dovetail bit's round -
+      -- the square corner of the tail rode up on it and left a wedge gap on
+      -- the outside. From the deep end of the last flute (`radius` clear of
+      -- the bottom and of the undercut wall) a short extra flute goes
+      -- diagonally into that corner until the tool centre is `radius` from
+      -- it, so the cutter passes exactly through the corner.
+      --                                                 -- by Claude 12/02/2026 (hardi)
+      if k == steps then
+        local d = (1 - math.sqrt(0.5)) * tool_radius
+        local left_db  = left_start  - (d * along) + (d * out)
+        local right_db = right_start + (d * along) + (d * out)
+        CreateOpenLine(flutingGroup, left_start.x,  left_start.y,  left_db.x,  left_db.y)
+        CreateOpenLine(flutingGroup, right_start.x, right_start.y, right_db.x, right_db.y)
+      end
     end
   end
 

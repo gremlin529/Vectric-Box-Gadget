@@ -2,6 +2,19 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-02 (dovetail corners)
+
+Branch `users/hardiagithub/dovetail-corners`, after `28fa8c8` (12.8 Beta 1). Cut and tested on the CNC (4 mm plywood and 15 mm chipboard, 1/8in bit).
+
+- **Cutout offset right at corners that aren't 90 degrees**
+  `BuildOffsetDogboneContour` put the miter point `radius / sin(turn/2)` from the corner, where `turn` is the angle the outline turns through. The right distance is `radius / cos(turn/2)`; the two only agree at 90 degrees, so box joints were fine. At an 80 degree dovetail the cutout came 0.16 x radius too close to the tail flank at its base and 0.19 x radius too far off at its tip, so the flank came out at the wrong angle and the joint had a gap along it. It was also what made the 2.6x spike at the chamfer that `MITER_LIMIT` works around (with the right formula a 45 degree chamfer corner is 1.08 x radius). The dogbones themselves don't move: their centre was already one radius from the corner.
+
+- **Flutes spread evenly, the last one a tool radius from the inside face**
+  The fluting vectors stepped from the outer edge by the stepover for as long as they stayed inside the thickness, so the last one landed wherever the remainder fell. With a 15.2 mm board and 1.27 mm stepover it sat 1.23 mm from the inside face and the 1/8in bit cut 0.36 mm past it; with a bigger remainder it stopped short. Now they are spread evenly from the outer edge to exactly one tool radius short of the inside face (cutting edge ends on the face), never further apart than the stepover - 12 lines 1.237 mm apart in that example.
+
+- **Dogbone for the dovetail bit**
+  The straight bit's dogbones are in the socket-bottom corners where the wall is straight. On the face where the dovetail bit is widest the wall is undercut, so that corner is somewhere else and kept the dovetail bit's round; the square corner of the tail rode up on it and left a wedge-shaped gap on the outside. The last flute at each socket wall now gets a short extra flute diagonally into that corner, ending one tool radius from it, so the dovetail bit passes exactly through the corner. Same layer and fluting toolpath as the other flutes.
+
 ### 2026-11-30 (divider grid)
 
 Branch `users/hardiagithub/collapsible-sections`, after `3cb46bd`.
