@@ -70,7 +70,7 @@ G_scriptPath = ""                               -- set in main(), the moulding t
 -- inside end of the finger, times the cutting bit diameter. 0 = full length,
 -- 0.5 = half a bit diameter shorter at the inside end; the outside end stays.
 -- Change freely (FingerSides.xlua, AddRails).                   -- by Claude 12/1/2026
-G_mouldingRailInsideTrim = 0.5
+G_mouldingRailInsideTrim = 1.0
 -- Moulding finger edges (trial): true = the toolpaths the templates create get
 -- the cutting bit used for the rest of the box, swapped in before the
 -- recalculate; false = they keep the template's own bit (FingerSides.xlua).
