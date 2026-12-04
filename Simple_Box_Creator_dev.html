@@ -5249,7 +5249,8 @@
       if (dvs.xs.length) {
         // (aJF / aJBk, aTopZ, aOverRims and the tongues aTF / aTB are worked out
         // with the along pieces above; Back's groove strip is drawn there too)
-        var aSide = dvGroove ? [] : isoDividerSpans(dz1 - dz0, isoNum("SideTabWidthField"), dz0);
+        // Loose insert: no fingers through Front either     -- by Claude 12/04/2026 (hardi)
+        var aSide = (dvGroove || dvs.loose) ? [] : isoDividerSpans(dz1 - dz0, isoNum("SideTabWidthField"), dz0);
         var aLid = (dJL && !dvGroove) ? isoDividerSpans(d - 2 * t, isoJointWidth("lid"), t) : [];
         var aGd = t / 2, ai2, ax2, q2;
         for (ai2 = dvs.xs.length - 1; ai2 >= 0; ai2--) {
