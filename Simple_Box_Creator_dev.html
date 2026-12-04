@@ -114,6 +114,7 @@
     table.dgrid { border-collapse: collapse; margin: 2px 0 4px 0; }
     table.dgrid td { padding: 0; font-size: 1px; line-height: 1px; }
     table.dgrid td.dgrid-cell { background-color: #f3ead7; }
+    table.dgrid td.dgrid-gap { background-color: #ffffff; }   /* Loose insert: the clearance -- by Claude 12/04/2026 (hardi) */
     table.dgrid td.dgrid-wall, table.dgrid td.dgrid-div { background-color: #8a6a3a; }
     /* Size boxes beside the drawing: their own strips (floats / normal flow), so the drawing itself
        stays exactly to scale.                         -- by Claude 11/29/2026 (hardi) */
@@ -139,6 +140,7 @@
     div.dgrid-sp { overflow: hidden; font-size: 1px; line-height: 1px; }
     table.dgrid-inner td { vertical-align: top; padding: 0; }
     body.dark-mode table.dgrid td.dgrid-cell { background-color: #3a352c; }
+    body.dark-mode table.dgrid td.dgrid-gap { background-color: #15171c; }   /* Loose insert -- by Claude 12/04/2026 (hardi) */
     body.dark-mode table.dgrid td.dgrid-wall, body.dark-mode table.dgrid td.dgrid-div { background-color: #b08a50; }
     /* placeholder in the isometric view until its first drawing -- by Claude 11/26/2026 */
     .iso-wait { text-align: center; font-style: italic; color: #4a5a78; }   /* size set inline, scaled for the zoom */
@@ -2470,13 +2472,18 @@
     // by its position. Floats and normal flow only (IE7 zoom).
     //                                                     -- by Claude 11/29/2026 (hardi)
     var s = Math.min(DGRID_MAX_W / W, DGRID_MAX_H / D) * DGRID_SCALE;   // half size again (gremlin, 11/29/2026) -- by Claude 11/30/2026 (hardi)
-    var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t;
+    // Loose insert: a gap of the Clearance between the walls and the grid, all
+    // round - an extra column / row of "dgrid-gap" cells inside each wall, so the
+    // dividers visibly stop short of the walls.             -- by Claude 12/04/2026 (hardi)
+    var loose = selectedValue("DividerJointSelect", "Fingers") === "Loose insert";
+    var cl = loose ? Math.max(0, isoNum("DividerClearanceField") || 0) : 0;
+    var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t + "/" + loose + "/" + cl;
     if (sig === g_dgrid.sig) { return; }
     g_dgrid.sig = sig;
 
     var r, c, k;
     var BW = 58, BH = 22, GAP = 2, RSW = 64;          // box size, gap between boxes, width of the rows strip
-    var struct = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing;
+    var struct = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + loose;
     if (struct !== g_dgrid.struct || !document.getElementById("dgHw0")) {
       g_dgrid.struct = struct;
       var keep = captureFocus();
@@ -2497,10 +2504,12 @@
         cell("dgrid-wall", "dgL" + li);
         kinds.push(kind);
         li++;
+        if (loose) { cell(kind === "w" ? "dgrid-wall" : "dgrid-gap"); }   // Loose insert's gap -- by Claude 12/04/2026 (hardi)
         for (c = 0; c <= m; c++) {
           cell(cls);
-          if (c < m) { cell(cls === "dgrid-wall" ? "dgrid-wall" : "dgrid-div"); }
+          if (c < m) { cell((cls === "dgrid-wall" || cls === "dgrid-gap") ? cls : "dgrid-div"); }
         }
+        if (loose) { cell(kind === "w" ? "dgrid-wall" : "dgrid-gap"); }
         cell("dgrid-wall");
         H.push('</tr>');
       };
@@ -2525,17 +2534,21 @@
       // first row: carries the column widths, 1 px high
       H.push('<tr>');
       cell("", "dgHw0");
+      if (loose) { cell("", "dgHg0"); }                // Loose insert's gap -- by Claude 12/04/2026 (hardi)
       for (c = 0; c <= m; c++) {
         cell("", "dgCw" + c);
         if (c < m) { cell("", "dgHd" + c); }
       }
+      if (loose) { cell("", "dgHg1"); }
       cell("", "dgHw1");
       H.push('</tr>');
       line("w", "dgrid-wall");                         // Back
+      if (loose) { line("g", "dgrid-gap"); }
       for (r = n; r >= 0; r--) {                       // Back row first, Front row last
         line(r, "dgrid-cell");
         if (r > 0) { line("d", "dgrid-div"); }         // the across divider in front of it
       }
+      if (loose) { line("g", "dgrid-gap"); }
       line("w", "dgrid-wall");                         // Front
       H.push('</tbody></table></td></tr></table>');
       box.innerHTML = H.join("");
@@ -2570,9 +2583,12 @@
     };
     var t = lay.dt.t, td = lay.dt.td;
     var xmm = [t], ymm = [t];
+    if (loose) { xmm.push(cl); ymm.push(cl); }   // by Claude 12/04/2026 (hardi)
     for (c = 0; c <= m; c++) { xmm.push(colsS[c]); if (c < m) { xmm.push(td); } }
+    if (loose) { xmm.push(cl); }
     xmm.push(t);
     for (r = n; r >= 0; r--) { ymm.push(rowsS[r]); if (r > 0) { ymm.push(td); } }
+    if (loose) { ymm.push(cl); }
     ymm.push(t);
     var xpx = segPx(xmm), ypx = segPx(ymm);
 
@@ -2596,19 +2612,21 @@
     for (k = 0; k < ypx.length; k++) { gridH += ypx[k]; }
     setW(document.getElementById("dgHw0"), xpx[xi++]);
     var colMid = [], x = xpx[0];
+    if (loose) { setW(document.getElementById("dgHg0"), xpx[xi]); x += xpx[xi++]; }   // by Claude 12/04/2026 (hardi)
     for (c = 0; c <= m; c++) {
       setW(document.getElementById("dgCw" + c), xpx[xi]);
       colMid.push(x + xpx[xi] / 2);
       x += xpx[xi++];
       if (c < m) { setW(document.getElementById("dgHd" + c), xpx[xi]); x += xpx[xi++]; }
     }
+    if (loose) { setW(document.getElementById("dgHg1"), xpx[xi++]); }   // by Claude 12/04/2026 (hardi)
     setW(document.getElementById("dgHw1"), xpx[xi]);
     var rowMid = {}, y = 0, yi = 0;
     for (k = 0; k < g_dgrid.rowKinds.length; k++) {
       var kind = g_dgrid.rowKinds[k];
       var hh = ypx[yi++];
       setH(document.getElementById("dgL" + k), hh);
-      if (kind !== "w" && kind !== "d") { rowMid[kind] = y + hh / 2; }
+      if (kind !== "w" && kind !== "d" && kind !== "g") { rowMid[kind] = y + hh / 2; }
       y += hh;
     }
 
