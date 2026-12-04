@@ -597,13 +597,22 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
     local loose = DividerIsLooseInsert(options)   -- no joints into the box at all -- by Claude 12/04/2026 (hardi)
     if loose and (tonumber(options.dividerClearance) or 0) < 0 then
       clearance_message = "The clearance must be 0 or more."
+    elseif loose and DividerCrosses(options) then
+      -- not into the half-lap notches                    -- by Claude 12/04/2026 (hardi)
+      local max = DividerLooseMaxClearance(options)
+      if max ~= nil and DividerLooseClearance(options) > max + 0.0001 then
+        if max < 0 then
+          clearance_message = "The outermost dividers are too close to the walls: there is less than one divider thickness between their notches and the ends, even with no clearance."
+        else
+          clearance_message = string.format("The clearance can be at most " .. fmt .. " here - any more and the ends of the dividers run into the half-lap notches (one divider thickness is kept outside the outermost notch).", max)
+        end
+      end
     end
     if loose and general == "" then
       if not DividerCrosses(options) then
         general = "A loose insert needs dividers both ways (2 or more rows and 2 or more columns) - they hold each other up where they cross. A single row of dividers would fall over."
-      elseif options.bottomType == FaceJointType.None then
-        general = "A loose insert needs a bottom to stand on. Choose a bottom type other than None."
       end
+      -- (no bottom is fine: the insert stands on whatever the box stands on)
     end
     if grooves and general == "" then
       local allowance = math.max(0, options.allowance or 0)
@@ -1301,8 +1310,8 @@ end
 |  lifts out in one piece. As the box has no slots or grooves for them, another
 |  insert with a different layout can be cut later and swapped in.
 |
-|  Needs dividers both ways (they hold each other up) and a bottom to stand on -
-|  ValidateDividers says so otherwise.
+|  Needs dividers both ways (they hold each other up) - ValidateDividers says so
+|  otherwise. No bottom is fine: then it stands on whatever the box stands on.
 |
 |  Length and height are set apart: the Clearance (options.dividerClearance, its
 |  own field shown only for Loose insert, 0.5 mm / 0.02in to start with) makes
@@ -1315,6 +1324,31 @@ end
 ]]
 function DividerIsLooseInsert(options)
   return options.dividerJoint == "Loose"
+end
+
+-- The most the Clearance may be: the ends must stay outside the outermost
+-- half-lap notches, with at least one divider thickness of material left beyond
+-- them (else the end runs into a notch or leaves a sliver). Both axes; a 0 or
+-- less means even no clearance leaves that much.          -- by Claude 12/04/2026 (hardi)
+function DividerLooseMaxClearance(options)
+  local t = options.thickness
+  local td = DividerThickness(options)
+  local max
+  for _, axis in ipairs({ "across", "along" }) do
+    if DividerCount(options, axis) > 0 then
+      local len = (axis == "along") and options.depth or options.width
+      local lo, hi
+      for _, ci in ipairs(DividerCrossings(options, axis)) do
+        lo = (lo == nil or ci[1] < lo) and ci[1] or lo
+        hi = (hi == nil or ci[2] > hi) and ci[2] or hi
+      end
+      if lo ~= nil then
+        local m = math.min(lo - t - td, (len - t) - hi - td)
+        max = (max == nil or m < max) and m or max
+      end
+    end
+  end
+  return max
 end
 
 function DividerLooseClearance(options)
