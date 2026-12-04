@@ -2,6 +2,13 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-04 (loose divider insert)
+
+Branch `users/hardiagithub/loose-insert`, after `28fa8c8` (12.8 Beta 1). Idea from issue #103.
+
+- **Dividers: Loose insert**
+  A third choice in the Dividers dropdown next to Fingers and Grooved. Nothing is cut into the walls, bottom or lid: the dividers are only half lapped to each other where they cross (the same notches as with Direction Both, one divider thickness wide). Length and height are set apart: a new **Clearance** box, shown only for Loose insert (0.5 mm / 0.02in to start with), makes them that much shorter at each end; the height is shortened by the existing **Top inset** (0 = up to the lid's underside or the top of the walls). Neither is tied to the allowance, which stays the box joints' own. The whole grid sits loose on the bottom and lifts out in one piece, so the layout can be changed later by cutting another insert. It needs dividers both ways (2 or more rows and columns) and a bottom - the dialog says so otherwise. Saved as `DividerJoint = "Loose"` (code 3 in exports) and `DividerClearance`; the dropdown texts are mapped by `DividerJointText` / `DividerJointFromText` in Dividers.xlua. The preview draws the dividers as plain slabs without fingers or grooves.
+
 ### 2026-11-30 (divider grid)
 
 Branch `users/hardiagithub/collapsible-sections`, after `3cb46bd`.

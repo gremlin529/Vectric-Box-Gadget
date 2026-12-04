@@ -20,7 +20,22 @@ G_maxDividers = 50     -- most dividers the dialog takes (DividerCountField / Di
 G_dividerSlotLayerName = "Divider Slots"   -- tool paths for the through slots the divider fingers go into
 G_dividerLayerName = "Divider Panel"         -- dividers on sheets of their own: their outlines -- by Claude 11/27/2026
 G_dividerCutoutLayerName = "CutOut Dividers" -- ... and their cutout vectors
-DividerJointCodes = { Finger = 1, Groove = 2 }   -- options.dividerJoint as a number (document variables, Export)
+DividerJointCodes = { Finger = 1, Groove = 2, Loose = 3 }   -- options.dividerJoint as a number (document variables, Export); Loose: by Claude 12/04/2026 (hardi)
+
+-- The Dividers dropdown's text for options.dividerJoint and back. "Finger" /
+-- "Groove" / "Loose" are what is kept and saved, so earlier settings still load.
+--                                                       -- by Claude 12/04/2026 (hardi)
+function DividerJointText(joint)
+  if joint == "Groove" then return "Grooved" end
+  if joint == "Loose" then return "Loose insert" end
+  return "Fingers"
+end
+
+function DividerJointFromText(text)
+  if text == "Grooved" or text == "Groove" then return "Groove" end
+  if text == "Loose insert" or text == "Loose" then return "Loose" end
+  return "Finger"
+end
 DividerModeCodes = { Count = 1, Spacing = 2 }    -- options.dividerMode as a number (document variables, Export) -- by Claude 11/27/2026
 -- options.dividerDirection: Across (the original dividers, parallel to Front/Back),
 -- Along (parallel to Left/Right, jointed into Front/Back) or Both (a grid, half
@@ -91,7 +106,7 @@ end
 |
 |  dividerSpace<k> = clear gap in front of divider k; 0 = not set yet (filled with
 |  an even spacing by ResolveDividerSpacing). dividerInset = "Top inset".
-|  dividerJoint = "Finger" or "Groove". dividerThickness = the dividers' own
+|  dividerJoint = "Finger", "Groove" or "Loose". dividerThickness = the dividers' own
 |  thickness (0 = the material thickness); another thickness than the material
 |  puts them on sheets of their own (DividersOnSeparateSheets). -- by Claude 11/27/2026
 |
@@ -104,6 +119,7 @@ function InitDividerOptions(options)
   options.dividerInset = 0
   options.dividerJoint = "Finger"
   options.dividerThickness = 0
+  options.dividerClearance = -1   -- Loose insert: shortened by this at each end; below 0 = not set (ResolveDividerSpacing) -- by Claude 12/04/2026 (hardi)
   options.dividerMode = "Count"   -- "Count" (Count + Space fields) or "Spacing" (as many as fit at dividerMinGap) -- by Claude 11/27/2026
   options.dividerMinGap = 0       -- Spacing mode: the smallest gap allowed; 0 = not set yet (see ResolveDividerSpacing)
   for k = 1, G_maxDividers do
@@ -150,7 +166,8 @@ end
 function DividerDocumentFieldNames()
   local names = { "makeDividers", "dividerCount", "dividerInset", "dividerThickness", "dividerMinGap",
                   "dividerAlongCount", "dividerAlongMinGap",    -- along: by Claude 11/27/2026 (hardi)
-                  "dividerGridRows", "dividerGridCols" }        -- grid size: by Claude 11/29/2026
+                  "dividerGridRows", "dividerGridCols",         -- grid size: by Claude 11/29/2026
+                  "dividerClearance" }                          -- Loose insert: by Claude 12/04/2026 (hardi)
   for k = 1, G_maxDividers do
     names[#names + 1] = "dividerSpace" .. k
   end
@@ -162,7 +179,7 @@ end
 
 -- The divider options that are lengths (rescaled between inches and mm).
 function DividerLengthFieldNames()
-  local names = { "dividerInset", "dividerThickness", "dividerMinGap", "dividerAlongMinGap" }
+  local names = { "dividerInset", "dividerThickness", "dividerMinGap", "dividerAlongMinGap", "dividerClearance" }
   for k = 1, G_maxDividers do
     names[#names + 1] = "dividerSpace" .. k
   end
@@ -189,6 +206,10 @@ function ResolveDividerSpacing(options)
   end
   if options.dividerDirection ~= "Along" and options.dividerDirection ~= "Both" then
     options.dividerDirection = "Across"
+  end
+  -- Loose insert's clearance: 0.5 mm / 0.02in until one is set  -- by Claude 12/04/2026 (hardi)
+  if (tonumber(options.dividerClearance) or -1) < 0 then
+    options.dividerClearance = options.InMM and 0.5 or 0.02
   end
   -- the same for each axis: across (along the depth) and along (along the width)
   --                                                       -- by Claude 11/27/2026 (hardi)
@@ -296,7 +317,9 @@ function AddDividerDialogFields(dialog, options)
   dialog:AddTextField("InvalidDividerThickness", "")
   -- the dropdown says Fingers / Grooved; options.dividerJoint (and what is saved)
   -- stays "Finger" / "Groove", so earlier settings still load -- by Claude 11/26/2026
-  dialog:AddDropDownList("DividerJointSelect", options.dividerJoint == "Groove" and "Grooved" or "Fingers")
+  dialog:AddDropDownList("DividerJointSelect", DividerJointText(options.dividerJoint))
+  dialog:AddDoubleField("DividerClearanceField", DividerLooseClearance(options))   -- Loose insert -- by Claude 12/04/2026 (hardi)
+  dialog:AddTextField("InvalidDividerClearance", "")
   -- Count / Spacing (option texts read back as-is) and Spacing mode's minimum gap -- by Claude 11/27/2026
   dialog:AddDropDownList("DividerModeSelect", options.dividerMode == "Spacing" and "Spacing" or "Count")
   dialog:AddDoubleField("DividerMinGapField", options.dividerMinGap or 0)
@@ -335,8 +358,8 @@ function ReadDividerOptionsFromDialog(dialog, options)
   options.dividerCount = ClampDividerCount(options.dividerCountEntered)
   options.dividerInset = dialog:GetDoubleField("DividerInsetField") or 0
   options.dividerThickness = dialog:GetDoubleField("DividerThicknessField") or 0
-  local joint = dialog:GetDropDownListValue("DividerJointSelect")
-  options.dividerJoint = (joint == "Grooved" or joint == "Groove") and "Groove" or "Finger"
+  options.dividerJoint = DividerJointFromText(dialog:GetDropDownListValue("DividerJointSelect"))
+  options.dividerClearance = dialog:GetDoubleField("DividerClearanceField") or DividerLooseClearance(options)   -- by Claude 12/04/2026 (hardi)
   -- every space in one read: "s1,s2,...". A missing or unreadable entry counts as
   -- 0 (not filled in), which ValidateDividers flags for the spaces in use.
   ReadSpacesList(dialog, "DividerSpacesList", options, "dividerSpace")
@@ -357,7 +380,8 @@ function SaveDividerRegistry(registry, options)
   registry:SetDouble("DividerCount", options.dividerCount or 1)
   registry:SetDouble("DividerInset", options.dividerInset or 0)
   registry:SetDouble("DividerThickness", options.dividerThickness or 0)
-  registry:SetString("DividerJoint", options.dividerJoint == "Groove" and "Groove" or "Finger")
+  registry:SetString("DividerJoint", DividerJointFromText(options.dividerJoint))
+  registry:SetDouble("DividerClearance", tonumber(options.dividerClearance) or -1)   -- by Claude 12/04/2026 (hardi)
   registry:SetString("DividerMode", options.dividerMode == "Spacing" and "Spacing" or "Count")   -- by Claude 11/27/2026
   registry:SetDouble("DividerMinGap", options.dividerMinGap or 0)
   for k = 1, G_maxDividers do
@@ -380,7 +404,8 @@ function LoadDividerRegistry(registry, options)
   options.dividerCount = registry:GetDouble("DividerCount", options.dividerCount)
   options.dividerInset = registry:GetDouble("DividerInset", options.dividerInset or 0)
   options.dividerThickness = registry:GetDouble("DividerThickness", options.dividerThickness or 0)
-  options.dividerJoint = (registry:GetString("DividerJoint", options.dividerJoint or "Finger") == "Groove") and "Groove" or "Finger"
+  options.dividerJoint = DividerJointFromText(registry:GetString("DividerJoint", options.dividerJoint or "Finger"))
+  options.dividerClearance = registry:GetDouble("DividerClearance", tonumber(options.dividerClearance) or -1)   -- by Claude 12/04/2026 (hardi)
   options.dividerMode = (registry:GetString("DividerMode", options.dividerMode or "Count") == "Spacing") and "Spacing" or "Count"   -- by Claude 11/27/2026
   options.dividerMinGap = registry:GetDouble("DividerMinGap", options.dividerMinGap or 0)
   for k = 1, G_maxDividers do
@@ -409,6 +434,9 @@ function ImportDividerSettings(dialog, values, options)
     return v
   end))
   if values.dividerInset ~= nil then dialog:UpdateDoubleField("DividerInsetField", values.dividerInset) end
+  if values.dividerClearance ~= nil and values.dividerClearance >= 0 then   -- by Claude 12/04/2026 (hardi)
+    dialog:UpdateDoubleField("DividerClearanceField", values.dividerClearance)
+  end
   if values.dividerThickness ~= nil and values.dividerThickness > 0 then
     dialog:UpdateDoubleField("DividerThicknessField", values.dividerThickness)
   end
@@ -427,7 +455,10 @@ function ImportDividerSettings(dialog, values, options)
     UpdateCountField(dialog, "DividerCountField", ClampDividerCount(values.dividerCount))
   end
   if values.dividerJoint ~= nil then
-    dialog:UpdateDropDownListValue("DividerJointSelect", values.dividerJoint == DividerJointCodes.Groove and "Grooved" or "Fingers")
+    local joint = "Finger"
+    if values.dividerJoint == DividerJointCodes.Groove then joint = "Groove"
+    elseif values.dividerJoint == DividerJointCodes.Loose then joint = "Loose" end
+    dialog:UpdateDropDownListValue("DividerJointSelect", DividerJointText(joint))
   end
   -- Direction and the along dividers (the page copies DividerAlongSpacesList into
   -- the along Space boxes like the across ones)           -- by Claude 11/27/2026 (hardi)
@@ -527,6 +558,7 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   local general = ""
   local inset_message = ""
   local thickness_message = ""
+  local clearance_message = ""   -- Loose insert -- by Claude 12/04/2026 (hardi)
   local fmt = "%." .. (decimals or 3) .. "f"
   local n = DividerTotalCount(options)   -- both axes -- by Claude 11/27/2026 (hardi)
 
@@ -562,6 +594,17 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
     local fw = DividerFingerWidths(options)
     local divider_height = j.z_top - j.z_bot
     local grooves = DividerUsesGrooves(options)
+    local loose = DividerIsLooseInsert(options)   -- no joints into the box at all -- by Claude 12/04/2026 (hardi)
+    if loose and (tonumber(options.dividerClearance) or 0) < 0 then
+      clearance_message = "The clearance must be 0 or more."
+    end
+    if loose and general == "" then
+      if not DividerCrosses(options) then
+        general = "A loose insert needs dividers both ways (2 or more rows and 2 or more columns) - they hold each other up where they cross. A single row of dividers would fall over."
+      elseif options.bottomType == FaceJointType.None then
+        general = "A loose insert needs a bottom to stand on. Choose a bottom type other than None."
+      end
+    end
     if grooves and general == "" then
       local allowance = math.max(0, options.allowance or 0)
       local gw = DividerGrooveWidth(options)
@@ -574,10 +617,10 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
     end
     local side_joints = ((DividerCount(options, "across") > 0) and (j.side1 or j.side2))
                      or ((DividerCount(options, "along") > 0) and (j.end1 or j.end2))
-    if not grooves and general == "" and inset_message == "" and side_joints and divider_height <= (fw.side or 0) + 0.0001 then
+    if not grooves and not loose and general == "" and inset_message == "" and side_joints and divider_height <= (fw.side or 0) + 0.0001 then
       general = string.format("The dividers are only " .. fmt .. " tall inside the box - too short for a side joint of " .. fmt .. ". Use a smaller side joint width or a taller box.", divider_height, fw.side or 0)
     end
-    if not grooves and general == "" and not options.no_toolpath and effective_diameter
+    if not grooves and not loose and general == "" and not options.no_toolpath and effective_diameter
         and effective_diameter > 0 and td <= effective_diameter + 0.0001 then
       general = string.format("The divider slots are only " .. fmt .. " wide (the divider thickness), the tool does not fit in them (" .. fmt .. "). Use a smaller tool.", td, effective_diameter)
     end
@@ -589,7 +632,7 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   end
 
   if report_as_dialog then
-    for _, m in ipairs({ count_message, min_gap_message, along_count_message, along_min_gap_message, thickness_message }) do
+    for _, m in ipairs({ count_message, min_gap_message, along_count_message, along_min_gap_message, thickness_message, clearance_message }) do
       if m ~= "" then
         DisplayMessageBox(m)
         return false
@@ -632,12 +675,13 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   set_text(dialog, "InvalidDividerInset", inset_message)
   set_text(dialog, "InvalidDividerCount", count_message)
   set_text(dialog, "InvalidDividerThickness", thickness_message)
+  set_text(dialog, "InvalidDividerClearance", clearance_message)   -- by Claude 12/04/2026 (hardi)
   set_text(dialog, "InvalidDividerMinGap", min_gap_message)   -- by Claude 11/27/2026
   set_text(dialog, "InvalidDividerAlongSpaces", SpaceList(along_messages))   -- by Claude 11/27/2026 (hardi)
   set_text(dialog, "InvalidDividerAlongCount", along_count_message)
   set_text(dialog, "InvalidDividerAlongMinGap", along_min_gap_message)
   return general == "" and inset_message == "" and count_message == "" and min_gap_message == ""
-     and along_count_message == "" and along_min_gap_message == "" and thickness_message == ""
+     and along_count_message == "" and along_min_gap_message == "" and thickness_message == "" and clearance_message == ""
      and next(messages) == nil and next(along_messages) == nil
 end
 
@@ -1248,6 +1292,92 @@ function MakeGroovedDividerFace(options, facesToMake, index, axis)
   return Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, nil)
 end
 
+--[[  -------------- Loose insert --------------------------------------------------
+|
+|  "Dividers: Loose insert": nothing is cut into the walls, bottom or lid. The
+|  dividers are only half lapped to each other where they cross (the same notches
+|  as Fingers / Grooved with Direction Both) and are made a clearance smaller than
+|  the inside of the box all round, so the whole grid sits loose on the bottom and
+|  lifts out in one piece. As the box has no slots or grooves for them, another
+|  insert with a different layout can be cut later and swapped in.
+|
+|  Needs dividers both ways (they hold each other up) and a bottom to stand on -
+|  ValidateDividers says so otherwise.
+|
+|  Length and height are set apart: the Clearance (options.dividerClearance, its
+|  own field shown only for Loose insert, 0.5 mm / 0.02in to start with) makes
+|  the dividers that much shorter at each end; the height is shortened by the
+|  Top inset alone (0 = right up to the lid's underside or the top of the walls).
+|  Neither is tied to the allowance, which stays the box joints' own.
+|
+|  Added by Claude 12/04/2026 (hardi)
+|
+]]
+function DividerIsLooseInsert(options)
+  return options.dividerJoint == "Loose"
+end
+
+function DividerLooseClearance(options)
+  local c = tonumber(options.dividerClearance) or -1
+  if c < 0 then
+    c = options.InMM and 0.5 or 0.02   -- not set yet
+  end
+  return c
+end
+
+-- Plain rectangle: inside length less the clearance at both ends, from the top
+-- of the bottom panel to the lid's underside or the top of the walls, less the
+-- Top inset; notched where it crosses.
+function MakeLooseDividerFace(options, facesToMake, index, axis)
+  local t = options.thickness
+  local sp = options.start_point
+  local c = DividerLooseClearance(options)
+  local j = DividerJoints(options, facesToMake)
+  local f = DividerPartFrame(options, j, index, axis)
+  local xl = sp.x + t + c
+  local xr = sp.x + f.length - t - c
+  local yb = sp.y + j.z_bot
+  local yt = sp.y + j.z_top   -- the height is shortened by the Top inset only
+  local run = DividerGrooveRunOn(options)
+  local ymid = 0.5*(yb + yt)
+
+  -- half-lap notches: from the top (across) to just below the middle, or from
+  -- the bottom (along) to just above it - as MakeGroovedDividerFace (one divider
+  -- thickness wide, no allowance)
+  local bottom_ivs, top_ivs = {}, {}
+  for _, ci in ipairs(f.crossings) do
+    if f.notch_bottom then
+      bottom_ivs[#bottom_ivs + 1] = { ci[1], ci[2], -((ymid + 0.5*run) - yb), false }
+    else
+      top_ivs[#top_ivs + 1] = { ci[1], ci[2], -(yt - (ymid - 0.5*run)), false }
+    end
+  end
+
+  local tablist = {}
+  local contour = Contour(0.0)
+  contour:AppendPoint(Point2D(xl, yb))
+  if #bottom_ivs > 0 then
+    DrawDividerEdgeFeatures(contour, Point2D(xl, yb), unit_x, -unit_y, xr - xl,
+      EdgeFeats(bottom_ivs, t + c, 1), tablist, nil)
+  else
+    LineToIfNeeded(contour, Point2D(xr, yb))
+    AddMiddleOfLastSpanToList(contour, tablist)
+  end
+  LineToIfNeeded(contour, Point2D(xr, yt))
+  AddMiddleOfLastSpanToList(contour, tablist)
+  if #top_ivs > 0 then
+    DrawDividerEdgeFeatures(contour, Point2D(xr, yt), -unit_x, unit_y, xr - xl,
+      EdgeFeats(top_ivs, f.length - t - c, -1), tablist, nil)
+  else
+    LineToIfNeeded(contour, Point2D(xl, yt))
+    AddMiddleOfLastSpanToList(contour, tablist)
+  end
+  LineToIfNeeded(contour, Point2D(xl, yb))
+  AddMiddleOfLastSpanToList(contour, tablist)
+
+  return Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, nil)
+end
+
 --[[  -------------- MakeDividerFace --------------------------------------------------
 |
 |  One divider: the inside width (Left to Right inside faces) by z_bot..z_top,
@@ -1256,6 +1386,9 @@ end
 |
 ]]
 function MakeDividerFace(options, facesToMake, index, axis)
+  if DividerIsLooseInsert(options) then
+    return MakeLooseDividerFace(options, facesToMake, index, axis)   -- by Claude 12/04/2026 (hardi)
+  end
   if DividerUsesGrooves(options) then
     return MakeGroovedDividerFace(options, facesToMake, index, axis)   -- by Claude 11/26/2026
   end
@@ -1342,6 +1475,9 @@ end
 |
 ]]
 function AddDividerSlotsToFaces(faces, options, facesToMake)
+  if DividerIsLooseInsert(options) then
+    return   -- a loose insert: nothing cut into the walls, bottom or lid -- by Claude 12/04/2026 (hardi)
+  end
   local n = DividerCount(options, "across")
   local n_along = DividerCount(options, "along")   -- by Claude 11/27/2026 (hardi)
   if n + n_along == 0 then

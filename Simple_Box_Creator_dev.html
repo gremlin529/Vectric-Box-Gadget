@@ -46,7 +46,7 @@
        centred: an IE7 dropdown doesn't take the page's font (it used the system font
        at 15px, sitting low in the box), and padding on its native control throws the
        text off. Still 100px, lined up with the Space boxes.  -- by Claude 11/27/2026 */
-    .field-row select#DividerJointSelect { width: 100px; padding: 0; font-family: Tahoma, Arial, sans-serif; font-size: 15px; }
+    .field-row select#DividerJointSelect { width: 112px; padding: 0; font-family: Tahoma, Arial, sans-serif; font-size: 15px; }
     /* The section's labels: 80px instead of the usual 100px, so the boxes sit about
        20% closer to them; the Dividers dropdown and the Space boxes keep lining up as
        both use it. Count / Top inset / Thickness: tight labels that can't wrap, small
@@ -398,10 +398,11 @@
                  swallows the line break): a space there pushed the dropdown a few
                  pixels right of the Space boxes below, whose labels butt straight
                  up against them.                         -- by Claude 11/26/2026 -->
-            <td class="divider-head-left"><div class="field-row"><label for="DividerJointSelect" class="divider-label" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them.">Dividers</label><!--
-            --><select id="DividerJointSelect" onchange="onDividerFieldChanged()" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them.">
+            <td class="divider-head-left"><div class="field-row"><label for="DividerJointSelect" class="divider-label" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">Dividers</label><!--
+            --><select id="DividerJointSelect" onchange="onDividerFieldChanged()" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">
               <option value="Fingers">Fingers</option>
               <option value="Grooved">Grooved</option>
+              <option value="Loose insert">Loose insert</option>
             </select><!--
             Count / Spacing in place of the Count label, then its box: the count, or in
             Spacing mode the minimum gap (its own box - the count box holds whole numbers
@@ -413,6 +414,10 @@
             --><input type="button" id="DividerSpaceEvenly" class="divider-even-button" value="Space Evenly" title="Set every unlocked space to the same size; locked sizes stay as they are" onclick="dividerSpaceEvenlyButton(0)" />
             </div></td>
             <td class="divider-head-right"><div class="field-row"><!--
+            Loose insert's clearance, shown only with that option (updateDividerClearanceBox);
+            inline span, normal flow - IE7 zoom                 -- by Claude 12/04/2026 (hardi)
+            --><span id="DividerClearanceBox" style="display: none;"><label for="DividerClearanceField" class="divider-inset-label" title="Loose insert only: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Not tied to the allowance, which stays the box joints&#39; own.">Clearance</label><!--
+            --><input type="number" class="calcfield divider-small-field" step="any" id="DividerClearanceField" placeholder="Clearance" title="Loose insert only: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Not tied to the allowance, which stays the box joints&#39; own." onchange="onDividerFieldChanged()"/></span><!--
             --><label for="DividerInsetField" class="divider-inset-label" title="0 = the dividers run right to the top (and finger into the lid where there is one). More than 0 = they stop this much lower than that - below the top of the walls on an open box, below the underside of the lid otherwise - and no longer finger into the lid.">Top inset</label><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerInsetField" placeholder="Inset" title="0 = the dividers run right to the top (and finger into the lid where there is one). More than 0 = they stop this much lower than that - below the top of the walls on an open box, below the underside of the lid otherwise - and no longer finger into the lid." onchange="onDividerFieldChanged()"/><!--
             --><label for="DividerThicknessField" class="divider-thickness-label" title="Thickness of the dividers - set to the material thickness when Dividers is ticked. Another thickness means they are cut from other stock: they always go on sheets of their own (with their own cutout depth), and their slots / grooves are made for this thickness (grooves + the allowance).">Thickness</label><!--
@@ -920,6 +925,7 @@
     <!-- Dividers: per-space errors, plus one for the rest (shown under the spaces) -- by Claude 11/26/2026 -->
     <input type="text" id="InvalidDividers" value=""/>
     <input type="text" id="InvalidDividerInset" value=""/>
+    <input type="text" id="InvalidDividerClearance" value=""/><!-- Loose insert -- by Claude 12/04/2026 (hardi) -->
     <!-- every Space field's message as "k:message|k:message" (one field instead of 50), plus count / thickness -- by Claude 11/27/2026 -->
     <input type="text" id="InvalidDividerSpaces" value=""/>
     <!-- all 50 Space boxes' values as "s1,s2,...", the one field Lua reads them from
@@ -1771,7 +1777,17 @@
     if (g_dgrid.inited) { dgShowLocks(); }
   }
 
+  // Clearance box only with Loose insert                 -- by Claude 12/04/2026 (hardi)
+  function updateDividerClearanceBox() {
+    var box = document.getElementById("DividerClearanceBox");
+    if (!box) { return; }
+    var show = selectedValue("DividerJointSelect", "Fingers") === "Loose insert";
+    var want = show ? "inline" : "none";
+    if (box.style.display !== want) { box.style.display = want; }
+  }
+
   function updateDividerInfo() {
+    updateDividerClearanceBox();   // by Claude 12/04/2026 (hardi)
     var out = document.getElementById("DividerInfoText");
     if (!out) { return; }
     // nothing to show while Dividers is off (its section is hidden) - and
@@ -3298,6 +3314,7 @@
     "InvalidLidHoleRadius":     "LidHoleRadiusField",
     "InvalidLidHoleDepth":      "LidHoleDepthField",
     "InvalidDividerInset":      "DividerInsetField",    // dividers -- by Claude 11/26/2026
+    "InvalidDividerClearance":  "DividerClearanceField",   // Loose insert -- by Claude 12/04/2026 (hardi)
     "InvalidDividerCount":      "DividerCountField",    // the Space fields: InvalidDividerSpaces, see updateDividerSpaceFlags -- by Claude 11/27/2026
     "InvalidDividerThickness":  "DividerThicknessField",
     "InvalidDividerMinGap":     "DividerMinGapField",   // Spacing mode -- by Claude 11/27/2026
@@ -3775,12 +3792,13 @@
   //                                                           -- by Claude 11/26/2026
   function isoDividerSettings(t) {
     var cb = document.getElementById("MakeDividers");
-    var D = { ys: [], xs: [], key: "off", inset: 0, groove: false, td: t };   // xs: along -- by Claude 11/27/2026 (hardi)
+    var D = { ys: [], xs: [], key: "off", inset: 0, groove: false, loose: false, td: t };   // xs: along -- by Claude 11/27/2026 (hardi)
     if (!(cb && cb.checked) || !(t > 0)) { return D; }
     var tdEl = document.getElementById("DividerThicknessField");   // the dividers' own thickness -- by Claude 11/27/2026
     var tdv = tdEl ? parseFloat(tdEl.value) : NaN;
     if (tdv > 0) { D.td = tdv; }
     D.groove = selectedValue("DividerJointSelect", "Fingers") === "Grooved";   // by Claude 11/26/2026
+    D.loose = selectedValue("DividerJointSelect", "Fingers") === "Loose insert";   // no joints into the box -- by Claude 12/04/2026 (hardi)
     var ins = document.getElementById("DividerInsetField");   // Top inset -- by Claude 11/26/2026
     D.inset = ins ? (parseFloat(ins.value) || 0) : 0;
     if (D.inset < 0) { D.inset = 0; }
@@ -3808,7 +3826,7 @@
       D.xs.push(x);
       x += D.td;
     }
-    D.key = D.ys.join(",") + "/" + D.xs.join(",") + "/" + D.inset + "/" + D.groove + "/" + D.td;
+    D.key = D.ys.join(",") + "/" + D.xs.join(",") + "/" + D.inset + "/" + D.groove + "/" + D.loose + "/" + D.td;
     return D;
   }
 
@@ -5011,6 +5029,9 @@
       // shows of the grooves is drawn per divider below.          -- by Claude 11/26/2026
       var dvGroove = dvs.groove;
       if (dvGroove) { dvSide = []; dvBot = []; dvLid = []; }
+      // Loose insert: no fingers and no grooves - plain slabs, half lapped where
+      // they cross                                         -- by Claude 12/04/2026 (hardi)
+      if (dvs.loose) { dvSide = []; dvBot = []; dvLid = []; dJB = false; dJL = false; }
       // free-standing fingers (their wall / panel not there) vs. buried ones
       var lidClosed = fc.lid && lid.type === "Fingers";
       var freeTop = dJL && !lidClosed;               // Flat / Inset lids are drawn lifted clear
