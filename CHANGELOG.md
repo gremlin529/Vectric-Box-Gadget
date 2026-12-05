@@ -2,6 +2,13 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-04 (moulding finger edges)
+
+Branch `users/gremlin/Moulding`.
+
+- **Moulding rails reach the outside edge on every finger**
+  `G_mouldingRailInsideTrim` shortened the wrong end of the rails on fingers that stick out of the part (the Left/Right walls, and the top and bottom edges of Front/Back), so they stopped short of the outside edge. On sockets (bottom, lid, the upright edges of Front/Back) it was already right. `SplitFingerSides` (FingerSides.xlua) now works out which end is the base for each finger, and only that end is trimmed. Rail directions and layers are unchanged. Not yet run in VCarve.
+
 ### 2026-12-02 (moulding finger edges)
 
 Branch `users/gremlin/Moulding`.

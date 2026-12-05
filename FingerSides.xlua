@@ -171,20 +171,31 @@ end
 
 -- Splits the faces' finger-side groups into the InsideOut lines (1st of each
 -- pair) and the OutsideIn lines (2nd), see the order at the top of this file.
+-- Each entry is { line = contour, base_at_start = true when the line, as drawn,
+-- starts at the base of the finger / socket (the inside corner) }.
+-- A pair is either a finger sticking out of the part (drawn from its base) or a
+-- socket cut into it (drawn from the part's edge). Outlines run anti-clockwise,
+-- so it's a finger when the 1st line turns right from the edge's direction, and
+-- a socket when it turns left; turning the part on the sheet doesn't change that.
+--                                                              -- by Claude 12/4/2026
 function SplitFingerSides(fingerSideContours)
   local inside_out, outside_in = {}, {}
   for i = 1, #fingerSideContours do
-    local first = true
+    local first = nil
     local pos = fingerSideContours[i]:GetHeadPosition()
     while pos ~= nil do
       local c
       c, pos = fingerSideContours[i]:GetNext(pos)
-      if first then
-        inside_out[#inside_out + 1] = c:Clone()
+      if first == nil then
+        first = c:Clone()
       else
-        outside_in[#outside_in + 1] = c:Clone()
+        local s, e, far = first.StartPoint2D, first.EndPoint2D, c.EndPoint2D
+        local cross = (far.x - s.x)*(e.y - s.y) - (far.y - s.y)*(e.x - s.x)
+        local is_finger = cross < 0
+        inside_out[#inside_out + 1] = { line = first, base_at_start = is_finger }
+        outside_in[#outside_in + 1] = { line = c:Clone(), base_at_start = not is_finger }
+        first = nil
       end
-      first = not first
     end
   end
   return inside_out, outside_in
@@ -192,18 +203,19 @@ end
 
 -- Each line as a vector of its own on the layer (not grouped), so the
 -- template's layer selection takes every rail.
-local function AddRails(job, lines, layer_name, inside_at_start, trim)
+local function AddRails(job, lines, layer_name, trim)
   -- Each line is reversed (same place, other end first): as the finger code
   -- draws them they start at the wrong end for their layer's name - in VCarve
   -- the InsideOut lines started at the box's outside edge.   -- by Claude 12/1/2026
-  -- After reversing, the inside end is the start of an InsideOut line and the
-  -- end of an OutsideIn line (inside_at_start). That end is pulled back by
-  -- `trim` (G_mouldingRailInsideTrim x bit diameter); a line no longer than
-  -- the trim is left out.                                      -- by Claude 12/1/2026
+  -- The base end (inside corner) is pulled back by `trim`
+  -- (G_mouldingRailInsideTrim x bit diameter); the other end always reaches the
+  -- part's outside edge. A line no longer than the trim is left out.
+  --                                            -- by Claude 12/1/2026, 12/4/2026
   local layer = job.LayerManager:GetLayerWithName(layer_name)
   for i = 1, #lines do
-    lines[i]:Reverse()
-    local line = lines[i]
+    local line = lines[i].line
+    line:Reverse()
+    local base_at_start = not lines[i].base_at_start   -- reversed just above
     if trim > 0 then
       local s, e = line.StartPoint2D, line.EndPoint2D
       local len = math.sqrt((e.x - s.x)^2 + (e.y - s.y)^2)
@@ -211,7 +223,7 @@ local function AddRails(job, lines, layer_name, inside_at_start, trim)
         line = nil
       else
         local f = trim / len
-        if inside_at_start then
+        if base_at_start then
           s = Point2D(s.x + (e.x - s.x)*f, s.y + (e.y - s.y)*f)
         else
           e = Point2D(e.x + (s.x - e.x)*f, e.y + (s.y - e.y)*f)
@@ -261,8 +273,8 @@ function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
   -- shortened at the inside end by G_mouldingRailInsideTrim bit diameters
   -- (radius is the bit's radius)                               -- by Claude 12/1/2026
   local trim = (G_mouldingRailInsideTrim or 0) * 2 * radius
-  AddRails(job, outside_in, G_outsideInRailLayerName, false, trim)
-  AddRails(job, inside_out, G_insideOutRailLayerName, true, trim)
+  AddRails(job, outside_in, G_outsideInRailLayerName, trim)
+  AddRails(job, inside_out, G_insideOutRailLayerName, trim)
 
   -- two arcs side by side, 2 radii apart, left of the job's bottom left corner
   local y = job.MinY + radius
