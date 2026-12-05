@@ -1446,7 +1446,7 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddToolPickerValidToolType("RoundoverToolChooseButton", Tool.FORM_TOOL)
   dialog:AddDoubleField("RoundoverCutDepthField", options.roundover_cut_depth)
 
-  -- Moulding (Ball Nose) bit picker. Ball nose asked for; end mills can be picked
+  -- Ball nose bit picker. Ball nose asked for; end mills can be picked
   -- too but get a warning (WarnMouldingTool), not an error. -- by Claude 12/4/2026
   -- The picker lists only the types added here - with none it showed no bits at
   -- all. Each call adds one more type.                       -- by Claude 12/4/2026
@@ -1650,7 +1650,7 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
         return false
       end
     end
-    -- Moulding (Ball Nose): its own bit has to be picked     -- by Claude 12/4/2026
+    -- Ball nose: its own bit has to be picked     -- by Claude 12/4/2026
     if (not options.no_toolpath) and UsesMouldingBallNose(options) and not Tool_ok(options.moulding_tool) then
       DisplayMessageBox("No moulding tool selected or tool diameter is invalid.\n\nClick 'Ball Nose' under Tools and pick a valid ball nose bit.")
       return false
@@ -1893,7 +1893,7 @@ function ReadOptionsFromDialog(dialog, options, sideDoveTail, bottomDoveTail, li
   -- Roundover tool + cut depth
   options.roundover_tool = dialog:GetTool("RoundoverToolChooseButton")
   options.roundover_cut_depth = dialog:GetDoubleField("RoundoverCutDepthField")
-  options.moulding_tool = dialog:GetTool("MouldingToolChooseButton")   -- Moulding (Ball Nose) -- by Claude 12/4/2026
+  options.moulding_tool = dialog:GetTool("MouldingToolChooseButton")   -- Ball nose -- by Claude 12/4/2026
 
   ------------------------------------------------------------------
   -- NEW: clamp Joint Width (SideTabWidthField) to

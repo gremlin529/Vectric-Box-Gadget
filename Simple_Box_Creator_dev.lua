@@ -399,7 +399,7 @@ function main(script_path)
 
   options.roundover_tool = roundover_tool
 
-  -- Moulding (Ball Nose): the bit the moulding toolpaths are cut with -- by Claude 12/4/2026
+  -- Ball nose: the bit the moulding toolpaths are cut with -- by Claude 12/4/2026
   local moulding_tool = Tool("0.125 Inch Ball Nose", Tool.BALL_NOSE)
   moulding_tool.ToolDia = 0.125
   moulding_tool.InMM = false
@@ -476,7 +476,7 @@ function main(script_path)
     return false
   end
 
-  local _, mouldingSheets = CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
+  local _, mouldingSheets, pendingCutouts = CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
 
   SetSheet(job, base_sheet_name)
 
@@ -490,9 +490,21 @@ function main(script_path)
   -- missing.                                                    -- by Claude 12/1/2026, 12/2/2026
   if mouldingSheets and #mouldingSheets > 0 and not options.no_toolpath then
     pcall(function() job:Refresh2DView() end)
-    -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026; Moulding (Ball Nose): its own bit -- by Claude 12/4/2026
+    -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026; Ball nose: its own bit -- by Claude 12/4/2026
     CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool, mouldingSheets,
       UsesMouldingBallNose(options) and options.moulding_tool or nil)
+  end
+
+  -- Moulding: the cutouts were held back so they come after the moulding
+  -- toolpaths - the parts stay put while the finger edges are cut. Each on its
+  -- own sheet, then back to the starting sheet.               -- by Claude 12/4/2026
+  if pendingCutouts and #pendingCutouts > 0 then
+    for i = 1, #pendingCutouts do
+      if SetSheet(job, pendingCutouts[i].sheet) then
+        pendingCutouts[i].make()
+      end
+    end
+    SetSheet(job, base_sheet_name)
   end
 
   SaveDefaultsToRegistry(options, false)
@@ -881,6 +893,7 @@ end
 function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
   local offset_radius = 0.5 * converted_tool_diameter - options.allowance
   local mouldingSheets = {}   -- names of the sheets that got moulding rails for finger joints -- by Claude 12/1/2026, list 12/2/2026
+  local pendingCutouts = {}   -- Moulding: { sheet =, make = } per sheet, made by main() after the moulding -- by Claude 12/4/2026
 
   -- Grooved bottom thinner than the material: it has to be cut from separate stock,
   -- so its vectors go on their own layers with their own (shallower) cutout toolpath
@@ -1082,6 +1095,13 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         -- Divider slots, cut right through before the parts are cut free (Dividers.xlua) -- by Claude 11/26/2026
         CreateDividerSlotToolpath(job, options, slot_objects, sheet_faces)   -- sheet_faces: blind sockets -- by Claude 12/04/2026
 
+        -- The cutouts come last, after anything that rounds the finger edges, so
+        -- the parts aren't cut free (and can't move) before that is cut. The
+        -- roundover toolpath is already made above, with the vectors. The
+        -- moulding toolpaths only come from the templates in main(), after every
+        -- sheet, so with Moulding the cutouts are handed back (pendingCutouts)
+        -- and main() makes them after the moulding.             -- by Claude 12/4/2026
+        local function MakeCutouts()
         if cutout_objects ~= nil then
           CreateCutoutToolpath(
             options.tool,
@@ -1128,6 +1148,12 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
             divider_cutout_objects,
             DividerCutoutName(options))
         end
+        end -- MakeCutouts
+        if UsesMouldingFingerEdges(options) then
+          pendingCutouts[#pendingCutouts + 1] = { sheet = sheet_name, make = MakeCutouts }   -- by Claude 12/4/2026
+        else
+          MakeCutouts()
+        end
       end -- not options.no_toolpath
 
     end -- if #sheet_faces > 0 then
@@ -1136,5 +1162,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
   -- Moulding templates are loaded by main() once everything is made; this only
   -- says which sheets got moulding rails (so the template's toolpaths can be
   -- checked against them).                                   -- by Claude 12/1/2026, 12/2/2026
-  return true, mouldingSheets
+  -- pendingCutouts: with Moulding, each sheet's cutouts, for main() to make once
+  -- the moulding toolpaths are in.                            -- by Claude 12/4/2026
+  return true, mouldingSheets, pendingCutouts
 end

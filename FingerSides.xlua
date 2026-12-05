@@ -63,7 +63,7 @@ end
 G_dogbonesNormal = "Normal"
 G_dogbonesMoulding = "Moulding"
 G_dogbonesRoundover = "Roundover Bit"
-G_dogbonesMouldingBallNose = "Moulding (Ball Nose)"   -- by Claude 12/4/2026
+G_dogbonesMouldingBallNose = "Ball nose"   -- by Claude 12/4/2026
 
 -- The dropdown text for the options.
 function DogbonesSelectValue(options)
@@ -487,7 +487,7 @@ end
 | to all of them. Returns false (after a message) when a template is missing or
 | doesn't load, the bit couldn't be swapped, or a sheet is missing its moulding
 | toolpaths.                                                   -- by Claude 12/1/2026
-| moulding_tool (Moulding (Ball Nose)): when given, that bit goes into the
+| moulding_tool (Ball nose): when given, that bit goes into the
 | template's toolpaths instead, whatever G_mouldingUseBoxTool says, with its own
 | stepover - the template's isn't carried over.               -- by Claude 12/4/2026
 ]]

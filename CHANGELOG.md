@@ -6,6 +6,12 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/gremlin/Moulding`.
 
+- **Dogbones: "Moulding (Ball Nose)" is now "Ball nose"**
+  The longest Dogbones choice was cut off in its 95px dropdown. Widening the dropdown (and narrowing its label) was tried and backed out; the choice is now called "Ball nose" instead, which fits at the usual size. It is saved as before (`fingerEdgeMethod = "MouldingBallNose"`), so saved defaults and exported settings are unaffected. The tool button under Tools still reads "Ball Nose".
+
+- **Finger edges are cut before the parts are cut out**
+  With no dogbones, the moulding toolpaths now come before the cutouts, so the parts can't move while their finger edges are cut. The templates are only loaded once every sheet is made (in `main`), so with either Moulding choice `CreateBoxToolpaths` hands back each sheet's cutouts (`pendingCutouts`) instead of making them. `main` makes them on their own sheets after the moulding toolpaths, also if the templates fail to load. The roundover toolpath was already made before the cutouts (with the vectors) and is unchanged. Not yet run in VCarve.
+
 - **Part Layout: Best Fit / Horizontal / Vertical**
   The Part Layout dropdown now reads Best Fit, Horizontal and Vertical instead of Auto, Normal and Rotated (tooltip too). `options.partLayout` still holds "Auto" / "Normal" / "Rotated", so the registry, exported settings and SheetArrangement.xlua are unchanged; `PartLayoutToDialog` / `PartLayoutFromDialog` (DisplayDialog.xlua) translate, also for imported settings. Not checked in VCarve.
 

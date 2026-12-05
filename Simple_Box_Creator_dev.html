@@ -308,14 +308,14 @@
                under Tools. Option texts are read back by Lua (DogbonesSelectValue in
                FingerSides.xlua), keep them as they are. Normal-flow field-row, so the
                IE7 zoom applies.                                 -- by Claude 12/1/2026
-               Moulding (Ball Nose): the same moulding, cut with a ball nose bit
+               Ball nose: the same moulding, cut with a ball nose bit
                picked under Tools.                               -- by Claude 12/4/2026 -->
-          <div class="field-row" id="showHideDogbones" title="Normal: dogbones in the inside corners of the finger joints. Moulding: no dogbones, the finger edges are rounded over by moulding toolpaths along each finger side, loaded from the gadget's Templates folder. Moulding (Ball Nose): the same, cut with a ball nose bit picked under Tools. Roundover Bit: no dogbones, the finger edges are rounded over by a roundover bit, picked under Tools.">
+          <div class="field-row" id="showHideDogbones" title="Normal: dogbones in the inside corners of the finger joints. Moulding: no dogbones, the finger edges are rounded over by moulding toolpaths along each finger side, loaded from the gadget's Templates folder. Ball nose: the same moulding, cut with a ball nose bit picked under Tools. Roundover Bit: no dogbones, the finger edges are rounded over by a roundover bit, picked under Tools.">
             <label for="DogbonesSelect">Dogbones</label>
             <select id="DogbonesSelect" onchange="updateRoundoverToolVisibility()">
               <option value="Normal">Normal</option>
               <option value="Moulding">Moulding</option>
-              <option value="Moulding (Ball Nose)">Moulding (Ball Nose)</option>
+              <option value="Ball nose">Ball nose</option>
               <option value="Roundover Bit">Roundover Bit</option>
             </select>
           </div>
@@ -391,7 +391,7 @@
         </div>
       </div>
 
-      <!-- Moulding (Ball Nose) bit picker: the bit the moulding toolpaths are cut
+      <!-- Ball nose bit picker: the bit the moulding toolpaths are cut
            with. Floated tool-bar like the roundover row (IE7 zoom applies).
            A bit that isn't a ball nose turns its name yellow (WarnMouldingTool).
                                                                  -- by Claude 12/4/2026 -->
@@ -5774,7 +5774,7 @@
   // update either. Poll its text instead: the tool's diameter feeds into the
   // joint-width/dovetail tool-fit checks, so picking a new tool should also
   // trip DimensionsChanged and re-run validation.
-  // The Moulding (Ball Nose) bit's name too: Lua checks its type (WarnMouldingTool).
+  // The Ball nose bit's name too: Lua checks its type (WarnMouldingTool).
   //                                                           -- by Claude 12/4/2026
   var g_lastToolName = null;
   function toolNamesNow() {
@@ -5870,10 +5870,10 @@
     if (roundoverRow) {
       roundoverRow.style.display = (isBoxJoint && roundoverBit) ? "block" : "none";
     }
-    // Moulding (Ball Nose): its own bit row               -- by Claude 12/4/2026
+    // Ball nose: its own bit row               -- by Claude 12/4/2026
     var mouldingRow = document.getElementById("showHideMouldingTool");
     if (mouldingRow) {
-      mouldingRow.style.display = (isBoxJoint && dogVal === "Moulding (Ball Nose)") ? "block" : "none";
+      mouldingRow.style.display = (isBoxJoint && dogVal === "Ball nose") ? "block" : "none";
     }
     updateRoundoverDepthNotice();   // only while the row is shown -- by Claude 12/04/2026
     updateFoldedSectionFlags();   // Tools red / header text follow the roundover row -- by Claude 12/1/2026
