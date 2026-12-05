@@ -159,7 +159,7 @@ function AddFingerSideRoundover(job, options, fingerSideContours, make_toolpath)
       AddGroupToJob(job, fingerSideContours[i], G_fingerSideLayerName)
   end
 
-  if make_toolpath then
+  if make_toolpath and #finger_side_objects > 0 then
     CreateFingerSideToolpath(
       G_fingerSideLayerName,
       options.roundover_tool,
