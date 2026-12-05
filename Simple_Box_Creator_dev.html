@@ -91,8 +91,11 @@
     /* folded Tools: the cutting tool after the title, as written (not upper case) -- by Claude 11/28/2026 */
     .section-header-info { text-transform: none; letter-spacing: 0; font-weight: normal; }
     /* span.tool-missing# beats the stylesheet's #ToolNameField colour */
-    span#ToolNameField.tool-missing, span#RoundoverToolNameField.tool-missing { color: #cc3333; font-weight: bold; }
-    body.dark-mode span#ToolNameField.tool-missing, body.dark-mode span#RoundoverToolNameField.tool-missing { color: #ff7b7b; }
+    span#ToolNameField.tool-missing, span#RoundoverToolNameField.tool-missing, span#MouldingToolNameField.tool-missing { color: #cc3333; font-weight: bold; }
+    body.dark-mode span#ToolNameField.tool-missing, body.dark-mode span#RoundoverToolNameField.tool-missing, body.dark-mode span#MouldingToolNameField.tool-missing { color: #ff7b7b; }
+    /* a tool that's allowed but not the type asked for (WarnMouldingTool): yellow, the notice colours -- by Claude 12/4/2026 */
+    span#MouldingToolNameField.tool-warning { color: #a08400; font-weight: bold; background-color: #fff8c4; }
+    body.dark-mode span#MouldingToolNameField.tool-warning { color: #e0c850; background-color: #38341a; }
     /* Divider grid: top view of the compartments, a table (IE7-safe, normal flow).
        Column widths over the top, row depths down the left, the dividers as dark
        strips. Built by renderDividerGrid.              -- by Claude 11/28/2026 (hardi) */
@@ -297,12 +300,15 @@
                folder; Roundover Bit = no dogbones, rounded by the roundover bit picked
                under Tools. Option texts are read back by Lua (DogbonesSelectValue in
                FingerSides.xlua), keep them as they are. Normal-flow field-row, so the
-               IE7 zoom applies.                                 -- by Claude 12/1/2026 -->
-          <div class="field-row" id="showHideDogbones" title="Normal: dogbones in the inside corners of the finger joints. Moulding: no dogbones, the finger edges are rounded over by moulding toolpaths along each finger side, loaded from the gadget's Templates folder. Roundover Bit: no dogbones, the finger edges are rounded over by a roundover bit, picked under Tools.">
+               IE7 zoom applies.                                 -- by Claude 12/1/2026
+               Moulding (Ball Nose): the same moulding, cut with a ball nose bit
+               picked under Tools.                               -- by Claude 12/4/2026 -->
+          <div class="field-row" id="showHideDogbones" title="Normal: dogbones in the inside corners of the finger joints. Moulding: no dogbones, the finger edges are rounded over by moulding toolpaths along each finger side, loaded from the gadget's Templates folder. Moulding (Ball Nose): the same, cut with a ball nose bit picked under Tools. Roundover Bit: no dogbones, the finger edges are rounded over by a roundover bit, picked under Tools.">
             <label for="DogbonesSelect">Dogbones</label>
             <select id="DogbonesSelect" onchange="updateRoundoverToolVisibility()">
               <option value="Normal">Normal</option>
               <option value="Moulding">Moulding</option>
+              <option value="Moulding (Ball Nose)">Moulding (Ball Nose)</option>
               <option value="Roundover Bit">Roundover Bit</option>
             </select>
           </div>
@@ -373,6 +379,17 @@
         <div class="tool-bar-right">
           <label for="RoundoverCutDepthField" class="cut-depth-label">Cut Depth</label>
           <input title="Depth of cut for rounding over the finger edges (check with bit manufacturer but should be less than or equal to the roundover radius)" type="number" step="any" id="RoundoverCutDepthField" class="cut-depth-input calcfield" placeholder="Cut Depth"/>
+        </div>
+      </div>
+
+      <!-- Moulding (Ball Nose) bit picker: the bit the moulding toolpaths are cut
+           with. Floated tool-bar like the roundover row (IE7 zoom applies).
+           A bit that isn't a ball nose turns its name yellow (WarnMouldingTool).
+                                                                 -- by Claude 12/4/2026 -->
+      <div class="tool-bar clearfix" id="showHideMouldingTool" style="display: none; margin-bottom: 0;">
+        <div class="tool-bar-left">
+          <input type="button" class="ToolPicker" name="MouldingToolChooseButton" id="MouldingToolChooseButton" value="Ball Nose" title="The ball nose bit the moulding toolpaths round the finger edges with. Its own stepover is used."/>
+          <span id="MouldingToolNameField">&#8212; No Tool Selected &#8212;</span>
         </div>
       </div>
 
@@ -920,6 +937,7 @@
     <input type="text" id="WarnBottomGrooveDepth" value=""/>
     <input type="text" id="WarnLidGrooveDepth" value=""/>
     <input type="text" id="WarnLidHoleDepth" value=""/>
+    <input type="text" id="WarnMouldingTool" value=""/>   <!-- moulding bit not a ball nose -- by Claude 12/4/2026 -->
     <input type="text" id="MaterialThicknessInfo" value=""/>
     <!-- cutting tool diameter (job units), for where the preview ends the divider grooves -- by Claude 11/26/2026 -->
     <input type="text" id="ToolDiameterInfo" value=""/>
@@ -1231,18 +1249,24 @@
     var need = !(noTp && noTp.checked);
     var roRow = document.getElementById("showHideRoundoverTool");
     var needRo = need && roRow && roRow.style.display !== "none";
+    var moRow = document.getElementById("showHideMouldingTool");   // by Claude 12/4/2026
+    var needMo = need && moRow && moRow.style.display !== "none";
     var any = false;
-    var mark = function (id, missing) {
+    // warning: allowed but questionable (yellow, the warning as tooltip) -- by Claude 12/4/2026
+    var mark = function (id, missing, warning) {
       var el = document.getElementById(id);
       if (!el) { return; }
-      var cls = missing ? "tool-missing" : "";
+      var cls = missing ? "tool-missing" : (warning ? "tool-warning" : "");
       if (el.className !== cls) { el.className = cls; }
-      var tip = missing ? "Pick a tool here, or tick No toolpath to make only the vectors" : "";
+      var tip = missing ? "Pick a tool here, or tick No toolpath to make only the vectors" : (warning || "");
       if (el.title !== tip) { el.title = tip; }
       if (missing) { any = true; }
     };
     mark("ToolNameField", need && toolPickerEmpty("ToolNameField"));
     mark("RoundoverToolNameField", needRo && toolPickerEmpty("RoundoverToolNameField"));
+    var moWarnEl = document.getElementById("WarnMouldingTool");
+    mark("MouldingToolNameField", needMo && toolPickerEmpty("MouldingToolNameField"),
+      (needMo && moWarnEl) ? moWarnEl.value : "");
     return any;
   }
 
@@ -1262,7 +1286,8 @@
       var name = document.getElementById("ToolNameField");
       if (noTp && noTp.checked) { html = "&nbsp; &#8212; No toolpath (vectors only)"; }
       else if (toolMissing && toolPickerEmpty("ToolNameField")) { html = "&nbsp; &#8212; No cutting tool selected"; }
-      else if (toolMissing) { html = "&nbsp; &#8212; No roundover tool selected"; }
+      else if (toolMissing && toolPickerEmpty("RoundoverToolNameField")) { html = "&nbsp; &#8212; No roundover tool selected"; }
+      else if (toolMissing) { html = "&nbsp; &#8212; No ball nose tool selected"; }   // by Claude 12/4/2026
       else if (name) { html = "&nbsp; &#8212; Cutting: " + name.innerHTML; }
     }
     // against what was last written: IE reads &#8212; back as the dash itself
@@ -5612,11 +5637,18 @@
   // update either. Poll its text instead: the tool's diameter feeds into the
   // joint-width/dovetail tool-fit checks, so picking a new tool should also
   // trip DimensionsChanged and re-run validation.
+  // The Moulding (Ball Nose) bit's name too: Lua checks its type (WarnMouldingTool).
+  //                                                           -- by Claude 12/4/2026
   var g_lastToolName = null;
-  function pollToolNameChanged() {
+  function toolNamesNow() {
     var toolNameField = document.getElementById("ToolNameField");
-    if (!toolNameField) { return; }
-    var currentName = toolNameField.innerHTML;
+    if (!toolNameField) { return null; }
+    var mo = document.getElementById("MouldingToolNameField");
+    return toolNameField.innerHTML + "|" + (mo ? mo.innerHTML : "");
+  }
+  function pollToolNameChanged() {
+    var currentName = toolNamesNow();
+    if (currentName === null) { return; }
     if (currentName !== g_lastToolName) {
       g_lastToolName = currentName;
       updateFoldedSectionFlags();   // Tools red / not red at once -- by Claude 11/28/2026
@@ -5670,10 +5702,15 @@
     var dogSel = document.getElementById("DogbonesSelect");
     var roundoverRow = document.getElementById("showHideRoundoverTool");
     var isBoxJoint = boxRadio && boxRadio.checked;
-    var roundoverBit = dogSel && dogSel.selectedIndex >= 0 &&
-      dogSel.options[dogSel.selectedIndex].value === "Roundover Bit";
+    var dogVal = (dogSel && dogSel.selectedIndex >= 0) ? dogSel.options[dogSel.selectedIndex].value : "";
+    var roundoverBit = dogVal === "Roundover Bit";
     if (roundoverRow) {
       roundoverRow.style.display = (isBoxJoint && roundoverBit) ? "block" : "none";
+    }
+    // Moulding (Ball Nose): its own bit row               -- by Claude 12/4/2026
+    var mouldingRow = document.getElementById("showHideMouldingTool");
+    if (mouldingRow) {
+      mouldingRow.style.display = (isBoxJoint && dogVal === "Moulding (Ball Nose)") ? "block" : "none";
     }
     updateFoldedSectionFlags();   // Tools red / header text follow the roundover row -- by Claude 12/1/2026
   }
@@ -5815,8 +5852,7 @@
     setTimeout(function () {
       // The tool name as it is now: otherwise the first poll would take it for a
       // change and run a second full Lua pass right after this one. -- by Claude 11/26/2026
-      var toolNameAtStart = document.getElementById("ToolNameField");
-      if (toolNameAtStart) { g_lastToolName = toolNameAtStart.innerHTML; }
+      g_lastToolName = toolNamesNow();   // both names -- by Claude 12/4/2026
       setInterval(onIdleTick, 1000);   // the one polling timer -- by Claude 11/26/2026
       calcAttachAll();   // expressions in every numeric field -- by Claude 11/1/2026
       onGeometryFieldChanged();   // the one Lua validation pass skipped above

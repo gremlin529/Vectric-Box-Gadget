@@ -1432,6 +1432,17 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddToolPickerValidToolType("RoundoverToolChooseButton", Tool.FORM_TOOL)
   dialog:AddDoubleField("RoundoverCutDepthField", options.roundover_cut_depth)
 
+  -- Moulding (Ball Nose) bit picker. Ball nose asked for; end mills can be picked
+  -- too but get a warning (WarnMouldingTool), not an error. -- by Claude 12/4/2026
+  -- The picker lists only the types added here - with none it showed no bits at
+  -- all. Each call adds one more type.                       -- by Claude 12/4/2026
+  dialog:AddLabelField("MouldingToolNameField", "")
+  dialog:AddToolPicker("MouldingToolChooseButton", "MouldingToolNameField", options.moulding_default_toolid)
+  dialog:AddToolPickerValidToolType("MouldingToolChooseButton", Tool.BALL_NOSE)
+  dialog:AddToolPickerValidToolType("MouldingToolChooseButton", Tool.END_MILL)
+  dialog:AddToolPickerValidToolType("MouldingToolChooseButton", Tool.RADIUSED_END_MILL)
+  dialog:AddTextField("WarnMouldingTool", "")
+
 -- Tab Type: 1 = Finger Joint, 2 = Dovetail Joint
   local tab_default_index
   if options.dovetailJoint then
@@ -1625,6 +1636,11 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
         return false
       end
     end
+    -- Moulding (Ball Nose): its own bit has to be picked     -- by Claude 12/4/2026
+    if (not options.no_toolpath) and UsesMouldingBallNose(options) and not Tool_ok(options.moulding_tool) then
+      DisplayMessageBox("No moulding tool selected or tool diameter is invalid.\n\nClick 'Ball Nose' under Tools and pick a valid ball nose bit.")
+      return false
+    end
     if roundover_needed then
       if not Tool_ok(options.roundover_tool) then
         DisplayMessageBox("No roundover tool selected or tool diameter is invalid.\n\nClick 'Select Roundover Tool' and pick a valid tool.")
@@ -1671,7 +1687,12 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
     local warnings = {}
     local w1, w2 = GrooveStripWarnings(options)
     local w3, w4 = GrooveDepthWarnings(options)
-    for _, w in ipairs({ w1, w2, w3, w4, LidRecessDepthWarning(options) }) do
+    -- moulding bit that isn't a ball nose: warning only      -- by Claude 12/4/2026
+    local w5 = ""
+    if (not options.no_toolpath) and UsesMouldingBallNose(options) then
+      w5 = MouldingToolTypeWarning(options.moulding_tool)
+    end
+    for _, w in ipairs({ w1, w2, w3, w4, LidRecessDepthWarning(options), w5 }) do
       if w ~= "" then
         warnings[#warnings + 1] = w
       end
@@ -1855,6 +1876,7 @@ function ReadOptionsFromDialog(dialog, options, sideDoveTail, bottomDoveTail, li
   -- Roundover tool + cut depth
   options.roundover_tool = dialog:GetTool("RoundoverToolChooseButton")
   options.roundover_cut_depth = dialog:GetDoubleField("RoundoverCutDepthField")
+  options.moulding_tool = dialog:GetTool("MouldingToolChooseButton")   -- Moulding (Ball Nose) -- by Claude 12/4/2026
 
   ------------------------------------------------------------------
   -- NEW: clamp Joint Width (SideTabWidthField) to
@@ -1992,6 +2014,9 @@ function SaveDefaultsToRegistry(options, justwindowinfo)
   if options.roundover_tool ~= nil then
     options.roundover_tool.ToolDBId:SaveDefaults("BoxCreator_"..G_version, "Roundover")
   end
+  if options.moulding_tool ~= nil then   -- by Claude 12/4/2026
+    pcall(function() options.moulding_tool.ToolDBId:SaveDefaults("BoxCreator_"..G_version, "MouldingBallNose") end)
+  end
 
   -- Machining settings
   registry:SetBool("MakeLid", options.facesToMake.lid)
@@ -2098,6 +2123,7 @@ function LoadDefaultsFromRegistry(options, sideDoveTail, bottomDoveTail, lidDove
 
   options.roundover_cut_depth = registry:GetDouble("RoundoverCutDepth", options.roundover_cut_depth)
   options.roundover_default_toolid = ToolDBId("BoxCreator_"..G_version, "Roundover")
+  options.moulding_default_toolid = ToolDBId("BoxCreator_"..G_version, "MouldingBallNose")   -- by Claude 12/4/2026
 
   options.dark_mode     = registry:GetBool("DarkMode", true)     -- default ON
   options.label_faces   = registry:GetBool("LabelFaces", true)    -- default ON
@@ -2418,6 +2444,8 @@ function OnLuaButton_DimensionsChanged(dialog)
   ValidateLidGripWidth(dialog, G_dialogOptions, false)       -- by Claude 10/26/2026
   ValidateGrooveDepths(dialog, G_dialogOptions, false)       -- by Claude 10/28/2026
   UpdateGrooveStripWarnings(dialog, G_dialogOptions)         -- by Claude 10/28/2026
+  -- moulding bit not a ball nose: the page shows it only while that row is up -- by Claude 12/4/2026
+  SetDialogText(dialog, "WarnMouldingTool", MouldingToolTypeWarning(G_dialogOptions.moulding_tool))
   ValidateLidFingerHole(dialog, G_dialogOptions, false, effective_diameter)      -- by Claude 10/26/2026
   ValidateDividers(dialog, G_dialogOptions, false, effective_diameter, SetDialogText, G_decimalPlaces)   -- Dividers.xlua -- by Claude 11/26/2026
 

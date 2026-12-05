@@ -267,7 +267,7 @@ function main(script_path)
   options.useSingleSheet = false --- if true, pack everything onto one sheet and let non-fitting pieces overhang instead of creating new sheets
   options.partLayout = "Auto"    --- "Auto" picks whichever orientation fits each part best, "Normal" never rotates parts, "Rotated" always rotates every part 90 degrees
   options.roundover_cut_depth = 0.125      --- cut depth for the finger roundover tool (box joints, no dogbones only)
-  options.fingerEdgeMethod = "Roundover"   --- box joints, no dogbones: "Roundover" (roundover bit) or "Moulding" (moulding templates) -- by Claude 12/1/2026
+  options.fingerEdgeMethod = "Roundover"   --- box joints, no dogbones: "Roundover" (roundover bit), "Moulding" (moulding templates) or "MouldingBallNose" (templates, own bit) -- by Claude 12/1/2026, 12/4/2026
 
   options.ZoomLevel = "Auto"
   options.dark_mode     = true        --- default to dark mode on
@@ -399,6 +399,12 @@ function main(script_path)
 
   options.roundover_tool = roundover_tool
 
+  -- Moulding (Ball Nose): the bit the moulding toolpaths are cut with -- by Claude 12/4/2026
+  local moulding_tool = Tool("0.125 Inch Ball Nose", Tool.BALL_NOSE)
+  moulding_tool.ToolDia = 0.125
+  moulding_tool.InMM = false
+  options.moulding_tool = moulding_tool
+
   -- Gremlin added bottomDoveTail seperation from side which is just sideDoveTail
   local dialog_displayed = DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDoveTail)
   if (not dialog_displayed) then 
@@ -484,7 +490,9 @@ function main(script_path)
   -- missing.                                                    -- by Claude 12/1/2026, 12/2/2026
   if mouldingSheets and #mouldingSheets > 0 and not options.no_toolpath then
     pcall(function() job:Refresh2DView() end)
-    CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool, mouldingSheets)   -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026
+    -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026; Moulding (Ball Nose): its own bit -- by Claude 12/4/2026
+    CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool, mouldingSheets,
+      UsesMouldingBallNose(options) and options.moulding_tool or nil)
   end
 
   SaveDefaultsToRegistry(options, false)

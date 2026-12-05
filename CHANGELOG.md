@@ -6,6 +6,12 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/gremlin/Moulding`.
 
+- **Dogbones: Moulding (Ball Nose)** (trial, not yet run in VCarve)
+  A fourth choice in the Dogbones dropdown. It makes the same rails, profiles and moulding toolpaths as Moulding, but the toolpaths are cut with a bit of their own, picked on a new **Ball Nose** row under Tools. That row shows only for this choice, like the roundover row. The bit is swapped into every toolpath the templates create, whatever `G_mouldingUseBoxTool` says, with the bit's own stepover rather than the template's (`CreateFingerSideMouldingToolpaths`, new `moulding_tool` argument). The picker lists ball nose, end mill and radiused end mill bits (`AddToolPickerValidToolType` once per type; without any, it showed no bits at all). One that isn't a ball nose turns its name yellow (the notice colours) with the warning as its tooltip (`WarnMouldingTool`, set by `OnLuaButton_DimensionsChanged`; the page now also polls this bit's name). OK lists it with the other warnings and goes ahead. No bit picked is an error, as with the roundover bit. The profile radius (the quarter arc) and the rail trim still come from the cutting bit, on purpose: the arc has to match the corners the cutting bit leaves. Saved as `fingerEdgeMethod = "MouldingBallNose"` (code 3), and the bit as the `MouldingBallNose` tool default. The page's script still compiles under JScript (ES3). Not checked in mshta.
+
+- **Roundover bit: no toolpath on a sheet with no finger sides**
+  `AddFingerSideRoundover` (FingerSides.xlua) skips empty finger-side groups, and makes no roundover toolpath when nothing is left. A sheet of nothing but dividers counts as Fingers but has no finger sides, and the toolpath errored with nothing selected. This is the same fix as on `users/hardiagithub/loose-insert`, in the place this branch moved that code to, so the merge conflict there is a matter of keeping this side.
+
 - **Moulding rails reach the outside edge on every finger**
   `G_mouldingRailInsideTrim` shortened the wrong end of the rails on fingers that stick out of the part (the Left/Right walls, and the top and bottom edges of Front/Back), so they stopped short of the outside edge. On sockets (bottom, lid, the upright edges of Front/Back) it was already right. `SplitFingerSides` (FingerSides.xlua) now works out which end is the base for each finger, and only that end is trimmed. Rail directions and layers are unchanged. Not yet run in VCarve.
 

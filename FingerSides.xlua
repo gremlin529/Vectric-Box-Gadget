@@ -11,6 +11,9 @@
 --                 quarter-arc profile per direction, and the Moulding
 --                 toolpaths loaded from Templates\*.ToolpathTemplate (they
 --                 pick their vectors by these layer names) and recalculated.
+--   "MouldingBallNose" - the same moulding, but its toolpaths are cut with a
+--                 bit of its own (options.moulding_tool, a ball nose is asked
+--                 for) at that bit's own stepover.      -- by Claude 12/4/2026
 --
 -- The finger sides come from the faces (Face.fingerSides, filled in by
 -- Dovetails.xlua and Dividers.xlua). Each finger adds its two sides as a pair,
@@ -28,7 +31,8 @@
 
 G_fingerEdgeRoundover = "Roundover"
 G_fingerEdgeMoulding = "Moulding"
-FingerEdgeMethodCodes = { Roundover = 1, Moulding = 2 }   -- document variables / dialog import
+G_fingerEdgeMouldingBallNose = "MouldingBallNose"   -- by Claude 12/4/2026
+FingerEdgeMethodCodes = { Roundover = 1, Moulding = 2, MouldingBallNose = 3 }   -- document variables / dialog import
 
 G_outsideInRailLayerName = "OutsideIn Rail"
 G_outsideInProfileLayerName = "OutsideIn Profile"
@@ -59,11 +63,13 @@ end
 G_dogbonesNormal = "Normal"
 G_dogbonesMoulding = "Moulding"
 G_dogbonesRoundover = "Roundover Bit"
+G_dogbonesMouldingBallNose = "Moulding (Ball Nose)"   -- by Claude 12/4/2026
 
 -- The dropdown text for the options.
 function DogbonesSelectValue(options)
   if options.create_dogbones then return G_dogbonesNormal end
   if options.fingerEdgeMethod == G_fingerEdgeMoulding then return G_dogbonesMoulding end
+  if options.fingerEdgeMethod == G_fingerEdgeMouldingBallNose then return G_dogbonesMouldingBallNose end
   return G_dogbonesRoundover
 end
 
@@ -72,6 +78,9 @@ function ApplyDogbonesSelectValue(options, value)
   if value == G_dogbonesMoulding then
     options.create_dogbones = false
     options.fingerEdgeMethod = G_fingerEdgeMoulding
+  elseif value == G_dogbonesMouldingBallNose then
+    options.create_dogbones = false
+    options.fingerEdgeMethod = G_fingerEdgeMouldingBallNose
   elseif value == G_dogbonesRoundover then
     options.create_dogbones = false
     options.fingerEdgeMethod = G_fingerEdgeRoundover
@@ -80,10 +89,31 @@ function ApplyDogbonesSelectValue(options, value)
   end
 end
 
--- True when the finger sides are rounded with the moulding profile.
+-- True when the finger sides are rounded with the moulding profile (either
+-- moulding variant).
 function UsesMouldingFingerEdges(options)
   return (not options.create_dogbones) and (not options.dovetailJoint)
-    and options.fingerEdgeMethod == G_fingerEdgeMoulding
+    and (options.fingerEdgeMethod == G_fingerEdgeMoulding
+         or options.fingerEdgeMethod == G_fingerEdgeMouldingBallNose)
+end
+
+-- True when the moulding toolpaths are cut with a bit of their own
+-- (options.moulding_tool) instead of the box's.               -- by Claude 12/4/2026
+function UsesMouldingBallNose(options)
+  return UsesMouldingFingerEdges(options)
+    and options.fingerEdgeMethod == G_fingerEdgeMouldingBallNose
+end
+
+-- Warning text when the moulding bit isn't a ball nose, "" otherwise (or when
+-- no bit is picked - that's an error of its own). Allowed, only a warning.
+--                                                             -- by Claude 12/4/2026
+function MouldingToolTypeWarning(tool)
+  if tool == nil then return "" end
+  local ok, is_ball = pcall(function() return tool.ToolType == Tool.BALL_NOSE end)
+  if ok and not is_ball then
+    return "Warning: the moulding bit (" .. tostring(tool.Name) .. ") is not a ball nose. Allowed, but the moulding toolpaths are meant for a ball nose bit."
+  end
+  return ""
 end
 
 --[[  ---------------- CreateFingerSideToolpath ----------------
@@ -155,11 +185,18 @@ end
 function AddFingerSideRoundover(job, options, fingerSideContours, make_toolpath)
   local finger_side_objects = {}
   for i = 1, #fingerSideContours do
-    finger_side_objects[#finger_side_objects + 1] =
-      AddGroupToJob(job, fingerSideContours[i], G_fingerSideLayerName)
+    -- an empty group adds nothing to select                  -- by Claude 12/4/2026
+    if fingerSideContours[i]:GetHeadPosition() ~= nil then
+      finger_side_objects[#finger_side_objects + 1] =
+        AddGroupToJob(job, fingerSideContours[i], G_fingerSideLayerName)
+    end
   end
 
-  if make_toolpath then
+  -- Only where the sheet really has finger sides: a sheet of nothing but
+  -- dividers counts as Fingers but carries none (their slots are dogboned), and
+  -- the toolpath errors with nothing selected. The same fix as on
+  -- users/hardiagithub/loose-insert.                          -- by Claude 12/4/2026
+  if make_toolpath and #finger_side_objects > 0 then
     CreateFingerSideToolpath(
       G_fingerSideLayerName,
       options.roundover_tool,
@@ -450,8 +487,11 @@ end
 | to all of them. Returns false (after a message) when a template is missing or
 | doesn't load, the bit couldn't be swapped, or a sheet is missing its moulding
 | toolpaths.                                                   -- by Claude 12/1/2026
+| moulding_tool (Moulding (Ball Nose)): when given, that bit goes into the
+| template's toolpaths instead, whatever G_mouldingUseBoxTool says, with its own
+| stepover - the template's isn't carried over.               -- by Claude 12/4/2026
 ]]
-function CreateFingerSideMouldingToolpaths(job, script_path, box_tool, sheet_names)
+function CreateFingerSideMouldingToolpaths(job, script_path, box_tool, sheet_names, moulding_tool)
   local tpm = ToolpathManager()
   job.Selection:Clear()
 
@@ -479,13 +519,19 @@ function CreateFingerSideMouldingToolpaths(job, script_path, box_tool, sheet_nam
   -- bit the template put in it - as a percentage of the diameter, so a 40%
   -- stepover on the template's 1/8" stays 40% on the box's bit.
   --                                                            -- by Claude 12/2/2026
-  if G_mouldingUseBoxTool and Tool_ok(box_tool) then
+  local own_bit = Tool_ok(moulding_tool)   -- ball nose variant -- by Claude 12/4/2026
+  if own_bit or (G_mouldingUseBoxTool and Tool_ok(box_tool)) then
     local failed = 0
     for _, tp in ipairs(AllToolpaths(tpm)) do
       local key = ToolpathKey(tp)
       if key and not existing[key] then
         local ok = pcall(function()
-          local bit = CopyToolWithStepover(box_tool, ToolpathStepoverFraction(tp))
+          local bit
+          if own_bit then
+            bit = CopyToolWithStepover(moulding_tool, nil)   -- the bit's own stepover
+          else
+            bit = CopyToolWithStepover(box_tool, ToolpathStepoverFraction(tp))
+          end
           tp:ReplaceTool(bit)
           tpm:ToolpathModified(tp)
         end)
