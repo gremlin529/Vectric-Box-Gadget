@@ -1080,7 +1080,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         end
 
         -- Divider slots, cut right through before the parts are cut free (Dividers.xlua) -- by Claude 11/26/2026
-        CreateDividerSlotToolpath(job, options, slot_objects)
+        CreateDividerSlotToolpath(job, options, slot_objects, sheet_faces)   -- sheet_faces: blind sockets -- by Claude 12/04/2026
 
         if cutout_objects ~= nil then
           CreateCutoutToolpath(

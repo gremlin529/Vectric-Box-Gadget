@@ -1659,12 +1659,15 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
       return false
     end
 
-    -- At least one face must be selected
+    -- At least one face must be selected - or dividers on their own: e.g. a new
+    -- loose insert with another layout for a box that's already made. The
+    -- dividers are sized from the box's settings either way.   -- by Claude 12/04/2026 (hardi)
     local at_least_one =
       options.facesToMake.lid or options.facesToMake.bottom or options.facesToMake.side1 or
-      options.facesToMake.side2 or options.facesToMake.end1 or options.facesToMake.end2
+      options.facesToMake.side2 or options.facesToMake.end1 or options.facesToMake.end2 or
+      DividersCreated(options)
     if not at_least_one then
-      DisplayMessageBox("Select at least one face to create (Lid / Bottom / Sides / Ends).")
+      DisplayMessageBox("Select at least one face to create (Lid / Bottom / Sides / Ends), or make dividers.")
       return false
     end
 

@@ -6,6 +6,9 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/gremlin/Moulding`.
 
+- **Merged `users/hardiagithub/loose-insert`** (loose divider insert, blind divider fingers, dividers on their own, roundover depth notice; see its section below)
+  Both branches had made divider slots always dogboned and removed the dividers' finger sides. The merge keeps loose-insert's `MakeDividerFace` and this branch's `IsFingerDividerFace`, so the dividers' own cutouts stay dogboned too (Fingers, Blind and Loose insert dividers; Grooved ones not). The empty roundover toolpath guard comes from `AddFingerSideRoundover` (FingerSides.xlua). The Dogbones dropdown change also calls the new `updateRoundoverDepthNotice`.
+
 - **Dogbones: Moulding (Ball Nose)** (trial, not yet run in VCarve)
   A fourth choice in the Dogbones dropdown. It makes the same rails, profiles and moulding toolpaths as Moulding, but the toolpaths are cut with a bit of their own, picked on a new **Ball Nose** row under Tools. That row shows only for this choice, like the roundover row. The bit is swapped into every toolpath the templates create, whatever `G_mouldingUseBoxTool` says, with the bit's own stepover rather than the template's (`CreateFingerSideMouldingToolpaths`, new `moulding_tool` argument). The picker lists ball nose, end mill and radiused end mill bits (`AddToolPickerValidToolType` once per type; without any, it showed no bits at all). One that isn't a ball nose turns its name yellow (the notice colours) with the warning as its tooltip (`WarnMouldingTool`, set by `OnLuaButton_DimensionsChanged`; the page now also polls this bit's name). OK lists it with the other warnings and goes ahead. No bit picked is an error, as with the roundover bit. The profile radius (the quarter arc) and the rail trim still come from the cutting bit, on purpose: the arc has to match the corners the cutting bit leaves. Saved as `fingerEdgeMethod = "MouldingBallNose"` (code 3), and the bit as the `MouldingBallNose` tool default. The page's script still compiles under JScript (ES3). Not checked in mshta.
 
@@ -14,6 +17,32 @@ Branch `users/gremlin/Moulding`.
 
 - **Moulding rails reach the outside edge on every finger**
   `G_mouldingRailInsideTrim` shortened the wrong end of the rails on fingers that stick out of the part (the Left/Right walls, and the top and bottom edges of Front/Back), so they stopped short of the outside edge. On sockets (bottom, lid, the upright edges of Front/Back) it was already right. `SplitFingerSides` (FingerSides.xlua) now works out which end is the base for each finger, and only that end is trimmed. Rail directions and layers are unchanged. Not yet run in VCarve.
+
+### 2026-12-04 (loose divider insert)
+
+Branch `users/hardiagithub/loose-insert`, after `28fa8c8` (12.8 Beta 1). Idea from issue #103.
+
+- **Roundover Cut Depth over half the tool: yellow**
+  With box joints and no dogbones, a roundover Cut Depth more than half the cutting tool's diameter now turns the box yellow as you type, and its tooltip says this is likely an error (with the depth, the tool diameter and half of it), followed by the usual hint. It follows the tool picked and goes away when the Dogbones box is ticked. Nothing is blocked; OK still shows its existing warning.
+
+- **Divider slots always dogboned**
+  The through slots for Fingers dividers got dogbones only with the Dogbones box ticked (or on a dovetail box); otherwise their corners stayed round and the divider's fingers were rounded over like the box joints. That can't work for a divider: its fingers would need rounding on both faces. Every divider slot and blind socket is now dogboned whatever the Dogbones box says, and the dividers' fingers get no roundover. The box's own joints still follow the Dogbones box.
+  A sheet of nothing but dividers then still asked for the "Finger Roundover" toolpath (the dividers count as finger-jointed parts) with no vectors for it, and it errored. The roundover toolpath is now only made on a sheet that has finger sides to round over.
+
+- **Dividers: Blind fingers**
+  A fourth choice in the Dividers dropdown, between Fingers and Grooved. The same fingers in the same places as Fingers, but the sockets don't go through: they are pocketed from the inside face of the walls, bottom and lid ("Divider Sockets" toolpath, bigger by the allowance like the through slots) to a new **Finger length**, shown only for Blind fingers (2/3 of the material thickness to start with, and again when a saved length no longer fits a thinner material). The fingers are the Finger length less the allowance. A "Divider Socket Dogbones" profile on the dogboned slot paths, cut to the same depth, always takes the corners out, like every divider slot (see "Divider slots always dogboned"). Box joints only: on a dovetail box some parts are cut from their outside face, so the option is taken out of the dropdown there (Fingers is picked instead if it was chosen) and Lua refuses it if it comes in with saved or imported settings. The dialog flags a Finger length of 0, one as thick as the material or more, and one the allowance leaves nothing of. Saved, exported and imported with the other divider settings. In the preview nothing comes through the walls or lid, and free-standing fingers (wall not made) are drawn at their shorter length.
+
+- **Dividers: Loose insert**
+  A third choice in the Dividers dropdown next to Fingers and Grooved. Nothing is cut into the walls, bottom or lid: the dividers are only half lapped to each other where they cross (the same notches as with Direction Both, one divider thickness wide). Length and height are set apart: a new **Clearance** box, shown only for Loose insert (0.5 mm / 0.02in to start with), makes them that much shorter at each end - at most so far that one divider thickness stays outside the outermost half-lap notch, the dialog says how much that is; the height is shortened by the existing **Top inset** (0 = up to the lid's underside or the top of the walls). Neither is tied to the allowance, which stays the box joints' own. The whole grid sits loose on the bottom and lifts out in one piece, so the layout can be changed later by cutting another insert. It needs dividers both ways (2 or more rows and columns) - the dialog says so otherwise; with no bottom it simply stands on whatever the box stands on. Saved as `DividerJoint = "Loose"` (code 3 in exports) and `DividerClearance`; the dropdown texts are mapped by `DividerJointText` / `DividerJointFromText` in Dividers.xlua. The preview draws the dividers as plain slabs without fingers or grooves, the Clearance short of the walls, and the divider sketch shows the Clearance as a gap between the walls and the grid, with the insert's outside size (Left to Right x Front to Back) under it.
+
+- **Loose insert starts with at least 2 rows and 2 columns**
+  Choosing Loose insert (or ticking Dividers with it already chosen) turns Rows / Columns of 1 into 2, spaced evenly. Fewer than 2 typed in afterwards is an error: the Rows / Columns box turns red, the reason shows under the sketch and OK is refused - with 1 x 1 too, which used to make no dividers without saying so. Fingers and Grooved still allow 1.
+
+- **Ticking Dividers spaces them evenly**
+  The remembered Rows and Columns came back with the sizes from the last time dividers were used, so in a box that had changed since they were uneven. Ticking Dividers now spaces them evenly for the current box.
+
+- **Dividers on their own**
+  "Select at least one face to create" no longer stops the run when dividers are being made: with no box part ticked under Faces To Machine, just the dividers are made - e.g. a new loose insert with another layout for a box that's already built. They are sized from the box's settings as always.
 
 ### 2026-12-02 (moulding finger edges)
 
