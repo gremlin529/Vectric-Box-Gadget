@@ -65,6 +65,17 @@ G_lidCutoutLayerName = "CutOut Lid"
 G_flipOutlineLayerName = "Front Flip Outline"   -- Dovetail + Grooved: End 1 turned over, groove cut on its own sheet -- by Claude 10/9/2026
 G_flipSheetName = "Front Groove (flipped)"
 G_doveTailAngleDegrees = 80
+G_scriptPath = ""                               -- set in main(), the moulding templates are under it -- by Claude 12/1/2026
+-- Moulding finger edges: how much the rails (finger sides) stop short of the
+-- inside end of the finger, times the cutting bit diameter. 0 = full length,
+-- 0.5 = half a bit diameter shorter at the inside end; the outside end stays.
+-- Change freely (FingerSides.xlua, AddRails).                   -- by Claude 12/1/2026
+G_mouldingRailInsideTrim = 0.25
+-- Moulding finger edges (trial): true = the toolpaths the templates create get
+-- the cutting bit used for the rest of the box, swapped in before the
+-- recalculate; false = they keep the template's own bit (FingerSides.xlua).
+--                                                               -- by Claude 12/2/2026
+G_mouldingUseBoxTool = true
 
 local libraryModule
 
@@ -138,6 +149,8 @@ function main(script_path)
   libraryModule = assert(loadfile(script_path .. "\\SheetArrangement.xlua"))(libraryModule)
   libraryModule = assert(loadfile(script_path .. "\\CreateFaces.xlua"))(libraryModule)
   libraryModule = assert(loadfile(script_path .. "\\Dividers.xlua"))(libraryModule)   -- after CreateFaces, before DisplayDialog -- by Claude 11/26/2026
+  libraryModule = assert(loadfile(script_path .. "\\FingerSides.xlua"))(libraryModule)   -- finger side roundover / moulding -- by Claude 12/1/2026
+  G_scriptPath = script_path   -- for the moulding templates (FingerSides.xlua) -- by Claude 12/1/2026
   libraryModule = assert(loadfile(script_path .. "\\DisplayDialog.xlua"))(libraryModule)
 
   -- the divider options are saved with the document too -- by Claude 11/26/2026
@@ -158,6 +171,7 @@ function main(script_path)
     lidHoleShape = { Round = 1, Rectangle = 2 },
     lidGripShape = { Square = 1, Rounded = 2, Arc = 3 },
     partLayout = { Auto = 1, Normal = 2, Rotated = 3 },
+    fingerEdgeMethod = FingerEdgeMethodCodes,   -- Roundover / Moulding (FingerSides.xlua) -- by Claude 12/1/2026
     ZoomLevel = { Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
       ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 },
     dividerJoint = DividerJointCodes,  -- Dividers.xlua -- by Claude 11/26/2026
@@ -253,6 +267,7 @@ function main(script_path)
   options.useSingleSheet = false --- if true, pack everything onto one sheet and let non-fitting pieces overhang instead of creating new sheets
   options.partLayout = "Auto"    --- "Auto" picks whichever orientation fits each part best, "Normal" never rotates parts, "Rotated" always rotates every part 90 degrees
   options.roundover_cut_depth = 0.125      --- cut depth for the finger roundover tool (box joints, no dogbones only)
+  options.fingerEdgeMethod = "Roundover"   --- box joints, no dogbones: "Roundover" (roundover bit), "Moulding" (moulding templates) or "MouldingBallNose" (templates, own bit) -- by Claude 12/1/2026, 12/4/2026
 
   options.ZoomLevel = "Auto"
   options.dark_mode     = true        --- default to dark mode on
@@ -384,6 +399,12 @@ function main(script_path)
 
   options.roundover_tool = roundover_tool
 
+  -- Ball nose: the bit the moulding toolpaths are cut with -- by Claude 12/4/2026
+  local moulding_tool = Tool("0.125 Inch Ball Nose", Tool.BALL_NOSE)
+  moulding_tool.ToolDia = 0.125
+  moulding_tool.InMM = false
+  options.moulding_tool = moulding_tool
+
   -- Gremlin added bottomDoveTail seperation from side which is just sideDoveTail
   local dialog_displayed = DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDoveTail)
   if (not dialog_displayed) then 
@@ -455,9 +476,36 @@ function main(script_path)
     return false
   end
 
-  CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
+  local _, mouldingSheets, pendingCutouts = CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
 
   SetSheet(job, base_sheet_name)
+
+  -- Moulding profile finger edges: only after every sheet, vector and other
+  -- toolpath is made, and from the sheet the gadget started on (set just above),
+  -- not the last sheet added. Redraw first so the switch takes effect - the
+  -- CaseWorks gadget found a template otherwise lands on the sheet shown before.
+  -- The templates pick up every sheet's rails and profiles by layer name and are
+  -- recalculated (FingerSides.xlua). Afterwards the toolpaths are checked against
+  -- the sheets that should have them: removed from others, a warning when one is
+  -- missing.                                                    -- by Claude 12/1/2026, 12/2/2026
+  if mouldingSheets and #mouldingSheets > 0 and not options.no_toolpath then
+    pcall(function() job:Refresh2DView() end)
+    -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026; Ball nose: its own bit -- by Claude 12/4/2026
+    CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool, mouldingSheets,
+      UsesMouldingBallNose(options) and options.moulding_tool or nil)
+  end
+
+  -- Moulding: the cutouts were held back so they come after the moulding
+  -- toolpaths - the parts stay put while the finger edges are cut. Each on its
+  -- own sheet, then back to the starting sheet.               -- by Claude 12/4/2026
+  if pendingCutouts and #pendingCutouts > 0 then
+    for i = 1, #pendingCutouts do
+      if SetSheet(job, pendingCutouts[i].sheet) then
+        pendingCutouts[i].make()
+      end
+    end
+    SetSheet(job, base_sheet_name)
+  end
 
   SaveDefaultsToRegistry(options, false)
   SaveOptionsToDocumentVariables(doc_vars, options)
@@ -844,6 +892,8 @@ end
 ]]
 function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
   local offset_radius = 0.5 * converted_tool_diameter - options.allowance
+  local mouldingSheets = {}   -- names of the sheets that got moulding rails for finger joints -- by Claude 12/1/2026, list 12/2/2026
+  local pendingCutouts = {}   -- Moulding: { sheet =, make = } per sheet, made by main() after the moulding -- by Claude 12/4/2026
 
   -- Grooved bottom thinner than the material: it has to be cut from separate stock,
   -- so its vectors go on their own layers with their own (shallower) cutout toolpath
@@ -915,20 +965,30 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         if #group_faces == 0 then
           return nil
         end
-        local vdcontours = GetAllProfileContours(group_faces)
         local cdcontours = GetAllProfileCadContours(group_faces)
         local cutout_cadcontours
-        if options.create_dogbones or options.dovetailJoint then
+        -- Finger dividers are dogboned whatever the Dogbones setting (Dividers.xlua,
+        -- IsFingerDividerFace); without dogbones everything else is offset plainly,
+        -- as before.                                           -- by Claude 12/2/2026
+        local dogbone_all = options.create_dogbones or options.dovetailJoint
+        local any_dogbones = dogbone_all
+        for i = 1, #group_faces do
+          if IsFingerDividerFace(group_faces[i], options) then any_dogbones = true end
+        end
+        if any_dogbones then
           -- A Grooved (sliding) lid has no joints to dogbone, and the dogbone offset
           -- only handles straight spans - it turned the grip tab's arcs into chords
           -- and notched the tab's inner corners. Offset the lid normally instead,
           -- everything else exactly as before.                -- by Claude 10/26/2026
-          local dogbone_faces, plain_faces = {}, {}
+          local dogbone_contours, plain_contours = ContourGroup(true), ContourGroup(true)
           for i = 1, #group_faces do
+            local face = group_faces[i]
             if group_faces[i].facetype == FaceType.Lid and group_faces[i].jointtype == FaceJointType.Grooved then
-              plain_faces[#plain_faces + 1] = group_faces[i]
+              plain_contours:AddTail(face.contour:Clone())
+            elseif dogbone_all or IsFingerDividerFace(group_faces[i], options) then
+              dogbone_contours:AddTail(face.contour:Clone())
             else
-              dogbone_faces[#dogbone_faces + 1] = group_faces[i]
+              plain_contours:AddTail(face.contour:Clone())   -- no dogbones: plain offset -- by Claude 12/2/2026
             end
           end
           local offset_contours = ContourGroup(true)
@@ -940,14 +1000,15 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
               offset_contours:AddTail(c:Clone())
             end
           end
-          if #dogbone_faces > 0 then
-            AppendAll(CreateDogboneProfile(GetAllProfileContours(dogbone_faces), offset_radius))
+          if dogbone_contours:GetHeadPosition() ~= nil then
+            AppendAll(CreateDogboneProfile(dogbone_contours, offset_radius))
           end
-          if #plain_faces > 0 then
-            AppendAll(GetAllProfileContours(plain_faces):Offset(offset_radius, 0, 1, true))
+          if plain_contours:GetHeadPosition() ~= nil then
+            AppendAll(plain_contours:Offset(offset_radius, 0, 1, true))
           end
           cutout_cadcontours = CreateTabbedCadContours(offset_contours, cdcontours)
         else
+          local vdcontours = GetAllProfileContours(group_faces)
           local offset_contours = vdcontours:Offset(offset_radius, 0, 1, true)
           cutout_cadcontours = CreateTabbedCadContours(offset_contours, cdcontours)
         end
@@ -969,20 +1030,18 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         AddCadListToJob(job, GetAllProfileCadContours(flip_faces), G_flipOutlineLayerName)
       end
 
+      -- Box joints without dogbones: finger sides rounded by the roundover bit or
+      -- the moulding profile (FingerSides.xlua). Moulding toolpaths are loaded once,
+      -- after the last sheet.                                  -- by Claude 12/1/2026
       if not options.create_dogbones and not options.dovetailJoint then
-        local finger_side_objects = {}
-        for i = 1, #fingerSideContours do
-          finger_side_objects[#finger_side_objects + 1] =
-            AddGroupToJob(job, fingerSideContours[i], G_fingerSideLayerName)
-        end
-
-        if not options.no_toolpath and jointsOnSheet[FaceJointType.Fingers] then
-          CreateFingerSideToolpath(
-            G_fingerSideLayerName,
-            options.roundover_tool,
-            job,
-            options.roundover_cut_depth,
-            finger_side_objects)
+        if UsesMouldingFingerEdges(options) then
+          if AddFingerSideMouldingVectors(job, fingerSideContours, 0.5 * converted_tool_diameter)
+              and jointsOnSheet[FaceJointType.Fingers] then
+            mouldingSheets[#mouldingSheets + 1] = sheet_name   -- by Claude 12/2/2026
+          end
+        else
+          AddFingerSideRoundover(job, options, fingerSideContours,
+            (not options.no_toolpath) and jointsOnSheet[FaceJointType.Fingers])
         end
       end
 
@@ -1035,8 +1094,15 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         end
 
         -- Divider slots, cut right through before the parts are cut free (Dividers.xlua) -- by Claude 11/26/2026
-        CreateDividerSlotToolpath(job, options, slot_objects)
+        CreateDividerSlotToolpath(job, options, slot_objects, sheet_faces)   -- sheet_faces: blind sockets -- by Claude 12/04/2026
 
+        -- The cutouts come last, after anything that rounds the finger edges, so
+        -- the parts aren't cut free (and can't move) before that is cut. The
+        -- roundover toolpath is already made above, with the vectors. The
+        -- moulding toolpaths only come from the templates in main(), after every
+        -- sheet, so with Moulding the cutouts are handed back (pendingCutouts)
+        -- and main() makes them after the moulding.             -- by Claude 12/4/2026
+        local function MakeCutouts()
         if cutout_objects ~= nil then
           CreateCutoutToolpath(
             options.tool,
@@ -1083,10 +1149,21 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
             divider_cutout_objects,
             DividerCutoutName(options))
         end
+        end -- MakeCutouts
+        if UsesMouldingFingerEdges(options) then
+          pendingCutouts[#pendingCutouts + 1] = { sheet = sheet_name, make = MakeCutouts }   -- by Claude 12/4/2026
+        else
+          MakeCutouts()
+        end
       end -- not options.no_toolpath
 
     end -- if #sheet_faces > 0 then
   end -- for sheet_num = 1, required_sheets do
 
-  return true
+  -- Moulding templates are loaded by main() once everything is made; this only
+  -- says which sheets got moulding rails (so the template's toolpaths can be
+  -- checked against them).                                   -- by Claude 12/1/2026, 12/2/2026
+  -- pendingCutouts: with Moulding, each sheet's cutouts, for main() to make once
+  -- the moulding toolpaths are in.                            -- by Claude 12/4/2026
+  return true, mouldingSheets, pendingCutouts
 end

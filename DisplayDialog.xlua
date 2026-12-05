@@ -29,6 +29,20 @@ local function SetDialogText(dialog, field, value)
   dialog:UpdateTextField(field, value)
 end
 
+-- Part Layout dropdown: the page shows Best Fit / Horizontal / Vertical, while
+-- options.partLayout keeps "Auto" / "Normal" / "Rotated" (registry, exported
+-- settings, SheetArrangement.xlua) - translated both ways here. -- by Claude 12/4/2026
+local G_partLayoutToDialog = { Auto = "Best Fit", Normal = "Horizontal", Rotated = "Vertical" }
+local function PartLayoutToDialog(value)
+  return G_partLayoutToDialog[value] or "Best Fit"
+end
+local function PartLayoutFromDialog(text)
+  for value, shown in pairs(G_partLayoutToDialog) do
+    if shown == text or value == text then return value end
+  end
+  return "Auto"
+end
+
 -- Resolve the selected tool once per validation pass. The allowance-adjusted
 -- diameter is shared by joint, groove, and finger-hole fit checks.
 local function GetValidationToolDiameters(options)
@@ -1420,15 +1434,28 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddToolPicker("ToolChooseButton", "ToolNameField", options.default_toolid)
   dialog:AddToolPickerValidToolType("ToolChooseButton", Tool.END_MILL)
   dialog:AddCheckBox("NoToolpath", options.no_toolpath)
-  dialog:AddCheckBox("CreateDogbones", options.create_dogbones)
+  -- Dogbones: one dropdown (Normal / Moulding / Roundover Bit) for create_dogbones
+  -- and fingerEdgeMethod (FingerSides.xlua)                  -- by Claude 12/1/2026
+  dialog:AddDropDownList("DogbonesSelect", DogbonesSelectValue(options))
   dialog:AddCheckBox("UseSingleSheet", options.useSingleSheet)
-  dialog:AddDropDownList("PartLayoutSelect", options.partLayout)
+  dialog:AddDropDownList("PartLayoutSelect", PartLayoutToDialog(options.partLayout))   -- shown names -- by Claude 12/4/2026
 
   -- Roundover tool picker (only used for box joints with no dogbones, see HTML/JS visibility)
   dialog:AddLabelField("RoundoverToolNameField", "")
   dialog:AddToolPicker("RoundoverToolChooseButton", "RoundoverToolNameField", options.roundover_default_toolid)
   dialog:AddToolPickerValidToolType("RoundoverToolChooseButton", Tool.FORM_TOOL)
   dialog:AddDoubleField("RoundoverCutDepthField", options.roundover_cut_depth)
+
+  -- Ball nose bit picker. Ball nose asked for; end mills can be picked
+  -- too but get a warning (WarnMouldingTool), not an error. -- by Claude 12/4/2026
+  -- The picker lists only the types added here - with none it showed no bits at
+  -- all. Each call adds one more type.                       -- by Claude 12/4/2026
+  dialog:AddLabelField("MouldingToolNameField", "")
+  dialog:AddToolPicker("MouldingToolChooseButton", "MouldingToolNameField", options.moulding_default_toolid)
+  dialog:AddToolPickerValidToolType("MouldingToolChooseButton", Tool.BALL_NOSE)
+  dialog:AddToolPickerValidToolType("MouldingToolChooseButton", Tool.END_MILL)
+  dialog:AddToolPickerValidToolType("MouldingToolChooseButton", Tool.RADIUSED_END_MILL)
+  dialog:AddTextField("WarnMouldingTool", "")
 
 -- Tab Type: 1 = Finger Joint, 2 = Dovetail Joint
   local tab_default_index
@@ -1611,7 +1638,23 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
     end
 
     -- Roundover tool + cut depth are only required for box joints with no dogbones (mirrors HTML/JS visibility)
+    -- ... and only when the finger edges are rounded by the roundover bit, not the moulding profile -- by Claude 12/1/2026
     local roundover_needed = (not options.no_toolpath) and (not options.dovetailJoint) and (not options.create_dogbones)
+      and not UsesMouldingFingerEdges(options)
+    -- Moulding profile: its toolpaths come from the Templates folder, which has to be there -- by Claude 12/1/2026
+    if (not options.no_toolpath) and UsesMouldingFingerEdges(options) then
+      local missing = MissingMouldingTemplates(G_scriptPath)
+      if #missing > 0 then
+        DisplayMessageBox("The moulding toolpath templates are missing:\n\n" .. table.concat(missing, "\n")
+          .. "\n\nThey belong in " .. G_scriptPath .. "\\Templates.\nPick Roundover for the finger edges, or put the templates back.")
+        return false
+      end
+    end
+    -- Ball nose: its own bit has to be picked     -- by Claude 12/4/2026
+    if (not options.no_toolpath) and UsesMouldingBallNose(options) and not Tool_ok(options.moulding_tool) then
+      DisplayMessageBox("No moulding tool selected or tool diameter is invalid.\n\nClick 'Ball Nose' under Tools and pick a valid ball nose bit.")
+      return false
+    end
     if roundover_needed then
       if not Tool_ok(options.roundover_tool) then
         DisplayMessageBox("No roundover tool selected or tool diameter is invalid.\n\nClick 'Select Roundover Tool' and pick a valid tool.")
@@ -1630,12 +1673,15 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
       return false
     end
 
-    -- At least one face must be selected
+    -- At least one face must be selected - or dividers on their own: e.g. a new
+    -- loose insert with another layout for a box that's already made. The
+    -- dividers are sized from the box's settings either way.   -- by Claude 12/04/2026 (hardi)
     local at_least_one =
       options.facesToMake.lid or options.facesToMake.bottom or options.facesToMake.side1 or
-      options.facesToMake.side2 or options.facesToMake.end1 or options.facesToMake.end2
+      options.facesToMake.side2 or options.facesToMake.end1 or options.facesToMake.end2 or
+      DividersCreated(options)
     if not at_least_one then
-      DisplayMessageBox("Select at least one face to create (Lid / Bottom / Sides / Ends).")
+      DisplayMessageBox("Select at least one face to create (Lid / Bottom / Sides / Ends), or make dividers.")
       return false
     end
 
@@ -1658,7 +1704,12 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
     local warnings = {}
     local w1, w2 = GrooveStripWarnings(options)
     local w3, w4 = GrooveDepthWarnings(options)
-    for _, w in ipairs({ w1, w2, w3, w4, LidRecessDepthWarning(options) }) do
+    -- moulding bit that isn't a ball nose: warning only      -- by Claude 12/4/2026
+    local w5 = ""
+    if (not options.no_toolpath) and UsesMouldingBallNose(options) then
+      w5 = MouldingToolTypeWarning(options.moulding_tool)
+    end
+    for _, w in ipairs({ w1, w2, w3, w4, LidRecessDepthWarning(options), w5 }) do
       if w ~= "" then
         warnings[#warnings + 1] = w
       end
@@ -1708,9 +1759,9 @@ function ReadOptionsFromDialog(dialog, options, sideDoveTail, bottomDoveTail, li
   options.collapsedSections = dialog:GetTextField("CollapsedSections") or ""   -- by Claude 11/28/2026 (hardi)
 
   options.no_toolpath  = dialog:GetCheckBox("NoToolpath")
-  options.create_dogbones  = dialog:GetCheckBox("CreateDogbones")
+  ApplyDogbonesSelectValue(options, dialog:GetDropDownListValue("DogbonesSelect"))   -- create_dogbones + fingerEdgeMethod -- by Claude 12/1/2026
   options.useSingleSheet = dialog:GetCheckBox("UseSingleSheet")
-  options.partLayout = dialog:GetDropDownListValue("PartLayoutSelect")
+  options.partLayout = PartLayoutFromDialog(dialog:GetDropDownListValue("PartLayoutSelect"))   -- by Claude 12/4/2026
   options.facesToMake.lid      = dialog:GetCheckBox("MakeLid")
   options.facesToMake.bottom   = dialog:GetCheckBox("MakeBottom")
   options.bottomFrontGrooveFlip = dialog:GetCheckBox("BottomFrontGrooveFlip")  -- by Claude 10/9/2026
@@ -1842,6 +1893,7 @@ function ReadOptionsFromDialog(dialog, options, sideDoveTail, bottomDoveTail, li
   -- Roundover tool + cut depth
   options.roundover_tool = dialog:GetTool("RoundoverToolChooseButton")
   options.roundover_cut_depth = dialog:GetDoubleField("RoundoverCutDepthField")
+  options.moulding_tool = dialog:GetTool("MouldingToolChooseButton")   -- Ball nose -- by Claude 12/4/2026
 
   ------------------------------------------------------------------
   -- NEW: clamp Joint Width (SideTabWidthField) to
@@ -1973,10 +2025,14 @@ function SaveDefaultsToRegistry(options, justwindowinfo)
   registry:SetBool("CreateDogbones", options.create_dogbones)
   registry:SetBool("SingleSheetBestEffort", options.useSingleSheet)
   registry:SetString("PartLayout", options.partLayout)
+  registry:SetString("FingerEdgeMethod", options.fingerEdgeMethod)   -- by Claude 12/1/2026
 
   registry:SetDouble("RoundoverCutDepth", options.roundover_cut_depth)
   if options.roundover_tool ~= nil then
     options.roundover_tool.ToolDBId:SaveDefaults("BoxCreator_"..G_version, "Roundover")
+  end
+  if options.moulding_tool ~= nil then   -- by Claude 12/4/2026
+    pcall(function() options.moulding_tool.ToolDBId:SaveDefaults("BoxCreator_"..G_version, "MouldingBallNose") end)
   end
 
   -- Machining settings
@@ -2084,16 +2140,24 @@ function LoadDefaultsFromRegistry(options, sideDoveTail, bottomDoveTail, lidDove
 
   options.roundover_cut_depth = registry:GetDouble("RoundoverCutDepth", options.roundover_cut_depth)
   options.roundover_default_toolid = ToolDBId("BoxCreator_"..G_version, "Roundover")
+  options.moulding_default_toolid = ToolDBId("BoxCreator_"..G_version, "MouldingBallNose")   -- by Claude 12/4/2026
 
   options.dark_mode     = registry:GetBool("DarkMode", true)     -- default ON
   options.label_faces   = registry:GetBool("LabelFaces", true)    -- default ON
   options.single_section = registry:GetBool("SingleSection", true)   -- default ON -- by Claude 11/28/2026
   options.ZoomLevel = registry:GetString("ZoomLevel", options.ZoomLevel) -- default Auto
-  options.collapsedSections = registry:GetString("CollapsedSections", "")   -- folded dialog sections -- by Claude 11/28/2026 (hardi)
+  -- folded dialog sections -- by Claude 11/28/2026 (hardi)
+  -- Nothing saved yet: Faces To Machine starts folded, so (with Single section,
+  -- default on) Tools - which has to be filled in - is the section that opens and
+  -- the ones below it fold. A saved layout, even an empty one, is kept as it was.
+  --                                                           -- by Claude 11/30/2026
+  options.collapsedSections = registry:GetString("CollapsedSections", "FACES TO MACHINE")
   options.no_toolpath = registry:GetBool("NoToolpath", options.no_toolpath)
   options.create_dogbones = registry:GetBool("CreateDogbones", options.create_dogbones)
   options.useSingleSheet = registry:GetBool("SingleSheetBestEffort", options.useSingleSheet)
   options.partLayout = registry:GetString("PartLayout", options.partLayout)
+  options.fingerEdgeMethod = registry:GetString("FingerEdgeMethod", options.fingerEdgeMethod)   -- by Claude 12/1/2026
+  if FingerEdgeMethodCodes[options.fingerEdgeMethod] == nil then options.fingerEdgeMethod = G_fingerEdgeRoundover end
 
   options.facesToMake.lid = registry:GetBool("MakeLid", options.facesToMake.lid)
   options.facesToMake.bottom = registry:GetBool("MakeBottom", options.facesToMake.bottom)
@@ -2167,6 +2231,7 @@ function OnLuaButton_ExportSettings(dialog)
     lidHoleShape = { Round = 1, Rectangle = 2 },
     lidGripShape = { Square = 1, Rounded = 2, Arc = 3 },
     partLayout = { Auto = 1, Normal = 2, Rotated = 3 },
+    fingerEdgeMethod = FingerEdgeMethodCodes,   -- FingerSides.xlua -- by Claude 12/1/2026
     ZoomLevel = { Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
       ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 },
     dividerJoint = DividerJointCodes,  -- Dividers.xlua -- by Claude 11/26/2026
@@ -2306,7 +2371,7 @@ function OnLuaButton_ImportSettings(dialog)
   local checkbox_fields = {
     useAllJointWidths = "AllJointWidths", bottomFrontGrooveFlip = "BottomFrontGrooveFlip",
     lidFrontGrooveFlip = "LidFrontGrooveFlip", lidHoleThrough = "LidHoleThrough",
-    label_faces = "LabelFaces", no_toolpath = "NoToolpath", create_dogbones = "CreateDogbones",
+    label_faces = "LabelFaces", no_toolpath = "NoToolpath",   -- create_dogbones: DogbonesSelect below -- by Claude 12/1/2026
     useSingleSheet = "UseSingleSheet", create_tabs_for_missing_faces = "CreateTabsForMissingFaces",
     face_lid = "MakeLid", face_bottom = "MakeBottom", face_side1 = "MakeSide1",
     face_side2 = "MakeSide2", face_end1 = "MakeEnd1", face_end2 = "MakeEnd2"
@@ -2347,7 +2412,18 @@ function OnLuaButton_ImportSettings(dialog)
   update_enum("lidGripType", "LidGripType", invert({ None = 1, ["Finger Hole"] = 2, ["Grab Handle"] = 3, ["Indented Handle"] = 4 }))
   update_enum("lidHoleShape", "LidHoleShape", invert({ Round = 1, Rectangle = 2 }))
   update_enum("lidGripShape", "LidGripShape", invert({ Square = 1, Rounded = 2, Arc = 3 }))
-  update_enum("partLayout", "PartLayoutSelect", invert({ Auto = 1, Normal = 2, Rotated = 3 }))
+  update_enum("partLayout", "PartLayoutSelect", invert({ Auto = 1, Normal = 2, Rotated = 3 }), PartLayoutToDialog)   -- shown names -- by Claude 12/4/2026
+  -- Dogbones dropdown from create_dogbones + fingerEdgeMethod; whichever isn't in
+  -- the imported settings keeps its current value.           -- by Claude 12/1/2026
+  if values.create_dogbones ~= nil or values.fingerEdgeMethod ~= nil then
+    local dog = { create_dogbones = G_dialogOptions.create_dogbones, fingerEdgeMethod = G_dialogOptions.fingerEdgeMethod }
+    ApplyDogbonesSelectValue(dog, dialog:GetDropDownListValue("DogbonesSelect"))
+    if values.create_dogbones ~= nil then dog.create_dogbones = values.create_dogbones ~= 0 end
+    if values.fingerEdgeMethod ~= nil then
+      dog.fingerEdgeMethod = invert(FingerEdgeMethodCodes)[values.fingerEdgeMethod] or dog.fingerEdgeMethod
+    end
+    dialog:UpdateDropDownListValue("DogbonesSelect", DogbonesSelectValue(dog))
+  end
   update_enum("ZoomLevel", "ZoomLevel", invert({ Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
     ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 }))
 
@@ -2386,6 +2462,8 @@ function OnLuaButton_DimensionsChanged(dialog)
   ValidateLidGripWidth(dialog, G_dialogOptions, false)       -- by Claude 10/26/2026
   ValidateGrooveDepths(dialog, G_dialogOptions, false)       -- by Claude 10/28/2026
   UpdateGrooveStripWarnings(dialog, G_dialogOptions)         -- by Claude 10/28/2026
+  -- moulding bit not a ball nose: the page shows it only while that row is up -- by Claude 12/4/2026
+  SetDialogText(dialog, "WarnMouldingTool", MouldingToolTypeWarning(G_dialogOptions.moulding_tool))
   ValidateLidFingerHole(dialog, G_dialogOptions, false, effective_diameter)      -- by Claude 10/26/2026
   ValidateDividers(dialog, G_dialogOptions, false, effective_diameter, SetDialogText, G_decimalPlaces)   -- Dividers.xlua -- by Claude 11/26/2026
 

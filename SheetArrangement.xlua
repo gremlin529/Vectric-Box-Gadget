@@ -192,9 +192,9 @@ end
 |  the two fixed-orientation alternatives to be picked at all.
 |
 |  A face that doesn't fit anywhere on the sheet at all (even rotated) is
-|  still stacked above everything placed so far (including previous
-|  overhangs) and returned rather than aborting, so it overhangs the sheet
-|  and the user can adjust the job size or move it afterwards.
+|  still stacked above the top edge of the sheet (above any previous
+|  overhangs) and returned rather than aborting, so it sits clear of every
+|  placed part and the user can adjust the job size or move it afterwards.
 |
 ]]
 
@@ -206,7 +206,11 @@ end
 -- vertical extent actually used (smaller is more compact) - see PickBestContoursPlan.
 local function ComputeContoursPlan(faces, order, clearance_gap, usable_width, usable_height, edge_margin, layout_mode)
   local free_rects = { { x = edge_margin, y = edge_margin, width = usable_width, height = usable_height } }
-  local overhang_y = edge_margin -- next clear y above everything placed so far, including overhangs
+  -- Faces that don't fit are stacked above the top edge of the sheet, fully
+  -- outside it. They used to start at the bottom margin, inside the sheet,
+  -- without reserving their footprint - so later faces that did fit were
+  -- packed right on top of them.                             -- by Claude 12/5/2026
+  local overhang_y = usable_height + 2 * edge_margin + clearance_gap
   local overhang_count = 0
   local max_extent_y = edge_margin
   local placements = {}
@@ -222,17 +226,14 @@ local function ComputeContoursPlan(faces, order, clearance_gap, usable_width, us
     if x ~= nil then
       ReserveRect(free_rects, claimed)
       local placed_height = rotated and width or height
-      if y + placed_height + clearance_gap > overhang_y then
-        overhang_y = y + placed_height + clearance_gap
-      end
       if y + placed_height > max_extent_y then
         max_extent_y = y + placed_height
       end
       placements[#placements + 1] = { face = face, x = x, y = y, rotated = rotated }
     else
       -- Doesn't fit anywhere on the sheet in an orientation layout_mode
-      -- allows. Stack it above everything placed so far and let it
-      -- overhang rather than failing.
+      -- allows. Stack it above the sheet, clear of everything placed on it,
+      -- rather than failing.
       overhang_count = overhang_count + 1
       local overhang_rotated = (layout_mode == "Rotated")
       local overhang_height = overhang_rotated and width or height
