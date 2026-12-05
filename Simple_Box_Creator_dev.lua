@@ -972,11 +972,18 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
       if not options.create_dogbones and not options.dovetailJoint then
         local finger_side_objects = {}
         for i = 1, #fingerSideContours do
-          finger_side_objects[#finger_side_objects + 1] =
-            AddGroupToJob(job, fingerSideContours[i], G_fingerSideLayerName)
+          -- an empty group adds nothing to select              -- by Claude 12/04/2026
+          if fingerSideContours[i]:GetHeadPosition() ~= nil then
+            finger_side_objects[#finger_side_objects + 1] =
+              AddGroupToJob(job, fingerSideContours[i], G_fingerSideLayerName)
+          end
         end
 
-        if not options.no_toolpath and jointsOnSheet[FaceJointType.Fingers] then
+        -- Only where this sheet really has finger sides to round over: a sheet of
+        -- nothing but dividers counts as Fingers (their faces are FaceJointType.Fingers)
+        -- but carries none - their slots are dogboned instead - and the toolpath
+        -- errored with nothing selected.                         -- by Claude 12/04/2026
+        if not options.no_toolpath and jointsOnSheet[FaceJointType.Fingers] and #finger_side_objects > 0 then
           CreateFingerSideToolpath(
             G_fingerSideLayerName,
             options.roundover_tool,
@@ -1035,7 +1042,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         end
 
         -- Divider slots, cut right through before the parts are cut free (Dividers.xlua) -- by Claude 11/26/2026
-        CreateDividerSlotToolpath(job, options, slot_objects)
+        CreateDividerSlotToolpath(job, options, slot_objects, sheet_faces)   -- sheet_faces: blind sockets -- by Claude 12/04/2026
 
         if cutout_objects ~= nil then
           CreateCutoutToolpath(

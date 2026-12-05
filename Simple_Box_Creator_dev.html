@@ -25,6 +25,9 @@
        width (updateGroovedPanelNotices).                        -- by Claude 11/29/2026 */
     .field-row input.notice { border: 2px solid #c9a800; background-color: #fff8c4; }
     body.dark-mode .field-row input.notice { border-color: #c9b040; background-color: #38341a; }
+    /* the roundover Cut Depth isn't in a .field-row               -- by Claude 12/04/2026 */
+    .tool-bar-right input.notice { border: 2px solid #c9a800; background-color: #fff8c4; }
+    body.dark-mode .tool-bar-right input.notice { border-color: #c9b040; background-color: #38341a; }
     .lid-tab-active.lid-tab-warn { color: #ffd0d0; }
     body.dark-mode .lid-tabs { border-bottom-color: #3a6ab0; }
     body.dark-mode .lid-tab { background-color: #2a2f3b; color: #b0b8cc; border-color: #383d4a; }
@@ -46,7 +49,7 @@
        centred: an IE7 dropdown doesn't take the page's font (it used the system font
        at 15px, sitting low in the box), and padding on its native control throws the
        text off. Still 100px, lined up with the Space boxes.  -- by Claude 11/27/2026 */
-    .field-row select#DividerJointSelect { width: 100px; padding: 0; font-family: Tahoma, Arial, sans-serif; font-size: 15px; }
+    .field-row select#DividerJointSelect { width: 112px; padding: 0; font-family: Tahoma, Arial, sans-serif; font-size: 15px; }
     /* The section's labels: 80px instead of the usual 100px, so the boxes sit about
        20% closer to them; the Dividers dropdown and the Space boxes keep lining up as
        both use it. Count / Top inset / Thickness: tight labels that can't wrap, small
@@ -57,6 +60,7 @@
     .field-row label.divider-label { width: 80px; }
     /* Count / Spacing dropdown: Tahoma, no padding, like the Dividers dropdown -- by Claude 11/27/2026 */
     .field-row select.divider-mode-select { width: 82px; margin-left: 12px; padding: 0; font-family: Tahoma, Arial, sans-serif; font-size: 15px; }
+    .dgrid-insert-size { margin-top: 4px; text-align: center; font-size: 13px; font-weight: bold; }   /* Loose insert's size -- by Claude 12/04/2026 (hardi) */
     .field-row label.divider-inset-label { margin-left: 12px; width: 72px; white-space: nowrap; }
     .field-row label.divider-thickness-label { margin-left: 12px; width: 76px; white-space: nowrap; }
     .field-row input.divider-small-field { width: 58px; }   /* room for 0.125 / 12.75 */
@@ -113,6 +117,7 @@
     table.dgrid { border-collapse: collapse; margin: 2px 0 4px 0; }
     table.dgrid td { padding: 0; font-size: 1px; line-height: 1px; }
     table.dgrid td.dgrid-cell { background-color: #f3ead7; }
+    table.dgrid td.dgrid-gap { background-color: #ffffff; }   /* Loose insert: the clearance -- by Claude 12/04/2026 (hardi) */
     table.dgrid td.dgrid-wall, table.dgrid td.dgrid-div { background-color: #8a6a3a; }
     /* Size boxes beside the drawing: their own strips (floats / normal flow), so the drawing itself
        stays exactly to scale.                         -- by Claude 11/29/2026 (hardi) */
@@ -138,6 +143,7 @@
     div.dgrid-sp { overflow: hidden; font-size: 1px; line-height: 1px; }
     table.dgrid-inner td { vertical-align: top; padding: 0; }
     body.dark-mode table.dgrid td.dgrid-cell { background-color: #3a352c; }
+    body.dark-mode table.dgrid td.dgrid-gap { background-color: #15171c; }   /* Loose insert -- by Claude 12/04/2026 (hardi) */
     body.dark-mode table.dgrid td.dgrid-wall, body.dark-mode table.dgrid td.dgrid-div { background-color: #b08a50; }
     /* placeholder in the isometric view until its first drawing -- by Claude 11/26/2026 */
     .iso-wait { text-align: center; font-style: italic; color: #4a5a78; }   /* size set inline, scaled for the zoom */
@@ -361,7 +367,7 @@
         </div>
         <div class="tool-bar-right">
           <label for="RoundoverCutDepthField" class="cut-depth-label">Cut Depth</label>
-          <input title="Depth of cut for rounding over the finger edges (check with bit manufacturer but should be less than or equal to the roundover radius)" type="number" step="any" id="RoundoverCutDepthField" class="cut-depth-input calcfield" placeholder="Cut Depth"/>
+          <input title="Depth of cut for rounding over the finger edges (check with bit manufacturer but should be less than or equal to the roundover radius)" type="number" step="any" id="RoundoverCutDepthField" class="cut-depth-input calcfield" placeholder="Cut Depth" onkeyup="updateRoundoverDepthNotice()" onchange="updateRoundoverDepthNotice()"/><!-- yellow over half the cutting tool's diameter -- by Claude 12/04/2026 -->
         </div>
       </div>
 
@@ -377,7 +383,7 @@
   <div class="section-header" id="showHideDividerSectionHeader" style="display: none;">Divider Options<span id="DividerHeaderInfo" class="section-header-info"></span></div>
   <div class="card" id="showHideDividerOptions" style="display: none;">
     <div class="card-body clearfix">
-      <div style="font-size: 13px; opacity: 0.8; margin-bottom: 8px;">Dividers run across the width, parallel to Front and Back. They are finger jointed, or set in grooves (Dividers: Grooved). Each Space is the clear gap in front of that divider, from Front's inside face or from the divider before it. Whatever is left goes behind the last divider. Rows run from Front to Back, columns from Left to Right; where dividers cross they are notched halfway and slot together.</div>
+      <div style="font-size: 13px; opacity: 0.8; margin-bottom: 8px;">Dividers run across the width, parallel to Front and Back. They are finger jointed (Dividers: Fingers, or Blind fingers in sockets that don&#39;t go through), set in grooves (Grooved) or made as a loose insert. Each Space is the clear gap in front of that divider, from Front's inside face or from the divider before it. Whatever is left goes behind the last divider. Rows run from Front to Back, columns from Left to Right; where dividers cross they are notched halfway and slot together.</div>
       <div class="sub-panel clearfix">
         <!-- Across (the dividers below), Along (parallel to Left / Right, their own
              row further down) or Both. The option texts are read back by Lua.
@@ -398,10 +404,12 @@
                  swallows the line break): a space there pushed the dropdown a few
                  pixels right of the Space boxes below, whose labels butt straight
                  up against them.                         -- by Claude 11/26/2026 -->
-            <td class="divider-head-left"><div class="field-row"><label for="DividerJointSelect" class="divider-label" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them.">Dividers</label><!--
-            --><select id="DividerJointSelect" onchange="onDividerFieldChanged()" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them.">
+            <td class="divider-head-left"><div class="field-row"><label for="DividerJointSelect" class="divider-label" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Blind fingers: the same fingers, but shorter (Finger length less the allowance) and in sockets pocketed from the inside that don&#39;t go through - nothing shows outside. Always dogboned. Box joints only (hidden for dovetails). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">Dividers</label><!--
+            --><select id="DividerJointSelect" onchange="onDividerJointChanged()" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Blind fingers: the same fingers, but shorter (Finger length less the allowance) and in sockets pocketed from the inside that don&#39;t go through - nothing shows outside. Always dogboned. Box joints only (hidden for dovetails). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">
               <option value="Fingers">Fingers</option>
+              <option value="Blind fingers">Blind fingers</option><!-- by Claude 12/04/2026 -->
               <option value="Grooved">Grooved</option>
+              <option value="Loose insert">Loose insert</option>
             </select><!--
             Count / Spacing in place of the Count label, then its box: the count, or in
             Spacing mode the minimum gap (its own box - the count box holds whole numbers
@@ -413,6 +421,14 @@
             --><input type="button" id="DividerSpaceEvenly" class="divider-even-button" value="Space Evenly" title="Set every unlocked space to the same size; locked sizes stay as they are" onclick="dividerSpaceEvenlyButton(0)" />
             </div></td>
             <td class="divider-head-right"><div class="field-row"><!--
+            Loose insert's clearance, shown only with that option (updateDividerClearanceBox);
+            inline span, normal flow - IE7 zoom                 -- by Claude 12/04/2026 (hardi)
+            Blind fingers' length (= socket depth), shown only with that option, the
+            same way                                              -- by Claude 12/04/2026
+            --><span id="DividerFingerLengthBox" style="display: none;"><label for="DividerFingerLengthField" class="divider-inset-label" title="Blind fingers only: how deep the sockets are pocketed into the walls, bottom and lid from the inside - less than the material thickness (2/3 of it to start with). The fingers are this less the allowance.">Finger length</label><!--
+            --><input type="number" class="calcfield divider-small-field" step="any" id="DividerFingerLengthField" placeholder="Length" title="Blind fingers only: how deep the sockets are pocketed into the walls, bottom and lid from the inside - less than the material thickness (2/3 of it to start with). The fingers are this less the allowance." onchange="onDividerFieldChanged()"/></span><!--
+            --><span id="DividerClearanceBox" style="display: none;"><label for="DividerClearanceField" class="divider-inset-label" title="Loose insert only: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Not tied to the allowance, which stays the box joints&#39; own.">Clearance</label><!--
+            --><input type="number" class="calcfield divider-small-field" step="any" id="DividerClearanceField" placeholder="Clearance" title="Loose insert only: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Not tied to the allowance, which stays the box joints&#39; own." onchange="onDividerFieldChanged()"/></span><!--
             --><label for="DividerInsetField" class="divider-inset-label" title="0 = the dividers run right to the top (and finger into the lid where there is one). More than 0 = they stop this much lower than that - below the top of the walls on an open box, below the underside of the lid otherwise - and no longer finger into the lid.">Top inset</label><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerInsetField" placeholder="Inset" title="0 = the dividers run right to the top (and finger into the lid where there is one). More than 0 = they stop this much lower than that - below the top of the walls on an open box, below the underside of the lid otherwise - and no longer finger into the lid." onchange="onDividerFieldChanged()"/><!--
             --><label for="DividerThicknessField" class="divider-thickness-label" title="Thickness of the dividers - set to the material thickness when Dividers is ticked. Another thickness means they are cut from other stock: they always go on sheets of their own (with their own cutout depth), and their slots / grooves are made for this thickness (grooves + the allowance).">Thickness</label><!--
@@ -447,7 +463,10 @@
               <div class="dgrid-rowctl-item field-row"><input type="text" id="DividerGridRowsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Front to Back (1 to 51). 1 = no dividers across the width. Changing this spaces them evenly." onkeyup="onDividerGridCountTyped('rows')" onchange="onDividerGridCountChanged('rows')"/></div>
               <div class="dgrid-rowctl-item field-row" id="DividerRowsCtl2"></div>
             </td>
-            <td class="dgrid-boxcell"><div id="DividerGridBox"></div></td>
+            <td class="dgrid-boxcell"><div id="DividerGridBox"></div><!--
+            Loose insert: its outside size under the sketch (updateDividerClearanceBox),
+            normal flow - IE7 zoom                            -- by Claude 12/04/2026 (hardi)
+            --><div id="DividerInsertSize" class="dgrid-insert-size" style="display: none;" title="Outside size of the loose insert (the grid of dividers): the inside of the box less the Clearance at each end. Left to Right x Front to Back."></div></td>
           </tr>
         </table>
         <!-- One Space box per divider, up to 50 (G_maxDividers in Dividers.xlua), written
@@ -920,6 +939,10 @@
     <!-- Dividers: per-space errors, plus one for the rest (shown under the spaces) -- by Claude 11/26/2026 -->
     <input type="text" id="InvalidDividers" value=""/>
     <input type="text" id="InvalidDividerInset" value=""/>
+    <input type="text" id="InvalidDividerClearance" value=""/><!-- Loose insert -- by Claude 12/04/2026 (hardi) -->
+    <input type="text" id="InvalidDividerFingerLength" value=""/><!-- Blind fingers -- by Claude 12/04/2026 -->
+    <input type="text" id="InvalidDividerGridRows" value=""/><!-- Loose insert: 2 or more of both -- by Claude 12/04/2026 -->
+    <input type="text" id="InvalidDividerGridCols" value=""/>
     <!-- every Space field's message as "k:message|k:message" (one field instead of 50), plus count / thickness -- by Claude 11/27/2026 -->
     <input type="text" id="InvalidDividerSpaces" value=""/>
     <!-- all 50 Space boxes' values as "s1,s2,...", the one field Lua reads them from
@@ -1771,7 +1794,36 @@
     if (g_dgrid.inited) { dgShowLocks(); }
   }
 
+  // Clearance box only with Loose insert                 -- by Claude 12/04/2026 (hardi)
+  function updateDividerClearanceBox() {
+    var box = document.getElementById("DividerClearanceBox");
+    if (!box) { return; }
+    var show = selectedValue("DividerJointSelect", "Fingers") === "Loose insert";
+    var want = show ? "inline" : "none";
+    if (box.style.display !== want) { box.style.display = want; }
+    var flBox = document.getElementById("DividerFingerLengthBox");   // Blind fingers' length -- by Claude 12/04/2026
+    var flWant = selectedValue("DividerJointSelect", "Fingers") === "Blind fingers" ? "inline" : "none";
+    if (flBox && flBox.style.display !== flWant) { flBox.style.display = flWant; }
+    // the insert's outside size under the sketch          -- by Claude 12/04/2026 (hardi)
+    var size = document.getElementById("DividerInsertSize");
+    if (!size) { return; }
+    var text = "";
+    if (show) {
+      var lay = dividerLayout(), alay = dividerAlongLayout();
+      if (lay && alay) {
+        var c = Math.max(0, isoNum("DividerClearanceField") || 0);
+        var r2 = function (v) { return Math.round(v * 100) / 100; };
+        var lw = alay.dt.inside - 2 * c, lf = lay.dt.inside - 2 * c;
+        if (lw > 0 && lf > 0) { text = "Insert: " + r2(lw) + " x " + r2(lf); }
+      }
+    }
+    var disp = text ? "block" : "none";
+    if (size.style.display !== disp) { size.style.display = disp; }
+    if (size.innerHTML !== text) { size.innerHTML = text; }
+  }
+
   function updateDividerInfo() {
+    updateDividerClearanceBox();   // by Claude 12/04/2026 (hardi)
     var out = document.getElementById("DividerInfoText");
     if (!out) { return; }
     // nothing to show while Dividers is off (its section is hidden) - and
@@ -1850,14 +1902,33 @@
     onGeometryFieldChanged();
   }
 
-  // Ticking Dividers starts the Thickness at the material thickness.  -- by Claude 11/27/2026
+  // Loose insert holds together only as a grid: Rows / Columns of 1 become 2. The
+  // updateDividerSection that follows spaces the changed ones evenly.
+  //                                                           -- by Claude 12/04/2026
+  function ensureLooseInsertGrid() {
+    if (selectedValue("DividerJointSelect", "Fingers") !== "Loose insert") { return; }
+    if (gridCount("DividerGridRowsField") < 2) { setFieldText("DividerGridRowsField", "2"); }
+    if (gridCount("DividerGridColsField") < 2) { setFieldText("DividerGridColsField", "2"); }
+  }
+
+  function onDividerJointChanged() {
+    ensureLooseInsertGrid();
+    updateDividerSection();
+    onDividerFieldChanged();
+  }
+
+  // Ticking Dividers starts the Thickness at the material thickness, and spaces the
+  // remembered Rows / Columns evenly: their old sizes were for the box as it was
+  // then.                                        -- by Claude 11/27/2026, 12/04/2026
   function onMakeDividersChanged() {
     var cb = document.getElementById("MakeDividers");
     var tdEl = document.getElementById("DividerThicknessField");
     var t = calcHiddenNumber("MaterialThickness");
     if (cb && cb.checked && tdEl && t !== null) { tdEl.value = calcFormat(t); }
+    if (cb && cb.checked) { ensureLooseInsertGrid(); }
     updateDividerSection();
-    onGeometryFieldChanged();
+    if (cb && cb.checked) { onDividerThicknessChanged(); }   // spaces both ways evenly
+    else { onGeometryFieldChanged(); }
   }
 
   // Count: a whole number, 1 to MAX_DIVIDERS - written back that way, then the
@@ -1996,7 +2067,8 @@
     show("DividerGridColsField", !aSpacing);
     show("DividerAlongMinGapField", aSpacing);
     show("DividerAlongSpaceEvenly", along && !aSpacing);
-    show("DividerInfoText", across);
+    // also for a 1 x 1 Loose insert, which is an error         -- by Claude 12/04/2026
+    show("DividerInfoText", across || (!along && selectedValue("DividerJointSelect", "Fingers") === "Loose insert"));
     show("DividerAlongInfoText", along);
     show("DividerAlongBlock", false);
     for (k = 1; k <= MAX_DIVIDERS; k++) {
@@ -2434,13 +2506,18 @@
     // by its position. Floats and normal flow only (IE7 zoom).
     //                                                     -- by Claude 11/29/2026 (hardi)
     var s = Math.min(DGRID_MAX_W / W, DGRID_MAX_H / D) * DGRID_SCALE;   // half size again (gremlin, 11/29/2026) -- by Claude 11/30/2026 (hardi)
-    var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t;
+    // Loose insert: a gap of the Clearance between the walls and the grid, all
+    // round - an extra column / row of "dgrid-gap" cells inside each wall, so the
+    // dividers visibly stop short of the walls.             -- by Claude 12/04/2026 (hardi)
+    var loose = selectedValue("DividerJointSelect", "Fingers") === "Loose insert";
+    var cl = loose ? Math.max(0, isoNum("DividerClearanceField") || 0) : 0;
+    var sig = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + rowsS.join(",") + "/" + colsS.join(",") + "/" + lay.dt.td + "/" + lay.dt.t + "/" + loose + "/" + cl;
     if (sig === g_dgrid.sig) { return; }
     g_dgrid.sig = sig;
 
     var r, c, k;
     var BW = 58, BH = 22, GAP = 2, RSW = 64;          // box size, gap between boxes, width of the rows strip
-    var struct = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing;
+    var struct = n + "/" + m + "/" + lay.spacing + "/" + alay.spacing + "/" + loose;
     if (struct !== g_dgrid.struct || !document.getElementById("dgHw0")) {
       g_dgrid.struct = struct;
       var keep = captureFocus();
@@ -2461,10 +2538,12 @@
         cell("dgrid-wall", "dgL" + li);
         kinds.push(kind);
         li++;
+        if (loose) { cell(kind === "w" ? "dgrid-wall" : "dgrid-gap"); }   // Loose insert's gap -- by Claude 12/04/2026 (hardi)
         for (c = 0; c <= m; c++) {
           cell(cls);
-          if (c < m) { cell(cls === "dgrid-wall" ? "dgrid-wall" : "dgrid-div"); }
+          if (c < m) { cell((cls === "dgrid-wall" || cls === "dgrid-gap") ? cls : "dgrid-div"); }
         }
+        if (loose) { cell(kind === "w" ? "dgrid-wall" : "dgrid-gap"); }
         cell("dgrid-wall");
         H.push('</tr>');
       };
@@ -2489,17 +2568,21 @@
       // first row: carries the column widths, 1 px high
       H.push('<tr>');
       cell("", "dgHw0");
+      if (loose) { cell("", "dgHg0"); }                // Loose insert's gap -- by Claude 12/04/2026 (hardi)
       for (c = 0; c <= m; c++) {
         cell("", "dgCw" + c);
         if (c < m) { cell("", "dgHd" + c); }
       }
+      if (loose) { cell("", "dgHg1"); }
       cell("", "dgHw1");
       H.push('</tr>');
       line("w", "dgrid-wall");                         // Back
+      if (loose) { line("g", "dgrid-gap"); }
       for (r = n; r >= 0; r--) {                       // Back row first, Front row last
         line(r, "dgrid-cell");
         if (r > 0) { line("d", "dgrid-div"); }         // the across divider in front of it
       }
+      if (loose) { line("g", "dgrid-gap"); }
       line("w", "dgrid-wall");                         // Front
       H.push('</tbody></table></td></tr></table>');
       box.innerHTML = H.join("");
@@ -2534,9 +2617,12 @@
     };
     var t = lay.dt.t, td = lay.dt.td;
     var xmm = [t], ymm = [t];
+    if (loose) { xmm.push(cl); ymm.push(cl); }   // by Claude 12/04/2026 (hardi)
     for (c = 0; c <= m; c++) { xmm.push(colsS[c]); if (c < m) { xmm.push(td); } }
+    if (loose) { xmm.push(cl); }
     xmm.push(t);
     for (r = n; r >= 0; r--) { ymm.push(rowsS[r]); if (r > 0) { ymm.push(td); } }
+    if (loose) { ymm.push(cl); }
     ymm.push(t);
     var xpx = segPx(xmm), ypx = segPx(ymm);
 
@@ -2560,19 +2646,21 @@
     for (k = 0; k < ypx.length; k++) { gridH += ypx[k]; }
     setW(document.getElementById("dgHw0"), xpx[xi++]);
     var colMid = [], x = xpx[0];
+    if (loose) { setW(document.getElementById("dgHg0"), xpx[xi]); x += xpx[xi++]; }   // by Claude 12/04/2026 (hardi)
     for (c = 0; c <= m; c++) {
       setW(document.getElementById("dgCw" + c), xpx[xi]);
       colMid.push(x + xpx[xi] / 2);
       x += xpx[xi++];
       if (c < m) { setW(document.getElementById("dgHd" + c), xpx[xi]); x += xpx[xi++]; }
     }
+    if (loose) { setW(document.getElementById("dgHg1"), xpx[xi++]); }   // by Claude 12/04/2026 (hardi)
     setW(document.getElementById("dgHw1"), xpx[xi]);
     var rowMid = {}, y = 0, yi = 0;
     for (k = 0; k < g_dgrid.rowKinds.length; k++) {
       var kind = g_dgrid.rowKinds[k];
       var hh = ypx[yi++];
       setH(document.getElementById("dgL" + k), hh);
-      if (kind !== "w" && kind !== "d") { rowMid[kind] = y + hh / 2; }
+      if (kind !== "w" && kind !== "d" && kind !== "g") { rowMid[kind] = y + hh / 2; }
       y += hh;
     }
 
@@ -3298,6 +3386,10 @@
     "InvalidLidHoleRadius":     "LidHoleRadiusField",
     "InvalidLidHoleDepth":      "LidHoleDepthField",
     "InvalidDividerInset":      "DividerInsetField",    // dividers -- by Claude 11/26/2026
+    "InvalidDividerClearance":  "DividerClearanceField",   // Loose insert -- by Claude 12/04/2026 (hardi)
+    "InvalidDividerFingerLength": "DividerFingerLengthField",   // Blind fingers -- by Claude 12/04/2026
+    "InvalidDividerGridRows":   "DividerGridRowsField",   // Loose insert with fewer than 2 -- by Claude 12/04/2026
+    "InvalidDividerGridCols":   "DividerGridColsField",
     "InvalidDividerCount":      "DividerCountField",    // the Space fields: InvalidDividerSpaces, see updateDividerSpaceFlags -- by Claude 11/27/2026
     "InvalidDividerThickness":  "DividerThicknessField",
     "InvalidDividerMinGap":     "DividerMinGapField",   // Spacing mode -- by Claude 11/27/2026
@@ -3365,6 +3457,25 @@
       setFieldNotice(P + "ThicknessField", tMsg);
       setFieldNotice(P + "GrooveWidthField", wMsg);
     }
+  }
+
+  // Roundover Cut Depth (box joints without dogbones): yellow when it is more than
+  // half the cutting tool's diameter (ToolDiameterInfo, filled by Lua) - most likely
+  // a mistake; OK still warns about it too. From typing, the Dogbones box / joint
+  // type, and onIdleTick (the tool picked).                 -- by Claude 12/04/2026
+  function updateRoundoverDepthNotice() {
+    var row = document.getElementById("showHideRoundoverTool");
+    var el = document.getElementById("RoundoverCutDepthField");
+    if (!el) { return; }
+    var depth = parseFloat(el.value), dia = isoNum("ToolDiameterInfo");
+    var msg = "";
+    if (row && row.style.display !== "none" && isFinite(depth) && dia > 0 && depth > dia / 2 + 0.00001) {
+      var nf = function (v) { return calcFormat(Math.round(v * 10000) / 10000); };
+      msg = "Warning: the cut depth (" + nf(depth) + ") is more than half the diameter of the cutting tool (" + nf(dia) +
+            ", half is " + nf(dia / 2) + ") - this is likely an error. The roundover should usually cut no deeper than half the cutting tool's diameter." +
+            " (Depth of cut for rounding over the finger edges - check with the bit manufacturer, but it should be less than or equal to the roundover radius.)";
+    }
+    setFieldNotice("RoundoverCutDepthField", msg);
   }
 
   // The error / warning message currently set for a field, "" if none.
@@ -3775,12 +3886,16 @@
   //                                                           -- by Claude 11/26/2026
   function isoDividerSettings(t) {
     var cb = document.getElementById("MakeDividers");
-    var D = { ys: [], xs: [], key: "off", inset: 0, groove: false, td: t };   // xs: along -- by Claude 11/27/2026 (hardi)
+    var D = { ys: [], xs: [], key: "off", inset: 0, groove: false, loose: false, clear: 0, blind: false, fl: 0, td: t };   // xs: along -- by Claude 11/27/2026 (hardi)
     if (!(cb && cb.checked) || !(t > 0)) { return D; }
     var tdEl = document.getElementById("DividerThicknessField");   // the dividers' own thickness -- by Claude 11/27/2026
     var tdv = tdEl ? parseFloat(tdEl.value) : NaN;
     if (tdv > 0) { D.td = tdv; }
     D.groove = selectedValue("DividerJointSelect", "Fingers") === "Grooved";   // by Claude 11/26/2026
+    D.loose = selectedValue("DividerJointSelect", "Fingers") === "Loose insert";   // no joints into the box -- by Claude 12/04/2026 (hardi)
+    D.clear = D.loose ? Math.max(0, isoNum("DividerClearanceField") || 0) : 0;   // shorter at each end -- by Claude 12/04/2026 (hardi)
+    D.blind = selectedValue("DividerJointSelect", "Fingers") === "Blind fingers";   // sockets, not through -- by Claude 12/04/2026
+    D.fl = D.blind ? Math.max(0, isoNum("DividerFingerLengthField") || 0) : 0;
     var ins = document.getElementById("DividerInsetField");   // Top inset -- by Claude 11/26/2026
     D.inset = ins ? (parseFloat(ins.value) || 0) : 0;
     if (D.inset < 0) { D.inset = 0; }
@@ -3808,7 +3923,7 @@
       D.xs.push(x);
       x += D.td;
     }
-    D.key = D.ys.join(",") + "/" + D.xs.join(",") + "/" + D.inset + "/" + D.groove + "/" + D.td;
+    D.key = D.ys.join(",") + "/" + D.xs.join(",") + "/" + D.inset + "/" + D.groove + "/" + D.loose + "/" + D.clear + "/" + D.blind + "/" + D.fl + "/" + D.td;
     return D;
   }
 
@@ -5011,6 +5126,9 @@
       // shows of the grooves is drawn per divider below.          -- by Claude 11/26/2026
       var dvGroove = dvs.groove;
       if (dvGroove) { dvSide = []; dvBot = []; dvLid = []; }
+      // Loose insert: no fingers and no grooves - plain slabs, half lapped where
+      // they cross                                         -- by Claude 12/04/2026 (hardi)
+      if (dvs.loose) { dvSide = []; dvBot = []; dvLid = []; dJB = false; dJL = false; dJLeft = false; dJRight = false; }
       // free-standing fingers (their wall / panel not there) vs. buried ones
       var lidClosed = fc.lid && lid.type === "Fingers";
       var freeTop = dJL && !lidClosed;               // Flat / Inset lids are drawn lifted clear
@@ -5037,6 +5155,9 @@
       var alongX = function (ai) { return [w - dvs.xs[ai] - dvs.td, w - dvs.xs[ai]]; };
       // read once, not once per divider (a field read is slow in IE7) -- by Claude 11/28/2026
       var dvAllow = isoNum("AllowanceField"), dvToolR = isoNum("ToolDiameterInfo") / 2;
+      // how far the fingers stick out: through (t), or blind - the Finger length less
+      // the allowance (DividerFingerReach)                    -- by Claude 12/04/2026
+      var dvReach = dvs.blind ? Math.max(0, dvs.fl - Math.max(0, dvAllow)) : t;
       // Grooved: the along dividers sit in grooves in Front and Back the way the
       // across ones sit in Right / Left - the same rules as those below: the top
       // runs on into each groove by the tongue (groove depth less the allowance),
@@ -5046,6 +5167,8 @@
       var aJF = fc.front || fc.tabs, aJBk = fc.back || fc.tabs;
       var aTongue = dvGroove ? Math.max(0, t / 2 - dvAllow) : 0;
       var aTF = (dvGroove && aJF) ? aTongue : 0, aTB = (dvGroove && aJBk) ? aTongue : 0;
+      // Loose insert: a "negative tongue" - the Clearance short of Front and Back -- by Claude 12/04/2026 (hardi)
+      if (dvs.loose) { aTF = -dvs.clear; aTB = -dvs.clear; }
       var aThrough = dvGroove && (lid.type === "None" || lid.type === "OpenChamfer") && !(dvs.inset > 1e-9);
       var aTopZ = aThrough ? zT : dz1 + dvAllow + dvToolR;
       var aOverRims = (lid.type === "Grooved") ? OUTER - 1 : LIDS - 2000;
@@ -5064,7 +5187,8 @@
             if (aStrip - dz1 > EPSB) { F([[ax[0],d-t,dz1],[ax[1],d-t,dz1],[ax[1],d-t,aStrip],[ax[0],d-t,aStrip]], holeCol, dPin()); }
           }
           if (frontEnd) { F([[ax[0],ya2,dz0],[ax[1],ya2,dz0],[ax[1],ya2,dz1],[ax[0],ya2,dz1]], front, dPin()); }
-          F([[ax[1],ya,dz0],[ax[1],yb,dz0],[ax[1],yb,dz1],[ax[1],ya,dz1]], side, dPin());
+          var sa = dvs.loose ? ya2 : ya, sb = dvs.loose ? yb2 : yb;   // loose: not into the walls -- by Claude 12/04/2026 (hardi)
+          F([[ax[1],sa,dz0],[ax[1],sb,dz0],[ax[1],sb,dz1],[ax[1],sa,dz1]], side, dPin());
           if (!aTopOver) { F([[ax[0],ya2,dz1],[ax[1],ya2,dz1],[ax[1],yb2,dz1],[ax[0],yb2,dz1]], top, dPin()); }
         }
       };
@@ -5102,13 +5226,15 @@
         var tongue = dvGroove ? Math.max(0, t / 2 - dvAllow) : 0;
         var tR = (dvGroove && dJRight) ? tongue : 0, tL = (dvGroove && dJLeft) ? tongue : 0;
         var tT = (dvGroove && dJL) ? tongue : 0;
+        // Loose insert: the Clearance short of Right and Left   -- by Claude 12/04/2026 (hardi)
+        if (dvs.loose) { tR = -dvs.clear; tL = -dvs.clear; }
         var dzTop = dz1 + tT;   // top of the divider's middle
         // its front face as one outline, free fingers built in (see wallPoly)
-        wallPoly("x", dy0, t, w - t, dz0, dzTop,
-                 freeBot ? { teeth: dvBot, tip: 0, fl: 0 } : null,
-                 freeTop ? { teeth: dvLid, tip: h, fl: 0 } : null,
-                 freeRight ? { segs: segsOf(dvSide), tip: 0, fl: 0 } : null,
-                 freeLeft ? { segs: segsOf(dvSide), tip: w, fl: 0 } : null,
+        wallPoly("x", dy0, dvs.loose ? t - tR : t, dvs.loose ? w - t + tL : w - t, dz0, dzTop,
+                 freeBot ? { teeth: dvBot, tip: dz0 - dvReach, fl: 0 } : null,
+                 freeTop ? { teeth: dvLid, tip: dz1 + dvReach, fl: 0 } : null,
+                 freeRight ? { segs: segsOf(dvSide), tip: t - dvReach, fl: 0 } : null,
+                 freeLeft ? { segs: segsOf(dvSide), tip: w - t + dvReach, fl: 0 } : null,
                  front, dPin());
         // Where the side grooves end, the same rule AddDividerSlotsToFaces
         // (Dividers.xlua) cuts them by: out through the top on an open box (no lid
@@ -5175,30 +5301,34 @@
         } else {
           F([[tx0,dy0,dz1],[tx1,dy0,dz1],[tx1,dy1,dz1],[tx0,dy1,dz1]], top, topPin());
         }
-        if (!fc.left) { F([[w-t,dy0,dz0],[w-t,dy1,dz0],[w-t,dy1,dz1],[w-t,dy0,dz1]], side, dPin()); }
+        var xEnd = dvs.loose ? w - t + tL : w - t;   // by Claude 12/04/2026 (hardi)
+        if (!fc.left) { F([[xEnd,dy0,dz0],[xEnd,dy1,dz0],[xEnd,dy1,dz1],[xEnd,dy0,dz1]], side, dPin()); }
         // free fingers' other camera-facing sides
         for (q = 0; q < dvLid.length && freeTop; q++) {
           sp = dvLid[q];
-          F([[sp[1],dy0,dz1],[sp[1],dy1,dz1],[sp[1],dy1,h],[sp[1],dy0,h]], side, dPin());
-          F([[sp[0],dy0,h],[sp[1],dy0,h],[sp[1],dy1,h],[sp[0],dy1,h]], top, dPin());
+          var fTop = dz1 + dvReach;   // h, or short of it for blind fingers -- by Claude 12/04/2026
+          F([[sp[1],dy0,dz1],[sp[1],dy1,dz1],[sp[1],dy1,fTop],[sp[1],dy0,fTop]], side, dPin());
+          F([[sp[0],dy0,fTop],[sp[1],dy0,fTop],[sp[1],dy1,fTop],[sp[0],dy1,fTop]], top, dPin());
         }
         for (q = 0; q < dvBot.length && freeBot; q++) {
           sp = dvBot[q];
-          F([[sp[1],dy0,0],[sp[1],dy1,0],[sp[1],dy1,dz0],[sp[1],dy0,dz0]], side, dPin());
+          var fBot = dz0 - dvReach;   // by Claude 12/04/2026
+          F([[sp[1],dy0,fBot],[sp[1],dy1,fBot],[sp[1],dy1,dz0],[sp[1],dy0,dz0]], side, dPin());
         }
         for (q = 0; q < dvSide.length; q++) {
           sp = dvSide[q];
-          if (freeRight) { F([[0,dy0,sp[1]],[t,dy0,sp[1]],[t,dy1,sp[1]],[0,dy1,sp[1]]], top, dPin()); }
+          var fR = t - dvReach, fL = w - t + dvReach;   // 0 / w, or short of them for blind fingers -- by Claude 12/04/2026
+          if (freeRight) { F([[fR,dy0,sp[1]],[t,dy0,sp[1]],[t,dy1,sp[1]],[fR,dy1,sp[1]]], top, dPin()); }
           if (freeLeft) {
-            F([[w-t,dy0,sp[1]],[w,dy0,sp[1]],[w,dy1,sp[1]],[w-t,dy1,sp[1]]], top, dPin());
-            F([[w,dy0,sp[0]],[w,dy1,sp[0]],[w,dy1,sp[1]],[w,dy0,sp[1]]], side);   // outer plane
+            F([[w-t,dy0,sp[1]],[fL,dy0,sp[1]],[fL,dy1,sp[1]],[w-t,dy1,sp[1]]], top, dPin());
+            F([[fL,dy0,sp[0]],[fL,dy1,sp[0]],[fL,dy1,sp[1]],[fL,dy0,sp[1]]], side);   // outer plane
           }
           // through Left: end grain on its outer face (outer plane, after the wall)
-          if (dJLeft && fc.left) { F([[w,dy0,sp[0]],[w,dy1,sp[0]],[w,dy1,sp[1]],[w,dy0,sp[1]]], front); }
+          if (dJLeft && fc.left && !dvs.blind) { F([[w,dy0,sp[0]],[w,dy1,sp[0]],[w,dy1,sp[1]],[w,dy0,sp[1]]], front); }
         }
         // through the lid: end grain on a closed Fingers lid's top, or the empty
         // slots in a Flat / Inset lid drawn lifted above the box
-        if (dJL && fc.lid) {
+        if (dJL && fc.lid && !dvs.blind) {   // blind: the sockets are on the underside -- by Claude 12/04/2026
           layer = LIDS;
           var lzTop = lidClosed ? h : zT + Math.max(h * 0.3, 2 * t) + t;   // same lift as the lid below
           for (q = 0; q < dvLid.length; q++) {
@@ -5228,7 +5358,8 @@
       if (dvs.xs.length) {
         // (aJF / aJBk, aTopZ, aOverRims and the tongues aTF / aTB are worked out
         // with the along pieces above; Back's groove strip is drawn there too)
-        var aSide = dvGroove ? [] : isoDividerSpans(dz1 - dz0, isoNum("SideTabWidthField"), dz0);
+        // Loose insert: no fingers through Front either     -- by Claude 12/04/2026 (hardi)
+        var aSide = (dvGroove || dvs.loose) ? [] : isoDividerSpans(dz1 - dz0, isoNum("SideTabWidthField"), dz0);
         var aLid = (dJL && !dvGroove) ? isoDividerSpans(d - 2 * t, isoJointWidth("lid"), t) : [];
         var aGd = t / 2, ai2, ax2, q2;
         for (ai2 = dvs.xs.length - 1; ai2 >= 0; ai2--) {
@@ -5244,13 +5375,13 @@
             }
           } else {
             // through Front: end grain on its outer face (outer plane, after the wall)
-            if (aJF && fc.front) {
+            if (aJF && fc.front && !dvs.blind) {
               for (q2 = 0; q2 < aSide.length; q2++) {
                 F([[ax2[0],0,aSide[q2][0]],[ax2[1],0,aSide[q2][0]],[ax2[1],0,aSide[q2][1]],[ax2[0],0,aSide[q2][1]]], front);
               }
             }
             // through the lid, like the across dividers' lid fingers
-            if (dJL && fc.lid) {
+            if (dJL && fc.lid && !dvs.blind) {
               layer = LIDS;
               var aLz = lidClosed ? h : zT + Math.max(h * 0.3, 2 * t) + t;   // same lift as the lid
               for (q2 = 0; q2 < aLid.length; q2++) {
@@ -5647,8 +5778,34 @@
     var lidFlipRow = document.getElementById("showHideLidFrontGrooveFlip");
     if (lidFlipRow) { lidFlipRow.style.display = isBoxJoint ? "none" : "block"; }
 
+    updateDividerJointOptions(isBoxJoint);   // by Claude 12/04/2026
     updateRoundoverToolVisibility();
     onGeometryFieldChanged();
+  }
+
+  // Blind fingers only with box joints: on a dovetail box some parts are cut from
+  // their outside face, where the sockets would show. IE7 can't hide an <option>,
+  // so it is taken out of the dropdown and put back (after Fingers); if it was the
+  // one picked, Fingers is picked instead.                 -- by Claude 12/04/2026
+  function updateDividerJointOptions(isBoxJoint) {
+    var sel = document.getElementById("DividerJointSelect");
+    if (!sel) { return; }
+    var i, at = -1;
+    for (i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === "Blind fingers") { at = i; }
+    }
+    if (!isBoxJoint && at >= 0) {
+      var wasPicked = sel.selectedIndex === at;
+      sel.remove(at);
+      if (wasPicked) { sel.selectedIndex = 0; onDividerJointChanged(); }
+    } else if (isBoxJoint && at < 0) {
+      var picked = sel.selectedIndex;
+      var opt = document.createElement("option");
+      opt.text = "Blind fingers";
+      opt.value = "Blind fingers";
+      sel.add(opt, 1);   // an index: IE7 takes no element here
+      sel.selectedIndex = picked >= 1 ? picked + 1 : picked;   // keep what was picked
+    }
   }
 
   // The finger roundover tool only applies to box (finger) joints that are not using dogbones.
@@ -5661,6 +5818,7 @@
       var noDogbones = !(dogbones && dogbones.checked);
       roundoverRow.style.display = (isBoxJoint && noDogbones) ? "block" : "none";
     }
+    updateRoundoverDepthNotice();   // only while the row is shown -- by Claude 12/04/2026
   }
 
   function onZoomLevelChanged(select) {
@@ -5721,6 +5879,7 @@
     pollToolNameChanged();
     pollInvalidFieldFlags();
     updateGroovedPanelNotices();   // follows the material thickness Lua fills -- by Claude 11/29/2026
+    updateRoundoverDepthNotice();   // follows the tool Lua fills -- by Claude 12/04/2026
     updateLidTabLabels();
     updateFoldedSectionFlags();   // red title on a folded section with an invalid field -- by Claude 11/28/2026 (hardi)
     updateDividerInfo();
