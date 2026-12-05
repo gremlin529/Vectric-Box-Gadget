@@ -6,6 +6,9 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/gremlin/Moulding`.
 
+- **Merged the old `users/gremlin/Moulding` (capital M) branch**
+  GitHub had both `users/gremlin/Moulding` and `users/gremlin/moulding`; Windows can't keep the two apart, so VS Code kept showing changes to sync. The capital-M branch's two Copilot Autofix commits are merged in: importing settings now starts from the Dogbones dropdown's current choice (`OnLuaButton_ImportSettings`), and the roundover empty-sheet check was already here. The capital-M branch is then deleted on GitHub.
+
 - **Dogbones: "Moulding (Ball Nose)" is now "Ball nose"**
   The longest Dogbones choice was cut off in its 95px dropdown. Widening the dropdown (and narrowing its label) was tried and backed out; the choice is now called "Ball nose" instead, which fits at the usual size. It is saved as before (`fingerEdgeMethod = "MouldingBallNose"`), so saved defaults and exported settings are unaffected. The tool button under Tools still reads "Ball Nose".
 

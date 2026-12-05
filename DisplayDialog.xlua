@@ -2417,6 +2417,7 @@ function OnLuaButton_ImportSettings(dialog)
   -- the imported settings keeps its current value.           -- by Claude 12/1/2026
   if values.create_dogbones ~= nil or values.fingerEdgeMethod ~= nil then
     local dog = { create_dogbones = G_dialogOptions.create_dogbones, fingerEdgeMethod = G_dialogOptions.fingerEdgeMethod }
+    ApplyDogbonesSelectValue(dog, dialog:GetDropDownListValue("DogbonesSelect"))
     if values.create_dogbones ~= nil then dog.create_dogbones = values.create_dogbones ~= 0 end
     if values.fingerEdgeMethod ~= nil then
       dog.fingerEdgeMethod = invert(FingerEdgeMethodCodes)[values.fingerEdgeMethod] or dog.fingerEdgeMethod
