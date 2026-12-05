@@ -965,7 +965,6 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         if #group_faces == 0 then
           return nil
         end
-        local vdcontours = GetAllProfileContours(group_faces)
         local cdcontours = GetAllProfileCadContours(group_faces)
         local cutout_cadcontours
         -- Finger dividers are dogboned whatever the Dogbones setting (Dividers.xlua,
@@ -981,14 +980,15 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
           -- only handles straight spans - it turned the grip tab's arcs into chords
           -- and notched the tab's inner corners. Offset the lid normally instead,
           -- everything else exactly as before.                -- by Claude 10/26/2026
-          local dogbone_faces, plain_faces = {}, {}
+          local dogbone_contours, plain_contours = ContourGroup(true), ContourGroup(true)
           for i = 1, #group_faces do
+            local face = group_faces[i]
             if group_faces[i].facetype == FaceType.Lid and group_faces[i].jointtype == FaceJointType.Grooved then
-              plain_faces[#plain_faces + 1] = group_faces[i]
+              plain_contours:AddTail(face.contour:Clone())
             elseif dogbone_all or IsFingerDividerFace(group_faces[i], options) then
-              dogbone_faces[#dogbone_faces + 1] = group_faces[i]
+              dogbone_contours:AddTail(face.contour:Clone())
             else
-              plain_faces[#plain_faces + 1] = group_faces[i]   -- no dogbones: plain offset -- by Claude 12/2/2026
+              plain_contours:AddTail(face.contour:Clone())   -- no dogbones: plain offset -- by Claude 12/2/2026
             end
           end
           local offset_contours = ContourGroup(true)
@@ -1000,14 +1000,15 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
               offset_contours:AddTail(c:Clone())
             end
           end
-          if #dogbone_faces > 0 then
-            AppendAll(CreateDogboneProfile(GetAllProfileContours(dogbone_faces), offset_radius))
+          if dogbone_contours:GetHeadPosition() ~= nil then
+            AppendAll(CreateDogboneProfile(dogbone_contours, offset_radius))
           end
-          if #plain_faces > 0 then
-            AppendAll(GetAllProfileContours(plain_faces):Offset(offset_radius, 0, 1, true))
+          if plain_contours:GetHeadPosition() ~= nil then
+            AppendAll(plain_contours:Offset(offset_radius, 0, 1, true))
           end
           cutout_cadcontours = CreateTabbedCadContours(offset_contours, cdcontours)
         else
+          local vdcontours = GetAllProfileContours(group_faces)
           local offset_contours = vdcontours:Offset(offset_radius, 0, 1, true)
           cutout_cadcontours = CreateTabbedCadContours(offset_contours, cdcontours)
         end
