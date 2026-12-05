@@ -9,6 +9,12 @@ Branch `users/hardiagithub/loose-insert`, after `28fa8c8` (12.8 Beta 1). Idea fr
 - **Dividers: Loose insert**
   A third choice in the Dividers dropdown next to Fingers and Grooved. Nothing is cut into the walls, bottom or lid: the dividers are only half lapped to each other where they cross (the same notches as with Direction Both, one divider thickness wide). Length and height are set apart: a new **Clearance** box, shown only for Loose insert (0.5 mm / 0.02in to start with), makes them that much shorter at each end - at most so far that one divider thickness stays outside the outermost half-lap notch, the dialog says how much that is; the height is shortened by the existing **Top inset** (0 = up to the lid's underside or the top of the walls). Neither is tied to the allowance, which stays the box joints' own. The whole grid sits loose on the bottom and lifts out in one piece, so the layout can be changed later by cutting another insert. It needs dividers both ways (2 or more rows and columns) - the dialog says so otherwise; with no bottom it simply stands on whatever the box stands on. Saved as `DividerJoint = "Loose"` (code 3 in exports) and `DividerClearance`; the dropdown texts are mapped by `DividerJointText` / `DividerJointFromText` in Dividers.xlua. The preview draws the dividers as plain slabs without fingers or grooves, the Clearance short of the walls, and the divider sketch shows the Clearance as a gap between the walls and the grid, with the insert's outside size (Left to Right x Front to Back) under it.
 
+- **Loose insert starts with at least 2 rows and 2 columns**
+  Choosing Loose insert (or ticking Dividers with it already chosen) turns Rows / Columns of 1 into 2, spaced evenly. Fewer than 2 typed in afterwards is an error: the Rows / Columns box turns red, the reason shows under the sketch and OK is refused - with 1 x 1 too, which used to make no dividers without saying so. Fingers and Grooved still allow 1.
+
+- **Ticking Dividers spaces them evenly**
+  The remembered Rows and Columns came back with the sizes from the last time dividers were used, so in a box that had changed since they were uneven. Ticking Dividers now spaces them evenly for the current box.
+
 - **Dividers on their own**
   "Select at least one face to create" no longer stops the run when dividers are being made: with no box part ticked under Faces To Machine, just the dividers are made - e.g. a new loose insert with another layout for a box that's already built. They are sized from the box's settings as always.
 

@@ -402,7 +402,7 @@
                  pixels right of the Space boxes below, whose labels butt straight
                  up against them.                         -- by Claude 11/26/2026 -->
             <td class="divider-head-left"><div class="field-row"><label for="DividerJointSelect" class="divider-label" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">Dividers</label><!--
-            --><select id="DividerJointSelect" onchange="onDividerFieldChanged()" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">
+            --><select id="DividerJointSelect" onchange="onDividerJointChanged()" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">
               <option value="Fingers">Fingers</option>
               <option value="Grooved">Grooved</option>
               <option value="Loose insert">Loose insert</option>
@@ -932,6 +932,8 @@
     <input type="text" id="InvalidDividers" value=""/>
     <input type="text" id="InvalidDividerInset" value=""/>
     <input type="text" id="InvalidDividerClearance" value=""/><!-- Loose insert -- by Claude 12/04/2026 (hardi) -->
+    <input type="text" id="InvalidDividerGridRows" value=""/><!-- Loose insert: 2 or more of both -- by Claude 12/04/2026 -->
+    <input type="text" id="InvalidDividerGridCols" value=""/>
     <!-- every Space field's message as "k:message|k:message" (one field instead of 50), plus count / thickness -- by Claude 11/27/2026 -->
     <input type="text" id="InvalidDividerSpaces" value=""/>
     <!-- all 50 Space boxes' values as "s1,s2,...", the one field Lua reads them from
@@ -1888,14 +1890,33 @@
     onGeometryFieldChanged();
   }
 
-  // Ticking Dividers starts the Thickness at the material thickness.  -- by Claude 11/27/2026
+  // Loose insert holds together only as a grid: Rows / Columns of 1 become 2. The
+  // updateDividerSection that follows spaces the changed ones evenly.
+  //                                                           -- by Claude 12/04/2026
+  function ensureLooseInsertGrid() {
+    if (selectedValue("DividerJointSelect", "Fingers") !== "Loose insert") { return; }
+    if (gridCount("DividerGridRowsField") < 2) { setFieldText("DividerGridRowsField", "2"); }
+    if (gridCount("DividerGridColsField") < 2) { setFieldText("DividerGridColsField", "2"); }
+  }
+
+  function onDividerJointChanged() {
+    ensureLooseInsertGrid();
+    updateDividerSection();
+    onDividerFieldChanged();
+  }
+
+  // Ticking Dividers starts the Thickness at the material thickness, and spaces the
+  // remembered Rows / Columns evenly: their old sizes were for the box as it was
+  // then.                                        -- by Claude 11/27/2026, 12/04/2026
   function onMakeDividersChanged() {
     var cb = document.getElementById("MakeDividers");
     var tdEl = document.getElementById("DividerThicknessField");
     var t = calcHiddenNumber("MaterialThickness");
     if (cb && cb.checked && tdEl && t !== null) { tdEl.value = calcFormat(t); }
+    if (cb && cb.checked) { ensureLooseInsertGrid(); }
     updateDividerSection();
-    onGeometryFieldChanged();
+    if (cb && cb.checked) { onDividerThicknessChanged(); }   // spaces both ways evenly
+    else { onGeometryFieldChanged(); }
   }
 
   // Count: a whole number, 1 to MAX_DIVIDERS - written back that way, then the
@@ -2034,7 +2055,8 @@
     show("DividerGridColsField", !aSpacing);
     show("DividerAlongMinGapField", aSpacing);
     show("DividerAlongSpaceEvenly", along && !aSpacing);
-    show("DividerInfoText", across);
+    // also for a 1 x 1 Loose insert, which is an error         -- by Claude 12/04/2026
+    show("DividerInfoText", across || (!along && selectedValue("DividerJointSelect", "Fingers") === "Loose insert"));
     show("DividerAlongInfoText", along);
     show("DividerAlongBlock", false);
     for (k = 1; k <= MAX_DIVIDERS; k++) {
@@ -3353,6 +3375,8 @@
     "InvalidLidHoleDepth":      "LidHoleDepthField",
     "InvalidDividerInset":      "DividerInsetField",    // dividers -- by Claude 11/26/2026
     "InvalidDividerClearance":  "DividerClearanceField",   // Loose insert -- by Claude 12/04/2026 (hardi)
+    "InvalidDividerGridRows":   "DividerGridRowsField",   // Loose insert with fewer than 2 -- by Claude 12/04/2026
+    "InvalidDividerGridCols":   "DividerGridColsField",
     "InvalidDividerCount":      "DividerCountField",    // the Space fields: InvalidDividerSpaces, see updateDividerSpaceFlags -- by Claude 11/27/2026
     "InvalidDividerThickness":  "DividerThicknessField",
     "InvalidDividerMinGap":     "DividerMinGapField",   // Spacing mode -- by Claude 11/27/2026

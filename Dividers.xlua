@@ -320,6 +320,8 @@ function AddDividerDialogFields(dialog, options)
   dialog:AddDropDownList("DividerJointSelect", DividerJointText(options.dividerJoint))
   dialog:AddDoubleField("DividerClearanceField", DividerLooseClearance(options))   -- Loose insert -- by Claude 12/04/2026 (hardi)
   dialog:AddTextField("InvalidDividerClearance", "")
+  dialog:AddTextField("InvalidDividerGridRows", "")   -- Loose insert needs 2 or more of both -- by Claude 12/04/2026
+  dialog:AddTextField("InvalidDividerGridCols", "")
   -- Count / Spacing (option texts read back as-is) and Spacing mode's minimum gap -- by Claude 11/27/2026
   dialog:AddDropDownList("DividerModeSelect", options.dividerMode == "Spacing" and "Spacing" or "Count")
   dialog:AddDoubleField("DividerMinGapField", options.dividerMinGap or 0)
@@ -573,6 +575,22 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
     end
   end
 
+  -- Loose insert: fewer than 2 rows or columns is an error, 1 x 1 (no dividers at
+  -- all) too. Fingers and Grooved are fine with 1.          -- by Claude 12/04/2026
+  local rows_message, cols_message = "", ""
+  if options.makeDividers and DividerIsLooseInsert(options) then
+    if (tonumber(options.dividerGridRows) or 0) < 2 then
+      rows_message = "A loose insert needs 2 or more rows."
+    end
+    if (tonumber(options.dividerGridCols) or 0) < 2 then
+      cols_message = "A loose insert needs 2 or more columns."
+    end
+    if general == "" and (rows_message ~= "" or cols_message ~= "" or (n > 0 and not DividerCrosses(options))) then
+      general = "A loose insert needs dividers both ways (2 or more rows and 2 or more columns) - they hold each other up where they cross. A single row of dividers would fall over."
+    end
+    -- (no bottom is fine: the insert stands on whatever the box stands on)
+  end
+
   if n > 0 then
     local td = DividerThickness(options)
     local inset = options.dividerInset or 0
@@ -607,12 +625,6 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
           clearance_message = string.format("The clearance can be at most " .. fmt .. " here - any more and the ends of the dividers run into the half-lap notches (one divider thickness is kept outside the outermost notch).", max)
         end
       end
-    end
-    if loose and general == "" then
-      if not DividerCrosses(options) then
-        general = "A loose insert needs dividers both ways (2 or more rows and 2 or more columns) - they hold each other up where they cross. A single row of dividers would fall over."
-      end
-      -- (no bottom is fine: the insert stands on whatever the box stands on)
     end
     if grooves and general == "" then
       local allowance = math.max(0, options.allowance or 0)
@@ -685,6 +697,8 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   set_text(dialog, "InvalidDividerCount", count_message)
   set_text(dialog, "InvalidDividerThickness", thickness_message)
   set_text(dialog, "InvalidDividerClearance", clearance_message)   -- by Claude 12/04/2026 (hardi)
+  set_text(dialog, "InvalidDividerGridRows", rows_message)   -- by Claude 12/04/2026
+  set_text(dialog, "InvalidDividerGridCols", cols_message)
   set_text(dialog, "InvalidDividerMinGap", min_gap_message)   -- by Claude 11/27/2026
   set_text(dialog, "InvalidDividerAlongSpaces", SpaceList(along_messages))   -- by Claude 11/27/2026 (hardi)
   set_text(dialog, "InvalidDividerAlongCount", along_count_message)
