@@ -6,6 +6,15 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/gremlin/Moulding`.
 
+- **Part Layout: Best Fit / Horizontal / Vertical**
+  The Part Layout dropdown now reads Best Fit, Horizontal and Vertical instead of Auto, Normal and Rotated (tooltip too). `options.partLayout` still holds "Auto" / "Normal" / "Rotated", so the registry, exported settings and SheetArrangement.xlua are unchanged; `PartLayoutToDialog` / `PartLayoutFromDialog` (DisplayDialog.xlua) translate, also for imported settings. Not checked in VCarve.
+
+- **Divider Options: the explanation is the header's tooltip**
+  The paragraph at the top of the open Divider Options card ("Dividers run across the width ...") is gone. Its text is now the tooltip of the Divider Options header, followed by "Click to fold or unfold this section". The fold code used to replace every section header's tooltip with that hint; it now keeps a header's own tooltip and adds the hint after it. The "Top view - Back at the top ..." caption above the divider grid drawing is gone too: it is now the drawing's tooltip (`#DividerGridBox`). The size boxes in it keep their own tooltips. Not checked in mshta.
+
+- **Blind fingers: "Finger length" label no longer runs into its box**
+  It had the same 72px no-wrap width as the shorter Top inset / Clearance labels. It now has its own `divider-fl-label` class, 108px wide. Normal flow, so the IE7 zoom applies. Not checked in mshta.
+
 - **Merged `users/hardiagithub/loose-insert`** (loose divider insert, blind divider fingers, dividers on their own, roundover depth notice; see its section below)
   Both branches had made divider slots always dogboned and removed the dividers' finger sides. The merge keeps loose-insert's `MakeDividerFace` and this branch's `IsFingerDividerFace`, so the dividers' own cutouts stay dogboned too (Fingers, Blind and Loose insert dividers; Grooved ones not). The empty roundover toolpath guard comes from `AddFingerSideRoundover` (FingerSides.xlua). The Dogbones dropdown change also calls the new `updateRoundoverDepthNotice`.
 

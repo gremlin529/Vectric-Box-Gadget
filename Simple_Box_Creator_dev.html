@@ -63,6 +63,8 @@
     .dgrid-insert-size { margin-top: 4px; text-align: center; font-size: 13px; font-weight: bold; }   /* Loose insert's size -- by Claude 12/04/2026 (hardi) */
     .field-row label.divider-inset-label { margin-left: 12px; width: 72px; white-space: nowrap; }
     .field-row label.divider-thickness-label { margin-left: 12px; width: 76px; white-space: nowrap; }
+    /* "Finger length" (Blind fingers) is longer than the other labels in that row: wider, so it doesn't run into its box. Normal flow (IE7 zoom). -- by Claude 12/4/2026 */
+    .field-row label.divider-fl-label { width: 108px; }
     .field-row input.divider-small-field { width: 58px; }   /* room for 0.125 / 12.75 */
     .field-row input#DividerCountField { width: 36px; }
     .field-row input.divider-even-button { width: auto; margin-left: 18px; padding: 2px 6px;
@@ -116,7 +118,6 @@
     .dgrid-rowctl-item input.divider-even-button { margin-left: 0; }
     .dgrid-rowctl-item input.divider-small-field { width: 58px; }   /* the minimum gap box (Spacing), as in the Columns row -- by Claude 11/28/2026 (hardi) */
     label.dgrid-rowlabel { font-weight: bold; }
-    .dgrid-caption { font-size: 12px; opacity: 0.8; margin: 2px 0; }
     table.dgrid { border-collapse: collapse; margin: 2px 0 4px 0; }
     table.dgrid td { padding: 0; font-size: 1px; line-height: 1px; }
     table.dgrid td.dgrid-cell { background-color: #f3ead7; }
@@ -322,12 +323,14 @@
             <input type="checkbox" class="LuaButton" id="UseSingleSheet" />
             <label for="UseSingleSheet">Fit to single sheet</label>
           </div>
-          <div class="field-row" title="How parts are oriented when laid out on the material. Auto picks whichever orientation (as-is or rotated 90 degrees) fits each part best. Normal never rotates parts. Rotated always rotates every part 90 degrees.">
+          <!-- Option texts are read back by Lua and translated to Auto / Normal /
+               Rotated (PartLayoutFromDialog in DisplayDialog.xlua). -- by Claude 12/4/2026 -->
+          <div class="field-row" title="How parts are oriented when laid out on the material. Best Fit picks whichever orientation (as-is or rotated 90 degrees) fits each part best. Horizontal never rotates parts. Vertical always rotates every part 90 degrees.">
             <label for="PartLayoutSelect">Part Layout</label>
             <select id="PartLayoutSelect">
-              <option value="Auto">Auto</option>
-              <option value="Normal">Normal</option>
-              <option value="Rotated">Rotated</option>
+              <option value="Best Fit">Best Fit</option>
+              <option value="Horizontal">Horizontal</option>
+              <option value="Vertical">Vertical</option>
             </select>
           </div>
         </div>
@@ -408,10 +411,10 @@
        and scales with the Zoom Level. Option texts of the count dropdown are read
        back by Lua, keep them plain numbers.                   -- by Claude 11/26/2026 -->
   <!-- DividerHeaderInfo: "— rows x columns" while folded -- by Claude 11/28/2026 -->
-  <div class="section-header" id="showHideDividerSectionHeader" style="display: none;">Divider Options<span id="DividerHeaderInfo" class="section-header-info"></span></div>
+  <!-- The explanation is the header's tooltip now, not a paragraph in the card -- by Claude 12/4/2026 -->
+  <div class="section-header" id="showHideDividerSectionHeader" title="Dividers run across the width, parallel to Front and Back. They are finger jointed (Dividers: Fingers, or Blind fingers in sockets that don&#39;t go through), set in grooves (Grooved) or made as a loose insert. Each Space is the clear gap in front of that divider, from Front's inside face or from the divider before it. Whatever is left goes behind the last divider. Rows run from Front to Back, columns from Left to Right; where dividers cross they are notched halfway and slot together." style="display: none;">Divider Options<span id="DividerHeaderInfo" class="section-header-info"></span></div>
   <div class="card" id="showHideDividerOptions" style="display: none;">
     <div class="card-body clearfix">
-      <div style="font-size: 13px; opacity: 0.8; margin-bottom: 8px;">Dividers run across the width, parallel to Front and Back. They are finger jointed (Dividers: Fingers, or Blind fingers in sockets that don&#39;t go through), set in grooves (Grooved) or made as a loose insert. Each Space is the clear gap in front of that divider, from Front's inside face or from the divider before it. Whatever is left goes behind the last divider. Rows run from Front to Back, columns from Left to Right; where dividers cross they are notched halfway and slot together.</div>
       <div class="sub-panel clearfix">
         <!-- Across (the dividers below), Along (parallel to Left / Right, their own
              row further down) or Both. The option texts are read back by Lua.
@@ -453,7 +456,7 @@
             inline span, normal flow - IE7 zoom                 -- by Claude 12/04/2026 (hardi)
             Blind fingers' length (= socket depth), shown only with that option, the
             same way                                              -- by Claude 12/04/2026
-            --><span id="DividerFingerLengthBox" style="display: none;"><label for="DividerFingerLengthField" class="divider-inset-label" title="Blind fingers only: how deep the sockets are pocketed into the walls, bottom and lid from the inside - less than the material thickness (2/3 of it to start with). The fingers are this less the allowance.">Finger length</label><!--
+            --><span id="DividerFingerLengthBox" style="display: none;"><label for="DividerFingerLengthField" class="divider-inset-label divider-fl-label" title="Blind fingers only: how deep the sockets are pocketed into the walls, bottom and lid from the inside - less than the material thickness (2/3 of it to start with). The fingers are this less the allowance.">Finger length</label><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerFingerLengthField" placeholder="Length" title="Blind fingers only: how deep the sockets are pocketed into the walls, bottom and lid from the inside - less than the material thickness (2/3 of it to start with). The fingers are this less the allowance." onchange="onDividerFieldChanged()"/></span><!--
             --><span id="DividerClearanceBox" style="display: none;"><label for="DividerClearanceField" class="divider-inset-label" title="Loose insert only: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Not tied to the allowance, which stays the box joints&#39; own.">Clearance</label><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerClearanceField" placeholder="Clearance" title="Loose insert only: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Not tied to the allowance, which stays the box joints&#39; own." onchange="onDividerFieldChanged()"/></span><!--
@@ -471,9 +474,11 @@
              moved in here when the page starts (initDividerGrid), the Space boxes into
              the grid. Rows / Columns are not read by Lua: they set the hidden count
              boxes and the Direction.                    -- by Claude 11/28/2026 (hardi) -->
-        <div class="dgrid-caption">Top view - Back at the top, Front at the bottom, Left on the left. Type any size: it is locked (lock icon) and a free neighbour takes up the rest. Click the lock to unlock it.</div>
         <!-- Columns over the drawing (they go across), Rows to its left (they go up
-             it): a layout table, IE7-safe.             -- by Claude 11/28/2026 (hardi) -->
+             it): a layout table, IE7-safe.             -- by Claude 11/28/2026 (hardi)
+             The "Top view - ..." caption that stood above it is the drawing's
+             tooltip now (on #DividerGridBox; the size boxes keep their own).
+                                                         -- by Claude 12/4/2026 -->
         <table class="dgrid-layout" cellpadding="0" cellspacing="0" border="0">
           <tr>
             <td></td>
@@ -491,7 +496,7 @@
               <div class="dgrid-rowctl-item field-row"><input type="text" id="DividerGridRowsField" class="divider-small-field dgrid-count" maxlength="2" title="Compartments from Front to Back (1 to 51). 1 = no dividers across the width. Changing this spaces them evenly." onkeyup="onDividerGridCountTyped('rows')" onchange="onDividerGridCountChanged('rows')"/></div>
               <div class="dgrid-rowctl-item field-row" id="DividerRowsCtl2"></div>
             </td>
-            <td class="dgrid-boxcell"><div id="DividerGridBox"></div><!--
+            <td class="dgrid-boxcell"><div id="DividerGridBox" title="Top view - Back at the top, Front at the bottom, Left on the left. Type any size: it is locked (lock icon) and a free neighbour takes up the rest. Click the lock to unlock it."></div><!--
             Loose insert: its outside size under the sketch (updateDividerClearanceBox),
             normal flow - IE7 zoom                            -- by Claude 12/04/2026 (hardi)
             --><div id="DividerInsertSize" class="dgrid-insert-size" style="display: none;" title="Outside size of the loose insert (the grid of dividers): the inside of the box less the Clearance at each end. Left to Right x Front to Back."></div></td>
@@ -1225,7 +1230,8 @@
       arrow.className = "section-arrow";
       h.insertBefore(arrow, h.firstChild);
       h.className += " section-foldable";
-      h.title = "Click to fold or unfold this section";
+      // a header's own tooltip (Divider Options) stays, the fold hint after it -- by Claude 12/4/2026
+      h.title = (h.title ? h.title + "\n\n" : "") + "Click to fold or unfold this section";
       h.onclick = (function (index) { return function () { toggleSection(index); }; })(g_sections.length);
       // right: in the right-hand column (Faces To Machine and below) - the ones
       // Single section keeps to one open                       -- by Claude 11/28/2026
