@@ -1,0 +1,559 @@
+-- VECTRIC LUA SCRIPT
+-- FingerSides.xlua
+--
+-- Box (finger) joints made without dogbones: the sides of the fingers are
+-- rounded over so they fit into the round inside corners the cutting tool
+-- leaves. Two ways of doing that (options.fingerEdgeMethod):
+--
+--   "Roundover" - every finger side on the "Finger Roundover" layer, cut ON
+--                 the line by a roundover (form) bit to a set depth.
+--   "Moulding"  - the finger sides split by direction onto rail layers, a
+--                 quarter-arc profile per direction, and the Moulding
+--                 toolpaths loaded from Templates\*.ToolpathTemplate (they
+--                 pick their vectors by these layer names) and recalculated.
+--   "MouldingBallNose" - the same moulding, but its toolpaths are cut with a
+--                 bit of its own (options.moulding_tool, a ball nose is asked
+--                 for) at that bit's own stepover.      -- by Claude 12/4/2026
+--
+-- The finger sides come from the faces (Face.fingerSides, filled in by
+-- Dovetails.xlua and Dividers.xlua). Each finger adds its two sides as a pair,
+-- in this order:
+--   1st: from the base of the finger (inside the part) out to its tip (the
+--        part's edge)                                   -> InsideOut
+--   2nd: from the tip back in to the base               -> OutsideIn
+-- SplitFingerSides relies on that order. (In VCarve the 1st lines turned out to
+-- start at the box's outside edge, so AddRails reverses every rail line before
+-- adding it.)                                                 -- by Claude 12/1/2026
+--
+-- Loaded after CreateFaces.xlua (GetAllFingerSides, Tool_ok, SelectExactObjects,
+-- SelectVectorsOnLayer, AddGroupToJob from Helpers.xlua).
+--                                                             -- by Claude 12/1/2026
+
+G_fingerEdgeRoundover = "Roundover"
+G_fingerEdgeMoulding = "Moulding"
+G_fingerEdgeMouldingBallNose = "MouldingBallNose"   -- by Claude 12/4/2026
+FingerEdgeMethodCodes = { Roundover = 1, Moulding = 2, MouldingBallNose = 3 }   -- document variables / dialog import
+
+G_outsideInRailLayerName = "OutsideIn Rail"
+G_outsideInProfileLayerName = "OutsideIn Profile"
+G_insideOutRailLayerName = "InsideOut Rail"
+G_insideOutProfileLayerName = "InsideOut Profile"
+
+G_mouldingTemplates = { "OutsideIn.ToolpathTemplate", "InsideOut.ToolpathTemplate" }
+
+-- Full path of a moulding template in the gadget's Templates folder.
+function MouldingTemplatePath(script_path, name)
+  return script_path .. "\\Templates\\" .. name
+end
+
+-- Names of the moulding templates that can't be found (empty table when all are there).
+function MissingMouldingTemplates(script_path)
+  local missing = {}
+  for _, name in ipairs(G_mouldingTemplates) do
+    local f = io.open(MouldingTemplatePath(script_path, name), "rb")
+    if f then f:close() else missing[#missing + 1] = name end
+  end
+  return missing
+end
+
+-- The dialog's one "Dogbones" dropdown stands for two options: Normal = dogbones
+-- (create_dogbones), Moulding / Roundover Bit = no dogbones, finger edges done
+-- that way (fingerEdgeMethod). Option texts are what Lua reads back.
+--                                                             -- by Claude 12/1/2026
+G_dogbonesNormal = "Normal"
+G_dogbonesMoulding = "Moulding"
+G_dogbonesRoundover = "Roundover Bit"
+G_dogbonesMouldingBallNose = "Ball nose"   -- by Claude 12/4/2026
+
+-- The dropdown text for the options.
+function DogbonesSelectValue(options)
+  if options.create_dogbones then return G_dogbonesNormal end
+  if options.fingerEdgeMethod == G_fingerEdgeMoulding then return G_dogbonesMoulding end
+  if options.fingerEdgeMethod == G_fingerEdgeMouldingBallNose then return G_dogbonesMouldingBallNose end
+  return G_dogbonesRoundover
+end
+
+-- Sets create_dogbones / fingerEdgeMethod from the dropdown text.
+function ApplyDogbonesSelectValue(options, value)
+  if value == G_dogbonesMoulding then
+    options.create_dogbones = false
+    options.fingerEdgeMethod = G_fingerEdgeMoulding
+  elseif value == G_dogbonesMouldingBallNose then
+    options.create_dogbones = false
+    options.fingerEdgeMethod = G_fingerEdgeMouldingBallNose
+  elseif value == G_dogbonesRoundover then
+    options.create_dogbones = false
+    options.fingerEdgeMethod = G_fingerEdgeRoundover
+  else
+    options.create_dogbones = true
+  end
+end
+
+-- True when the finger sides are rounded with the moulding profile (either
+-- moulding variant).
+function UsesMouldingFingerEdges(options)
+  return (not options.create_dogbones) and (not options.dovetailJoint)
+    and (options.fingerEdgeMethod == G_fingerEdgeMoulding
+         or options.fingerEdgeMethod == G_fingerEdgeMouldingBallNose)
+end
+
+-- True when the moulding toolpaths are cut with a bit of their own
+-- (options.moulding_tool) instead of the box's.               -- by Claude 12/4/2026
+function UsesMouldingBallNose(options)
+  return UsesMouldingFingerEdges(options)
+    and options.fingerEdgeMethod == G_fingerEdgeMouldingBallNose
+end
+
+-- Warning text when the moulding bit isn't a ball nose, "" otherwise (or when
+-- no bit is picked - that's an error of its own). Allowed, only a warning.
+--                                                             -- by Claude 12/4/2026
+function MouldingToolTypeWarning(tool)
+  if tool == nil then return "" end
+  local ok, is_ball = pcall(function() return tool.ToolType == Tool.BALL_NOSE end)
+  if ok and not is_ball then
+    return "Warning: the moulding bit (" .. tostring(tool.Name) .. ") is not a ball nose. Allowed, but the moulding toolpaths are meant for a ball nose bit."
+  end
+  return ""
+end
+
+--[[  ---------------- CreateFingerSideToolpath ----------------
+| Uses the vectors on the current layer and creates a ToolpathManager
+| using the roundover bit to round the edge so that they will fit into
+| the finger slots on the other piece. This is only used for the box joint case
+| when no dogbones are created
+| (moved here from Helpers.xlua)                              -- by Claude 12/1/2026
+]]
+
+function CreateFingerSideToolpath(fingerSideLayerName, roundover_tool, job, roundover_cut_depth, exact_objects)
+
+  if not Tool_ok(roundover_tool) then
+    DisplayMessageBox("Finger Side Toolpath: Please select a valid tool before continuing.")
+    return false
+  end
+
+  local profile_data = ProfileParameterData()
+  profile_data.CutDepth = roundover_cut_depth
+  profile_data.StartDepth = 0.0
+  profile_data.ProfileSide = ProfileParameterData.PROFILE_ON
+  profile_data.UseTabs = false
+
+  local ramping_data = RampingData()
+  ramping_data.DoRamping = false
+  ramping_data.RampAngle = 30.0
+  ramping_data.RampConstaint = RampingData.CONSTRAIN_ANGLE
+
+  local lead_data = LeadInOutData()
+
+  local pos_data = ToolpathPosData()
+
+  local geometry_selector = GeometrySelector()
+
+    -- Select the current sheet objects when supplied; otherwise preserve the original layer selection.
+  if exact_objects ~= nil then
+    SelectExactObjects(job, exact_objects)
+  else
+    local selection = job.Selection
+    selection:Clear()
+    local layer = job.LayerManager:FindLayerWithName(fingerSideLayerName)
+    SelectVectorsOnLayer(layer, selection, true, true, true)
+  end
+
+  local toolpath_manager = ToolpathManager()
+  local toolpath = toolpath_manager:CreateProfilingToolpath(
+    "Finger Roundover",
+    roundover_tool,
+    profile_data,
+    ramping_data,
+    lead_data,
+    pos_data,
+    geometry_selector,
+    true,
+    true
+  )
+
+  if toolpath == nil then
+    DisplayMessageBox("Error creating roundover toolpath.")
+  end
+end
+
+--[[  ---------------- AddFingerSideRoundover ----------------
+| Roundover bit: one sheet's finger sides onto the "Finger Roundover" layer and,
+| when toolpaths are made and the sheet has finger joints, the roundover
+| profile toolpath for them. (Was inline in CreateBoxToolpaths.)
+|                                                              -- by Claude 12/1/2026
+]]
+function AddFingerSideRoundover(job, options, fingerSideContours, make_toolpath)
+  local finger_side_objects = {}
+  for i = 1, #fingerSideContours do
+    -- an empty group adds nothing to select                  -- by Claude 12/4/2026
+    if fingerSideContours[i]:GetHeadPosition() ~= nil then
+      finger_side_objects[#finger_side_objects + 1] =
+        AddGroupToJob(job, fingerSideContours[i], G_fingerSideLayerName)
+    end
+  end
+
+  -- Only where the sheet really has finger sides: a sheet of nothing but
+  -- dividers counts as Fingers but carries none (their slots are dogboned), and
+  -- the toolpath errors with nothing selected. The same fix as on
+  -- users/hardiagithub/loose-insert.                          -- by Claude 12/4/2026
+  if make_toolpath and #finger_side_objects > 0 then
+    CreateFingerSideToolpath(
+      G_fingerSideLayerName,
+      options.roundover_tool,
+      job,
+      options.roundover_cut_depth,
+      finger_side_objects)
+  end
+end
+
+-- Splits the faces' finger-side groups into the InsideOut lines (1st of each
+-- pair) and the OutsideIn lines (2nd), see the order at the top of this file.
+-- Each entry is { line = contour, base_at_start = true when the line, as drawn,
+-- starts at the base of the finger / socket (the inside corner) }.
+-- A pair is either a finger sticking out of the part (drawn from its base) or a
+-- socket cut into it (drawn from the part's edge). Outlines run anti-clockwise,
+-- so it's a finger when the 1st line turns right from the edge's direction, and
+-- a socket when it turns left; turning the part on the sheet doesn't change that.
+--                                                              -- by Claude 12/4/2026
+function SplitFingerSides(fingerSideContours)
+  local inside_out, outside_in = {}, {}
+  for i = 1, #fingerSideContours do
+    local first = nil
+    local pos = fingerSideContours[i]:GetHeadPosition()
+    while pos ~= nil do
+      local c
+      c, pos = fingerSideContours[i]:GetNext(pos)
+      if first == nil then
+        first = c:Clone()
+      else
+        local s, e, far = first.StartPoint2D, first.EndPoint2D, c.EndPoint2D
+        local cross = (far.x - s.x)*(e.y - s.y) - (far.y - s.y)*(e.x - s.x)
+        local is_finger = cross < 0
+        inside_out[#inside_out + 1] = { line = first, base_at_start = is_finger }
+        outside_in[#outside_in + 1] = { line = c:Clone(), base_at_start = not is_finger }
+        first = nil
+      end
+    end
+  end
+  return inside_out, outside_in
+end
+
+-- Each line as a vector of its own on the layer (not grouped), so the
+-- template's layer selection takes every rail.
+local function AddRails(job, lines, layer_name, trim)
+  -- Each line is reversed (same place, other end first): as the finger code
+  -- draws them they start at the wrong end for their layer's name - in VCarve
+  -- the InsideOut lines started at the box's outside edge.   -- by Claude 12/1/2026
+  -- The base end (inside corner) is pulled back by `trim`
+  -- (G_mouldingRailInsideTrim x bit diameter); the other end always reaches the
+  -- part's outside edge. A line no longer than the trim is left out.
+  --                                            -- by Claude 12/1/2026, 12/4/2026
+  local layer = job.LayerManager:GetLayerWithName(layer_name)
+  for i = 1, #lines do
+    local line = lines[i].line
+    line:Reverse()
+    local base_at_start = not lines[i].base_at_start   -- reversed just above
+    if trim > 0 then
+      local s, e = line.StartPoint2D, line.EndPoint2D
+      local len = math.sqrt((e.x - s.x)^2 + (e.y - s.y)^2)
+      if len <= trim + 0.000001 then
+        line = nil
+      else
+        local f = trim / len
+        if base_at_start then
+          s = Point2D(s.x + (e.x - s.x)*f, s.y + (e.y - s.y)*f)
+        else
+          e = Point2D(e.x + (s.x - e.x)*f, e.y + (s.y - e.y)*f)
+        end
+        line = MakeLine(s, e)
+      end
+    end
+    if line then
+      layer:AddObject(CreateCadContour(line), true)
+    end
+  end
+end
+
+-- Quarter arc of `radius` round `centre`, from `start_deg` turning 90 degrees
+-- (clockwise when cw is true).
+local function QuarterArc(centre, radius, start_deg, cw)
+  local a0 = math.rad(start_deg)
+  local a1 = math.rad(start_deg + (cw and -90 or 90))
+  local arc = Contour(0.0)
+  arc:AppendPoint(Point2D(centre.x + radius*math.cos(a0), centre.y + radius*math.sin(a0)))
+  arc:ArcTo(Point2D(centre.x + radius*math.cos(a1), centre.y + radius*math.sin(a1)), centre, not cw)
+  return arc
+end
+
+--[[  ---------------- AddFingerSideMouldingVectors ----------------
+| Moulding profile: one sheet's finger sides onto the two rail layers, split by
+| direction, and the two profiles - quarter arcs of `radius` (the cutting tool's
+| radius, the radius of the inside corners the fingers have to fit into):
+|   OutsideIn Profile: from 0 degrees, 90 degrees anti-clockwise (to 90)
+|   InsideOut Profile: from 180 degrees, 90 degrees clockwise (to 90)
+| (the first version had them the other way up, ending at 270, and on each
+| other's layer)                                               -- by Claude 12/1/2026
+| The profiles sit to the left of the job, outside the material, on every
+| sheet with finger sides. Returns true when any finger sides were added.
+|                                                              -- by Claude 12/1/2026
+]]
+function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
+  local inside_out, outside_in = SplitFingerSides(fingerSideContours)
+  if #inside_out == 0 and #outside_in == 0 then
+    return false
+  end
+  -- Each rail runs the way its layer is named: OutsideIn Rail from the part's
+  -- edge in to the base of the finger, InsideOut Rail from the base out to the
+  -- edge. (Checked in VCarve 12/1/2026 with the profiles as below: reversing the
+  -- rails of the swapped version made the roundover right, which is this.)
+  --                                                           -- by Claude 12/1/2026
+  -- shortened at the inside end by G_mouldingRailInsideTrim bit diameters
+  -- (radius is the bit's radius)                               -- by Claude 12/1/2026
+  local trim = (G_mouldingRailInsideTrim or 0) * 2 * radius
+  AddRails(job, outside_in, G_outsideInRailLayerName, trim)
+  AddRails(job, inside_out, G_insideOutRailLayerName, trim)
+
+  -- two arcs side by side, 2 radii apart, left of the job's bottom left corner
+  local y = job.MinY + radius
+  local outside_in_centre = Point2D(job.MinX - 3*radius, y)
+  local inside_out_centre = Point2D(job.MinX - 6*radius, y)
+  job.LayerManager:GetLayerWithName(G_outsideInProfileLayerName):AddObject(
+    CreateCadContour(QuarterArc(outside_in_centre, radius, 0, false)), true)
+  job.LayerManager:GetLayerWithName(G_insideOutProfileLayerName):AddObject(
+    CreateCadContour(QuarterArc(inside_out_centre, radius, 180, true)), true)
+  return true
+end
+
+-- An id (toolpath, sheet) as a string, so ids can be compared and used as table
+-- keys; nil when it can't be read.                             -- by Claude 12/2/2026
+local function IdKey(id)
+  if id == nil then return nil end
+  local ok, s = pcall(function() return luaUUID(id):AsString() end)
+  if ok and s then return s end
+  ok, s = pcall(function() return tostring(id) end)
+  if ok then return s end
+  return nil
+end
+
+-- A toolpath's id as a string, for telling the template's new toolpaths from
+-- the ones there before.                                       -- by Claude 12/2/2026
+local function ToolpathKey(tp)
+  local ok, id = pcall(function() return tp.Id end)
+  if ok then return IdKey(id) end
+  return nil
+end
+
+-- The id of the sheet a toolpath is on, as a string (nil if unreadable).
+--                                                              -- by Claude 12/2/2026
+local function ToolpathSheetKey(tp)
+  local ok, id = pcall(function() return tp.SheetId end)
+  if ok then return IdKey(id) end
+  return nil
+end
+
+-- Which template a toolpath came from, by its name ("OutsideIn Moulding" /
+-- "InsideOut Moulding" in the templates), or nil.             -- by Claude 12/2/2026
+local function MouldingKind(tp)
+  local ok, name = pcall(function() return tp.Name end)
+  if not ok or type(name) ~= "string" then return nil end
+  if string.find(name, "OutsideIn", 1, true) then return "OutsideIn" end
+  if string.find(name, "InsideOut", 1, true) then return "InsideOut" end
+  return nil
+end
+
+-- Every toolpath in the job (all sheets).                      -- by Claude 12/2/2026
+local function AllToolpaths(tpm)
+  local list = {}
+  local pos = tpm:GetHeadPosition()
+  while pos ~= nil do
+    local tp
+    tp, pos = tpm:GetNext(pos)
+    list[#list + 1] = tp
+  end
+  return list
+end
+
+-- Stepover of a toolpath's bit as a fraction of its diameter (both are in the
+-- tool's own units), or nil when it can't be read.            -- by Claude 12/2/2026
+local function ToolpathStepoverFraction(tp)
+  local ok, frac = pcall(function()
+    local t = tp.Tool
+    if t.ToolDia > 0 and t.Stepover > 0 then return t.Stepover / t.ToolDia end
+    return nil
+  end)
+  if ok then return frac end
+  return nil
+end
+
+-- A new bit, a copy of `tool` (geometry, feeds, speeds, stepdown, tool number),
+-- with its stepover set to `fraction` of its diameter (or its own stepover when
+-- fraction is nil). `tool` itself is left alone.             -- by Claude 12/2/2026
+local function CopyToolWithStepover(tool, fraction)
+  local copy = Tool(tool.Name, tool.ToolType)
+  copy.InMM = tool.InMM
+  copy.ToolDia = tool.ToolDia
+  copy.RateUnits = tool.RateUnits
+  copy.FeedRate = tool.FeedRate
+  copy.PlungeRate = tool.PlungeRate
+  copy.SpindleSpeed = tool.SpindleSpeed
+  copy.Stepdown = tool.Stepdown
+  copy.ToolNumber = tool.ToolNumber
+  pcall(function() copy.Notes = tool.Notes end)
+  pcall(function() if tool.Tip_Radius > 0 then copy.Tip_Radius = tool.Tip_Radius end end)
+  if fraction then
+    copy.Stepover = fraction * tool.ToolDia
+  else
+    copy.Stepover = tool.Stepover
+  end
+  return copy
+end
+
+--[[  ---------------- CheckMouldingToolpathSheets ----------------
+| After the templates are loaded and everything is recalculated: the template's
+| toolpaths (every toolpath whose id isn't in `existing`) are checked against
+| `sheet_names`, the sheets that got moulding rails.
+|  - one on any other sheet ("Apply to all sheets" puts them on every sheet) is
+|    deleted;
+|  - a sheet in the list without both an OutsideIn and an InsideOut moulding
+|    toolpath is reported in `problems`, asking the user to try again and answer
+|    Yes to "Would you like to apply this template to all sheets".
+| The toolpaths are listed afresh: the recalculate replaced the old ones (same
+| ids). If no new toolpath's sheet can be read, nothing is deleted or reported.
+|                                                              -- by Claude 12/2/2026
+]]
+function CheckMouldingToolpathSheets(job, tpm, existing, sheet_names, problems)
+  local wanted, order = {}, {}
+  for _, name in ipairs(sheet_names or {}) do
+    local key = IdKey(SheetFindId(job, name))
+    if key and not wanted[key] then
+      wanted[key] = name
+      order[#order + 1] = key
+    end
+  end
+  if #order == 0 then return end
+
+  local have, to_delete, readable = {}, {}, 0
+  for _, tp in ipairs(AllToolpaths(tpm)) do
+    local key = ToolpathKey(tp)
+    if key and not existing[key] then
+      local sheet = ToolpathSheetKey(tp)
+      if sheet then
+        readable = readable + 1
+        if wanted[sheet] then
+          have[sheet] = have[sheet] or {}
+          local kind = MouldingKind(tp)
+          if kind then
+            have[sheet][kind] = true
+          else
+            -- a name we don't recognise still counts for the sheet
+            have[sheet].OutsideIn = true
+            have[sheet].InsideOut = true
+          end
+        else
+          to_delete[#to_delete + 1] = tp
+        end
+      end
+    end
+  end
+  if readable == 0 then return end
+
+  -- Known issue: this leaves the (now empty) toolpath group the template put
+  -- them in behind; deleting it by GroupId didn't work. -- by Claude 12/2/2026
+  for _, tp in ipairs(to_delete) do
+    pcall(function() tpm:DeleteToolpath(tp) end)
+  end
+
+  local missing = {}
+  for _, key in ipairs(order) do
+    local h = have[key]
+    if not (h and h.OutsideIn and h.InsideOut) then
+      missing[#missing + 1] = wanted[key]
+    end
+  end
+  if #missing > 0 then
+    problems[#problems + 1] = "The moulding toolpath was not properly created on: "
+      .. table.concat(missing, ", ") .. ".\n\nPlease try again, and answer Yes when asked "
+      .. "\"Would you like to apply this template to all sheets\"."
+  end
+end
+
+--[[  ---------------- CreateFingerSideMouldingToolpaths ----------------
+| Loads the OutsideIn / InsideOut moulding templates (they pick their rails and
+| profiles by layer name), swaps `box_tool` (the box's cutting bit) into the
+| toolpaths they create when G_mouldingUseBoxTool is on (trial, 12/2/2026), then
+| Recalculate All Toolpaths, then CheckMouldingToolpathSheets against
+| `sheet_names` (the sheets with moulding rails). Run once, after every sheet's
+| vectors are in; with several sheets VCarve asks whether to apply the template
+| to all of them. Returns false (after a message) when a template is missing or
+| doesn't load, the bit couldn't be swapped, or a sheet is missing its moulding
+| toolpaths.                                                   -- by Claude 12/1/2026
+| moulding_tool (Ball nose): when given, that bit goes into the
+| template's toolpaths instead, whatever G_mouldingUseBoxTool says, with its own
+| stepover - the template's isn't carried over.               -- by Claude 12/4/2026
+]]
+function CreateFingerSideMouldingToolpaths(job, script_path, box_tool, sheet_names, moulding_tool)
+  local tpm = ToolpathManager()
+  job.Selection:Clear()
+
+  -- the toolpaths already there, so the template's can be found afterwards -- by Claude 12/2/2026
+  local existing = {}
+  for _, tp in ipairs(AllToolpaths(tpm)) do
+    local key = ToolpathKey(tp)
+    if key then existing[key] = true end
+  end
+
+  local problems = {}
+  for _, name in ipairs(G_mouldingTemplates) do
+    local path = MouldingTemplatePath(script_path, name)
+    local ok, loaded = pcall(function() return tpm:LoadToolpathTemplate(path) end)
+    if not ok or loaded == false then
+      problems[#problems + 1] = "Could not load the moulding template " .. path
+    end
+  end
+
+  -- Trial (G_mouldingUseBoxTool, main file): the templates' toolpaths - every one
+  -- that wasn't there before loading, on every sheet - get the bit the rest of
+  -- the box is cut with instead of the template's own, before the recalculate.
+  -- The toolpath must be told it changed (ToolpathModified).  -- by Claude 12/2/2026
+  -- Each one gets its own copy of the box's bit, carrying the stepover of the
+  -- bit the template put in it - as a percentage of the diameter, so a 40%
+  -- stepover on the template's 1/8" stays 40% on the box's bit.
+  --                                                            -- by Claude 12/2/2026
+  local own_bit = Tool_ok(moulding_tool)   -- ball nose variant -- by Claude 12/4/2026
+  if own_bit or (G_mouldingUseBoxTool and Tool_ok(box_tool)) then
+    local failed = 0
+    for _, tp in ipairs(AllToolpaths(tpm)) do
+      local key = ToolpathKey(tp)
+      if key and not existing[key] then
+        local ok = pcall(function()
+          local bit
+          if own_bit then
+            bit = CopyToolWithStepover(moulding_tool, nil)   -- the bit's own stepover
+          else
+            bit = CopyToolWithStepover(box_tool, ToolpathStepoverFraction(tp))
+          end
+          tp:ReplaceTool(bit)
+          tpm:ToolpathModified(tp)
+        end)
+        if not ok then failed = failed + 1 end
+      end
+    end
+    if failed > 0 then
+      problems[#problems + 1] = "Could not change the bit in " .. failed .. " moulding toolpath(s) - they keep the template's bit."
+    end
+  end
+
+  -- Once both templates are loaded, Recalculate All Toolpaths. With several
+  -- sheets ("Apply to all sheets") recalculating only the new toolpaths, one by
+  -- one, left them unusable; Recalculate All works (checked in VCarve).
+  --                                                            -- by Claude 12/2/2026
+  pcall(function() tpm:RecalculateAllToolpaths() end)
+
+  CheckMouldingToolpathSheets(job, tpm, existing, sheet_names, problems)   -- by Claude 12/2/2026
+
+  if #problems > 0 then
+    DisplayMessageBox(table.concat(problems, "\n"))
+    return false
+  end
+  return true
+end
