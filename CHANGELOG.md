@@ -6,6 +6,9 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 Branch `users/gremlin/Moulding`.
 
+- **README: user guide** (2026-12-05)
+  The short "How to use it" section is now a full guide put together from this changelog and the commit history: quick start, dialog colours, Box vs Dovetail and the Dogbones choices (Normal / Roundover Bit / Moulding / Ball nose), joint widths and layout, Faces To Machine and "Create joints to un-checked faces", every lid / bottom type with the Grooved panel options and grips, dividers (grid, locks, Fingers / Blind fingers / Grooved / Loose insert), tools, saving / Export / Import, and the dialog options. It also spells out the limitations in one place: no Blind fingers or Dogbones choice on a dovetail box, no Front groove for a Grooved bottom / lid on a dovetail box unless the flip sheet is used, and no Back groove ever. The contributor and release sections are unchanged.
+
 - **Merged the old `users/gremlin/Moulding` (capital M) branch**
   GitHub had both `users/gremlin/Moulding` and `users/gremlin/moulding`; Windows can't keep the two apart, so VS Code kept showing changes to sync. The capital-M branch's two Copilot Autofix commits are merged in: importing settings now starts from the Dogbones dropdown's current choice (`OnLuaButton_ImportSettings`), and the roundover empty-sheet check was already here. The capital-M branch is then deleted on GitHub.
 
