@@ -18,21 +18,24 @@ local unit_y = Vector2D(0,1)
 FaceType.Divider = 5   -- divider across the width
 G_maxDividers = 50     -- most dividers the dialog takes (DividerCountField / DividerSpace<n>Field) - was 10 -- by Claude 11/27/2026
 G_dividerSlotLayerName = "Divider Slots"   -- tool paths for the through slots the divider fingers go into
+G_dividerSocketLayerName = "Divider Sockets"   -- Blind fingers: the socket outlines they are pocketed from -- by Claude 12/04/2026
 G_dividerLayerName = "Divider Panel"         -- dividers on sheets of their own: their outlines -- by Claude 11/27/2026
 G_dividerCutoutLayerName = "CutOut Dividers" -- ... and their cutout vectors
-DividerJointCodes = { Finger = 1, Groove = 2, Loose = 3 }   -- options.dividerJoint as a number (document variables, Export); Loose: by Claude 12/04/2026 (hardi)
+DividerJointCodes = { Finger = 1, Groove = 2, Loose = 3, Blind = 4 }   -- options.dividerJoint as a number (document variables, Export); Loose: by Claude 12/04/2026 (hardi), Blind: by Claude 12/04/2026
 
 -- The Dividers dropdown's text for options.dividerJoint and back. "Finger" /
 -- "Groove" / "Loose" are what is kept and saved, so earlier settings still load.
 --                                                       -- by Claude 12/04/2026 (hardi)
 function DividerJointText(joint)
   if joint == "Groove" then return "Grooved" end
+  if joint == "Blind" then return "Blind fingers" end   -- by Claude 12/04/2026
   if joint == "Loose" then return "Loose insert" end
   return "Fingers"
 end
 
 function DividerJointFromText(text)
   if text == "Grooved" or text == "Groove" then return "Groove" end
+  if text == "Blind fingers" or text == "Blind" then return "Blind" end   -- by Claude 12/04/2026
   if text == "Loose insert" or text == "Loose" then return "Loose" end
   return "Finger"
 end
@@ -106,7 +109,7 @@ end
 |
 |  dividerSpace<k> = clear gap in front of divider k; 0 = not set yet (filled with
 |  an even spacing by ResolveDividerSpacing). dividerInset = "Top inset".
-|  dividerJoint = "Finger", "Groove" or "Loose". dividerThickness = the dividers' own
+|  dividerJoint = "Finger", "Groove", "Loose" or "Blind" (12/04/2026). dividerThickness = the dividers' own
 |  thickness (0 = the material thickness); another thickness than the material
 |  puts them on sheets of their own (DividersOnSeparateSheets). -- by Claude 11/27/2026
 |
@@ -120,6 +123,7 @@ function InitDividerOptions(options)
   options.dividerJoint = "Finger"
   options.dividerThickness = 0
   options.dividerClearance = -1   -- Loose insert: shortened by this at each end; below 0 = not set (ResolveDividerSpacing) -- by Claude 12/04/2026 (hardi)
+  options.dividerFingerLength = -1   -- Blind fingers: socket depth; below 0 = not set (ResolveDividerSpacing) -- by Claude 12/04/2026
   options.dividerMode = "Count"   -- "Count" (Count + Space fields) or "Spacing" (as many as fit at dividerMinGap) -- by Claude 11/27/2026
   options.dividerMinGap = 0       -- Spacing mode: the smallest gap allowed; 0 = not set yet (see ResolveDividerSpacing)
   for k = 1, G_maxDividers do
@@ -167,7 +171,8 @@ function DividerDocumentFieldNames()
   local names = { "makeDividers", "dividerCount", "dividerInset", "dividerThickness", "dividerMinGap",
                   "dividerAlongCount", "dividerAlongMinGap",    -- along: by Claude 11/27/2026 (hardi)
                   "dividerGridRows", "dividerGridCols",         -- grid size: by Claude 11/29/2026
-                  "dividerClearance" }                          -- Loose insert: by Claude 12/04/2026 (hardi)
+                  "dividerClearance",                          -- Loose insert: by Claude 12/04/2026 (hardi)
+                  "dividerFingerLength" }                       -- Blind fingers: by Claude 12/04/2026
   for k = 1, G_maxDividers do
     names[#names + 1] = "dividerSpace" .. k
   end
@@ -179,7 +184,7 @@ end
 
 -- The divider options that are lengths (rescaled between inches and mm).
 function DividerLengthFieldNames()
-  local names = { "dividerInset", "dividerThickness", "dividerMinGap", "dividerAlongMinGap", "dividerClearance" }
+  local names = { "dividerInset", "dividerThickness", "dividerMinGap", "dividerAlongMinGap", "dividerClearance", "dividerFingerLength" }   -- finger length: by Claude 12/04/2026
   for k = 1, G_maxDividers do
     names[#names + 1] = "dividerSpace" .. k
   end
@@ -210,6 +215,12 @@ function ResolveDividerSpacing(options)
   -- Loose insert's clearance: 0.5 mm / 0.02in until one is set  -- by Claude 12/04/2026 (hardi)
   if (tonumber(options.dividerClearance) or -1) < 0 then
     options.dividerClearance = options.InMM and 0.5 or 0.02
+  end
+  -- Blind fingers' length (= socket depth): 2/3 of the material thickness until one
+  -- is set, and again when the material is now too thin for it   -- by Claude 12/04/2026
+  local fl = tonumber(options.dividerFingerLength) or -1
+  if fl <= 0 or fl >= options.thickness - 0.0001 then
+    options.dividerFingerLength = DividerDefaultFingerLength(options)
   end
   -- the same for each axis: across (along the depth) and along (along the width)
   --                                                       -- by Claude 11/27/2026 (hardi)
@@ -320,6 +331,8 @@ function AddDividerDialogFields(dialog, options)
   dialog:AddDropDownList("DividerJointSelect", DividerJointText(options.dividerJoint))
   dialog:AddDoubleField("DividerClearanceField", DividerLooseClearance(options))   -- Loose insert -- by Claude 12/04/2026 (hardi)
   dialog:AddTextField("InvalidDividerClearance", "")
+  dialog:AddDoubleField("DividerFingerLengthField", DividerBlindFingerLength(options))   -- Blind fingers -- by Claude 12/04/2026
+  dialog:AddTextField("InvalidDividerFingerLength", "")
   dialog:AddTextField("InvalidDividerGridRows", "")   -- Loose insert needs 2 or more of both -- by Claude 12/04/2026
   dialog:AddTextField("InvalidDividerGridCols", "")
   -- Count / Spacing (option texts read back as-is) and Spacing mode's minimum gap -- by Claude 11/27/2026
@@ -362,6 +375,7 @@ function ReadDividerOptionsFromDialog(dialog, options)
   options.dividerThickness = dialog:GetDoubleField("DividerThicknessField") or 0
   options.dividerJoint = DividerJointFromText(dialog:GetDropDownListValue("DividerJointSelect"))
   options.dividerClearance = dialog:GetDoubleField("DividerClearanceField") or DividerLooseClearance(options)   -- by Claude 12/04/2026 (hardi)
+  options.dividerFingerLength = dialog:GetDoubleField("DividerFingerLengthField") or DividerBlindFingerLength(options)   -- by Claude 12/04/2026
   -- every space in one read: "s1,s2,...". A missing or unreadable entry counts as
   -- 0 (not filled in), which ValidateDividers flags for the spaces in use.
   ReadSpacesList(dialog, "DividerSpacesList", options, "dividerSpace")
@@ -384,6 +398,7 @@ function SaveDividerRegistry(registry, options)
   registry:SetDouble("DividerThickness", options.dividerThickness or 0)
   registry:SetString("DividerJoint", DividerJointFromText(options.dividerJoint))
   registry:SetDouble("DividerClearance", tonumber(options.dividerClearance) or -1)   -- by Claude 12/04/2026 (hardi)
+  registry:SetDouble("DividerFingerLength", tonumber(options.dividerFingerLength) or -1)   -- by Claude 12/04/2026
   registry:SetString("DividerMode", options.dividerMode == "Spacing" and "Spacing" or "Count")   -- by Claude 11/27/2026
   registry:SetDouble("DividerMinGap", options.dividerMinGap or 0)
   for k = 1, G_maxDividers do
@@ -408,6 +423,7 @@ function LoadDividerRegistry(registry, options)
   options.dividerThickness = registry:GetDouble("DividerThickness", options.dividerThickness or 0)
   options.dividerJoint = DividerJointFromText(registry:GetString("DividerJoint", options.dividerJoint or "Finger"))
   options.dividerClearance = registry:GetDouble("DividerClearance", tonumber(options.dividerClearance) or -1)   -- by Claude 12/04/2026 (hardi)
+  options.dividerFingerLength = registry:GetDouble("DividerFingerLength", tonumber(options.dividerFingerLength) or -1)   -- by Claude 12/04/2026
   options.dividerMode = (registry:GetString("DividerMode", options.dividerMode or "Count") == "Spacing") and "Spacing" or "Count"   -- by Claude 11/27/2026
   options.dividerMinGap = registry:GetDouble("DividerMinGap", options.dividerMinGap or 0)
   for k = 1, G_maxDividers do
@@ -439,6 +455,9 @@ function ImportDividerSettings(dialog, values, options)
   if values.dividerClearance ~= nil and values.dividerClearance >= 0 then   -- by Claude 12/04/2026 (hardi)
     dialog:UpdateDoubleField("DividerClearanceField", values.dividerClearance)
   end
+  if values.dividerFingerLength ~= nil and values.dividerFingerLength > 0 then   -- by Claude 12/04/2026
+    dialog:UpdateDoubleField("DividerFingerLengthField", values.dividerFingerLength)
+  end
   if values.dividerThickness ~= nil and values.dividerThickness > 0 then
     dialog:UpdateDoubleField("DividerThicknessField", values.dividerThickness)
   end
@@ -459,7 +478,8 @@ function ImportDividerSettings(dialog, values, options)
   if values.dividerJoint ~= nil then
     local joint = "Finger"
     if values.dividerJoint == DividerJointCodes.Groove then joint = "Groove"
-    elseif values.dividerJoint == DividerJointCodes.Loose then joint = "Loose" end
+    elseif values.dividerJoint == DividerJointCodes.Loose then joint = "Loose"
+    elseif values.dividerJoint == DividerJointCodes.Blind then joint = "Blind" end
     dialog:UpdateDropDownListValue("DividerJointSelect", DividerJointText(joint))
   end
   -- Direction and the along dividers (the page copies DividerAlongSpacesList into
@@ -561,6 +581,7 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   local inset_message = ""
   local thickness_message = ""
   local clearance_message = ""   -- Loose insert -- by Claude 12/04/2026 (hardi)
+  local finger_length_message = ""   -- Blind fingers -- by Claude 12/04/2026
   local fmt = "%." .. (decimals or 3) .. "f"
   local n = DividerTotalCount(options)   -- both axes -- by Claude 11/27/2026 (hardi)
 
@@ -626,6 +647,22 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
         end
       end
     end
+    -- Blind fingers: the socket must not go right through, and the finger (that
+    -- length less the allowance) must be left with something  -- by Claude 12/04/2026
+    if DividerUsesBlindFingers(options) and options.dovetailJoint and general == "" then
+      general = "Blind fingers can't be used with dovetail joints - some of the parts are cut from their outside face, so their sockets would show. Use Fingers or Grooved."
+    end
+    if DividerUsesBlindFingers(options) then
+      local fl = tonumber(options.dividerFingerLength) or 0
+      local allowance = math.max(0, options.allowance or 0)
+      if fl <= 0.0001 then
+        finger_length_message = "The finger length must be greater than 0."
+      elseif fl >= options.thickness - 0.0001 then
+        finger_length_message = string.format("The finger length must be less than the material thickness (" .. fmt .. ") - at that the sockets go right through. Use Fingers for through fingers.", options.thickness)
+      elseif fl - allowance <= 0.0001 then
+        finger_length_message = string.format("The finger length " .. fmt .. " less the allowance " .. fmt .. " leaves no finger. Make the fingers longer or the allowance smaller.", fl, allowance)
+      end
+    end
     if grooves and general == "" then
       local allowance = math.max(0, options.allowance or 0)
       local gw = DividerGrooveWidth(options)
@@ -653,7 +690,7 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   end
 
   if report_as_dialog then
-    for _, m in ipairs({ count_message, min_gap_message, along_count_message, along_min_gap_message, thickness_message, clearance_message }) do
+    for _, m in ipairs({ count_message, min_gap_message, along_count_message, along_min_gap_message, thickness_message, clearance_message, finger_length_message }) do
       if m ~= "" then
         DisplayMessageBox(m)
         return false
@@ -697,6 +734,7 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   set_text(dialog, "InvalidDividerCount", count_message)
   set_text(dialog, "InvalidDividerThickness", thickness_message)
   set_text(dialog, "InvalidDividerClearance", clearance_message)   -- by Claude 12/04/2026 (hardi)
+  set_text(dialog, "InvalidDividerFingerLength", finger_length_message)   -- by Claude 12/04/2026
   set_text(dialog, "InvalidDividerGridRows", rows_message)   -- by Claude 12/04/2026
   set_text(dialog, "InvalidDividerGridCols", cols_message)
   set_text(dialog, "InvalidDividerMinGap", min_gap_message)   -- by Claude 11/27/2026
@@ -704,7 +742,7 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
   set_text(dialog, "InvalidDividerAlongCount", along_count_message)
   set_text(dialog, "InvalidDividerAlongMinGap", along_min_gap_message)
   return general == "" and inset_message == "" and count_message == "" and min_gap_message == ""
-     and along_count_message == "" and along_min_gap_message == "" and thickness_message == "" and clearance_message == ""
+     and along_count_message == "" and along_min_gap_message == "" and thickness_message == "" and clearance_message == "" and finger_length_message == ""
      and next(messages) == nil and next(along_messages) == nil
 end
 
@@ -771,10 +809,18 @@ end
 -- full-thickness parts ever carry slots - a separate (Grooved) bottom/lid panel
 -- never joints into a divider. Returns the tool path objects, or nil.
 function AddDividerSlotVectors(job, options, main_faces, offset_radius, box_layer_name)
+  -- Blind fingers: the sockets are pocketed from their outlines (CreateDividerSlotToolpath),
+  -- so no outlines on the Box layer, where they would read as through cuts; the
+  -- tool paths below are their dogbones.                   -- by Claude 12/04/2026
+  -- Every slot / socket is dogboned, whatever the Dogbones box says: a divider's
+  -- fingers can't be rounded over to fit round corners - they would need it on
+  -- both faces, and a blind socket's far side can't be reached at all.
+  --                                                         -- by Claude 12/04/2026
+  local blind = DividerUsesBlindFingers(options)
   local slot_outlines = CadObjectList(true)
   local slot_paths = CadObjectList(true)
   local slot_count = 0
-  local slot_dogbones = options.create_dogbones or options.dovetailJoint
+  local slot_dogbones = true
   for i = 1, #main_faces do
     local slots = main_faces[i].slot_contours
     if slots ~= nil then
@@ -782,7 +828,7 @@ function AddDividerSlotVectors(job, options, main_faces, offset_radius, box_laye
       while pos ~= nil do
         local slot
         slot, pos = slots:GetNext(pos)
-        slot_outlines:AddTail(CreateCadContour(slot))
+        if not blind then slot_outlines:AddTail(CreateCadContour(slot)) end
         local path = DividerSlotToolPath(slot, offset_radius, slot_dogbones)
         if path ~= nil then
           slot_paths:AddTail(CreateCadContour(path))
@@ -794,12 +840,28 @@ function AddDividerSlotVectors(job, options, main_faces, offset_radius, box_laye
   if slot_count == 0 then
     return nil
   end
-  AddCadListToJob(job, slot_outlines, box_layer_name)
+  if not blind then AddCadListToJob(job, slot_outlines, box_layer_name) end
   return AddCadListToJob(job, slot_paths, G_dividerSlotLayerName)
 end
 
--- The slots, cut right through before the parts are cut free.
-function CreateDividerSlotToolpath(job, options, slot_objects)
+-- The slots, cut right through before the parts are cut free. Blind fingers:
+-- the sockets are pocketed to the finger length from the inside face (the walls,
+-- bottom and lid lie inside face up, as for the divider grooves) - bigger by the
+-- allowance like the slots - and a profile on the slots' tool paths, always
+-- dogboned (DividerSlotToolPath), to the same depth cuts the corners out.
+-- sheet_faces: the faces on this sheet.                 -- blind: by Claude 12/04/2026
+function CreateDividerSlotToolpath(job, options, slot_objects, sheet_faces)
+  if DividerUsesBlindFingers(options) then
+    local depth = DividerBlindFingerLength(options)
+    CreatePocketToolpathForFaces(job, options, sheet_faces or {}, options.tool, G_dividerSocketLayerName, "Divider Sockets",
+      function(face) return face.slot_contours end,
+      function() return depth end)
+    if slot_objects ~= nil then
+      CreateCutoutToolpath(options.tool, job, depth, options.sideOrAllTabWidth,
+        G_dividerSlotLayerName, slot_objects, "Divider Socket Dogbones")
+    end
+    return
+  end
   if slot_objects == nil then
     return
   end
@@ -1064,6 +1126,46 @@ local function DrawDividerEdge(contour, start, along, out, length, spans, depth,
     contour:LineTo(at(length))
     tablist[#tablist + 1] = at(0.5*(prev + length))
   end
+end
+
+--[[  -------------- Blind fingers --------------------------------------------------
+|
+|  "Dividers: Blind fingers": the same fingers and the same places as Fingers, but
+|  the sockets don't go through - they are pocketed from the inside face to the
+|  finger length (options.dividerFingerLength, 2/3 of the material thickness to
+|  start with), dogboned like every divider slot. The fingers are that length
+|  less the allowance, so they never bottom out. Nothing shows outside. Box joints only: on a
+|  dovetail box some parts are cut from the other face, where a blind socket
+|  would come out on the outside - the page hides the option, ValidateDividers
+|  refuses it.
+|
+|  Added by Claude 12/04/2026
+|
+]]
+function DividerUsesBlindFingers(options)
+  return options.dividerJoint == "Blind"
+end
+
+function DividerDefaultFingerLength(options)
+  return Truncate(2*options.thickness/3, 3)
+end
+
+-- the socket depth
+function DividerBlindFingerLength(options)
+  local fl = tonumber(options.dividerFingerLength) or -1
+  if fl <= 0 then
+    fl = DividerDefaultFingerLength(options)   -- not set yet
+  end
+  return fl
+end
+
+-- How far the divider's fingers stick out: through the material, or for blind
+-- fingers the socket depth less the allowance.
+function DividerFingerReach(options)
+  if DividerUsesBlindFingers(options) then
+    return math.max(0, DividerBlindFingerLength(options) - math.max(0, options.allowance or 0))
+  end
+  return options.thickness
 end
 
 --[[  -------------- Grooved dividers --------------------------------------------------
@@ -1459,6 +1561,7 @@ function MakeDividerFace(options, facesToMake, index, axis)
   local none = {}
   local td = DividerThickness(options)
   local notch_depth = 0.5*inner_h + 0.5*DividerGrooveRunOn(options)
+  local reach = DividerFingerReach(options)   -- t, or shorter for blind fingers -- by Claude 12/04/2026
 
   -- bottom / top edges as box-coordinate intervals: fingers (depth t) and notches
   local bottom_ivs, top_ivs = {}, {}
@@ -1466,8 +1569,8 @@ function MakeDividerFace(options, facesToMake, index, axis)
   local lid_spans = j.lid and DividerFingerSpans(inner_w, fw.lid) or none
   if f.notch_bottom then bottom_spans = DropSpansNearCrossings(bottom_spans, f.crossings, t, td) end
   if f.notch_top then lid_spans = DropSpansNearCrossings(lid_spans, f.crossings, t, td) end
-  for _, s in ipairs(bottom_spans) do bottom_ivs[#bottom_ivs + 1] = { t + s[1], t + s[2], t, true } end
-  for _, s in ipairs(lid_spans) do top_ivs[#top_ivs + 1] = { t + s[1], t + s[2], t, true } end
+  for _, s in ipairs(bottom_spans) do bottom_ivs[#bottom_ivs + 1] = { t + s[1], t + s[2], reach, true } end
+  for _, s in ipairs(lid_spans) do top_ivs[#top_ivs + 1] = { t + s[1], t + s[2], reach, true } end
   for _, c in ipairs(f.crossings) do
     if f.notch_bottom then
       bottom_ivs[#bottom_ivs + 1] = { c[1], c[2], -notch_depth, false }
@@ -1485,14 +1588,17 @@ function MakeDividerFace(options, facesToMake, index, axis)
     EdgeFeats(bottom_ivs, t, 1), tablist, fingerSides)
   -- right edge, upwards: fingers through Right (Side 2) / Back
   DrawDividerEdge(contour, Point2D(x1, y0), unit_y, unit_x, inner_h,
-    f.hi and side_spans or none, t, tablist, fingerSides)
+    f.hi and side_spans or none, reach, tablist, fingerSides)
   -- top edge, right to left: fingers up through the lid
   DrawDividerEdgeFeatures(contour, Point2D(x1, y1), -unit_x, unit_y, inner_w,
     EdgeFeats(top_ivs, f.length - t, -1), tablist, fingerSides)
   -- left edge, downwards: fingers through Left (Side 1) / Front
   DrawDividerEdge(contour, Point2D(x0, y1), -unit_y, -unit_x, inner_h,
-    f.lo and side_spans or none, t, tablist, fingerSides)
+    f.lo and side_spans or none, reach, tablist, fingerSides)
 
+  -- no roundover for a divider's fingers (both faces would need it): their slots
+  -- and sockets are always dogboned instead                -- by Claude 12/04/2026
+  fingerSides = nil
   return Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, fingerSides)
 end
 
@@ -1734,9 +1840,9 @@ end
 |  slot: the slot moved in by `radius` (tool radius minus allowance, so a
 |  positive allowance makes the slot bigger = looser, the same way it makes
 |  the parts smaller). With dogbones, each corner gets a relief so the tool
-|  reaches right into it and the square finger fits; without, the corners stay
-|  round like the box's own finger joints (the roundover tool handles the
-|  fingers then). Clockwise, as the inside of a hole. nil if the slot is too
+|  reaches right into it and the square finger fits. The dividers always ask for
+|  them (AddDividerSlotVectors) - their fingers can't be rounded over to fit
+|  round corners (12/04/2026). Clockwise, as the inside of a hole. nil if the slot is too
 |  small for the tool.
 |
 ]]
