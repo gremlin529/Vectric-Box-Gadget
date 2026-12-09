@@ -2,6 +2,25 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-08 (moulding finger edges)
+
+Branch `users/gremlin/Moulding`.
+
+- **Moulding: how far Finger Clearance reaches into the fingers** (trial, not yet run in VCarve)
+  New global `G_fingerClearanceIntoFingers` in Simple_Box_Creator_dev.lua sets how far the Finger Clearance cut reaches sideways into the finger on each side of the gap, times the cutting bit diameter. The default of 0.5 keeps the old cut: the line runs side to side and the bit's radius cuts past each end. At 0.25, for example, each end of the line comes in by a quarter of a bit diameter. At 0 the bit stops flush with the finger sides. A line that would come out no longer than zero is left out. `FingerClearanceLines` / `AddFingerClearance` take the end extension, which is (value − 0.5) × bit diameter. Checked offline.
+
+- **Moulding: "Finger Rail", "Finger Profile" and the "Finger Moulding" template**
+  The one rail layer and profile layer are renamed from "InsideOut Rail" / "InsideOut Profile" to **Finger Rail** / **Finger Profile**. The template loaded is now `Templates\Finger Moulding.ToolpathTemplate`, which picks its rails and profile from those two layers by name and makes a "Finger Moulding" toolpath. The geometry is unchanged. `InsideOut.ToolpathTemplate` and `OutsideIn.ToolpathTemplate` are no longer used, but still sit in Templates and so still go into a release. README updated.
+
+- **Finger sides follow the allowance**
+  The finger sides used for the roundover and the moulding rails were drawn where the outline is, but the cutout makes every edge come out the allowance further in. They are now moved first (`ApplyFingerSideAllowance`, FingerSides.xlua, called in `CreateBoxToolpaths`). Each side moves the allowance into the material: the two sides of a finger towards each other, the sides of a socket apart. Its ends move the allowance towards the base, since the edge comes in and the throat goes deeper. Checked offline against Dovetails.xlua's finger drawing for fingers and sockets. Not yet run in VCarve.
+
+- **Moulding: one rail layer, one profile, one template** (trial)
+  Both directions of rail now go on the "InsideOut Rail" layer. They still run opposite ways, so the one "InsideOut Profile" arc (180 degrees, 90 clockwise) and `InsideOut.ToolpathTemplate` do every finger side. This was tried by hand in VCarve first. The "OutsideIn Rail" / "OutsideIn Profile" layers and their contents are no longer made, and `OutsideIn.ToolpathTemplate` is no longer loaded (it stays in Templates). The sheet check only looks for the one moulding toolpath per sheet. README updated.
+
+- **Moulding: Finger Clearance** (trial, not yet run in VCarve)
+  A new "Finger Clearance" layer gets a line across the throat of each gap between fingers. That is every socket, and every gap between two neighbouring fingers on the same edge, but not the gaps at the ends of an edge. The line is set out from the throat towards the edge by `G_fingerClearanceOffset` times the cutting bit diameter: 1.0, after 0.5 put it half a bit diameter too close to the throat in VCarve. A "Finger Clearance" profile cuts ON the lines with the cutting bit, `G_fingerClearanceDepth` (0.5) times its diameter deep. Both live in Simple_Box_Creator_dev.lua. It is made per sheet before the parts are cut out (`AddFingerClearance` / `FingerClearanceLines`, FingerSides.xlua), with either Moulding choice, using the finger sides after the allowance. `CreateFingerSideToolpath` takes the toolpath name for this.
+
 ### 2026-12-04 (moulding finger edges)
 
 Branch `users/gremlin/Moulding`.

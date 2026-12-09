@@ -7,10 +7,15 @@
 --
 --   "Roundover" - every finger side on the "Finger Roundover" layer, cut ON
 --                 the line by a roundover (form) bit to a set depth.
---   "Moulding"  - the finger sides split by direction onto rail layers, a
---                 quarter-arc profile per direction, and the Moulding
---                 toolpaths loaded from Templates\*.ToolpathTemplate (they
---                 pick their vectors by these layer names) and recalculated.
+--   "Moulding"  - the finger sides as rails on the "Finger Rail" layer (both
+--                 directions), one quarter-arc profile on "Finger Profile", and
+--                 the toolpath loaded from Templates\Finger Moulding.ToolpathTemplate
+--                 (it picks its vectors by these layer names) and
+--                 recalculated; plus a "Finger Clearance" cut across the
+--                 throat of each gap between fingers. (Until 12/8/2026 the two
+--                 directions had layers, profiles and templates of their own.)
+-- Either way the finger sides are first moved by the allowance
+-- (ApplyFingerSideAllowance).                                 -- by Claude 12/8/2026
 --   "MouldingBallNose" - the same moulding, but its toolpaths are cut with a
 --                 bit of its own (options.moulding_tool, a ball nose is asked
 --                 for) at that bit's own stepover.      -- by Claude 12/4/2026
@@ -34,12 +39,24 @@ G_fingerEdgeMoulding = "Moulding"
 G_fingerEdgeMouldingBallNose = "MouldingBallNose"   -- by Claude 12/4/2026
 FingerEdgeMethodCodes = { Roundover = 1, Moulding = 2, MouldingBallNose = 3 }   -- document variables / dialog import
 
-G_outsideInRailLayerName = "OutsideIn Rail"
-G_outsideInProfileLayerName = "OutsideIn Profile"
-G_insideOutRailLayerName = "InsideOut Rail"
-G_insideOutProfileLayerName = "InsideOut Profile"
+-- One rail layer, one profile and one template for all the moulding: the rails
+-- of both directions go on InsideOut Rail (running opposite ways, they put the
+-- one profile on the right side of each finger side). The OutsideIn layers and
+-- template are no longer used (OutsideIn.ToolpathTemplate stays in Templates).
+--                                                             -- by Claude 12/8/2026
+-- Renamed 12/8/2026: "InsideOut Rail" / "InsideOut Profile" / InsideOut template
+-- are now "Finger Rail" / "Finger Profile" / "Finger Moulding.ToolpathTemplate",
+-- which picks its vectors from these two layers by name.     -- by Claude 12/8/2026
+G_fingerRailLayerName = "Finger Rail"
+G_fingerProfileLayerName = "Finger Profile"
 
-G_mouldingTemplates = { "OutsideIn.ToolpathTemplate", "InsideOut.ToolpathTemplate" }
+G_mouldingTemplates = { "Finger Moulding.ToolpathTemplate" }
+
+-- Finger Clearance: a line across the throat of each gap between fingers,
+-- set out from the throat, cut ON the line by the cutting bit (moulding only).
+-- How far out and how deep: G_fingerClearanceOffset / G_fingerClearanceDepth in
+-- the main file.                                              -- by Claude 12/8/2026
+G_fingerClearanceLayerName = "Finger Clearance"
 
 -- Full path of a moulding template in the gadget's Templates folder.
 function MouldingTemplatePath(script_path, name)
@@ -124,7 +141,10 @@ end
 | (moved here from Helpers.xlua)                              -- by Claude 12/1/2026
 ]]
 
-function CreateFingerSideToolpath(fingerSideLayerName, roundover_tool, job, roundover_cut_depth, exact_objects)
+-- toolpath_name: "Finger Roundover" when not given; the Finger Clearance cut
+-- uses this too.                                               -- by Claude 12/8/2026
+function CreateFingerSideToolpath(fingerSideLayerName, roundover_tool, job, roundover_cut_depth, exact_objects, toolpath_name)
+  toolpath_name = toolpath_name or "Finger Roundover"
 
   if not Tool_ok(roundover_tool) then
     DisplayMessageBox("Finger Side Toolpath: Please select a valid tool before continuing.")
@@ -160,7 +180,7 @@ function CreateFingerSideToolpath(fingerSideLayerName, roundover_tool, job, roun
 
   local toolpath_manager = ToolpathManager()
   local toolpath = toolpath_manager:CreateProfilingToolpath(
-    "Finger Roundover",
+    toolpath_name,
     roundover_tool,
     profile_data,
     ramping_data,
@@ -172,7 +192,7 @@ function CreateFingerSideToolpath(fingerSideLayerName, roundover_tool, job, roun
   )
 
   if toolpath == nil then
-    DisplayMessageBox("Error creating roundover toolpath.")
+    DisplayMessageBox("Error creating the " .. toolpath_name .. " toolpath.")
   end
 end
 
@@ -217,25 +237,176 @@ end
 --                                                              -- by Claude 12/4/2026
 function SplitFingerSides(fingerSideContours)
   local inside_out, outside_in = {}, {}
+  for _, pairs_of_group in ipairs(FingerSidePairs(fingerSideContours)) do
+    for _, p in ipairs(pairs_of_group) do
+      inside_out[#inside_out + 1] = { line = p.first:Clone(), base_at_start = p.is_finger }
+      outside_in[#outside_in + 1] = { line = p.second:Clone(), base_at_start = not p.is_finger }
+    end
+  end
+  return inside_out, outside_in
+end
+
+-- The finger sides of each face's group as pairs, in drawing order:
+-- { { first =, second =, is_finger =, dir =, b = }, ... } per group, where
+-- dir is the unit direction of the first line as drawn and b the unit
+-- direction towards the base of the finger / socket (the inside corner) - the
+-- same for both lines of the pair. is_finger: see SplitFingerSides. A line left
+-- without a partner is dropped.                               -- by Claude 12/8/2026
+function FingerSidePairs(fingerSideContours)
+  local result = {}
   for i = 1, #fingerSideContours do
-    local first = nil
+    local list, first = {}, nil
     local pos = fingerSideContours[i]:GetHeadPosition()
     while pos ~= nil do
       local c
       c, pos = fingerSideContours[i]:GetNext(pos)
       if first == nil then
-        first = c:Clone()
+        first = c
       else
         local s, e, far = first.StartPoint2D, first.EndPoint2D, c.EndPoint2D
         local cross = (far.x - s.x)*(e.y - s.y) - (far.y - s.y)*(e.x - s.x)
         local is_finger = cross < 0
-        inside_out[#inside_out + 1] = { line = first, base_at_start = is_finger }
-        outside_in[#outside_in + 1] = { line = c:Clone(), base_at_start = not is_finger }
+        local len = math.sqrt((e.x - s.x)^2 + (e.y - s.y)^2)
+        if len > 0.000001 then
+          local dir = { x = (e.x - s.x)/len, y = (e.y - s.y)/len }
+          -- a finger is drawn from its base, a socket from the part's edge
+          local b = is_finger and { x = -dir.x, y = -dir.y } or dir
+          list[#list + 1] = { first = first, second = c, is_finger = is_finger, dir = dir, b = b }
+        end
         first = nil
       end
     end
+    result[#result + 1] = list
   end
-  return inside_out, outside_in
+  return result
+end
+
+-- The base end (inside corner) of each line of a pair: a finger's 1st line
+-- starts there and its 2nd ends there, a socket's the other way round.
+local function PairBases(p)
+  if p.is_finger then
+    return p.first.StartPoint2D, p.second.EndPoint2D
+  end
+  return p.first.EndPoint2D, p.second.StartPoint2D
+end
+
+-- `line` moved by (vx, vy), as a new line.
+local function ShiftedLine(line, vx, vy)
+  local s, e = line.StartPoint2D, line.EndPoint2D
+  return MakeLine(Point2D(s.x + vx, s.y + vy), Point2D(e.x + vx, e.y + vy))
+end
+
+--[[  ---------------- ApplyFingerSideAllowance ----------------
+| The finger sides moved to where the parts really end up. The cutout runs the
+| cutting bit's radius less the allowance outside the drawn outline, so every
+| edge of a part comes out `allowance` further in than drawn:
+|  - each finger side moves `allowance` into the material: the two sides of a
+|    finger towards each other, the two sides of a socket apart;
+|  - its ends move `allowance` towards the base: the tip / edge end because the
+|    edge comes in, the base end because the throat goes that much deeper.
+| Same groups, pairs, order and directions, so everything that uses the finger
+| sides (roundover, moulding rails, Finger Clearance) gets the moved lines.
+| A negative allowance moves them the other way; 0 returns them as they are.
+|                                                              -- by Claude 12/8/2026
+]]
+function ApplyFingerSideAllowance(fingerSideContours, allowance)
+  local a = allowance or 0
+  if math.abs(a) < 0.0000001 then
+    return fingerSideContours
+  end
+  local result = {}
+  for _, list in ipairs(FingerSidePairs(fingerSideContours)) do
+    local group = ContourGroup(true)
+    for _, p in ipairs(list) do
+      -- unit sideways direction from the 1st line towards the 2nd
+      local s, w = p.first.StartPoint2D, p.second.StartPoint2D
+      local wx, wy = w.x - s.x, w.y - s.y
+      local along = wx*p.dir.x + wy*p.dir.y
+      local nx, ny = wx - along*p.dir.x, wy - along*p.dir.y
+      local nlen = math.sqrt(nx*nx + ny*ny)
+      if nlen > 0.000001 then
+        nx, ny = nx/nlen, ny/nlen
+      else
+        nx, ny = 0, 0
+      end
+      -- finger: material between the lines, so they close up; socket: open up
+      local side = p.is_finger and a or -a
+      group:AddTail(ShiftedLine(p.first, side*nx + a*p.b.x, side*ny + a*p.b.y))
+      group:AddTail(ShiftedLine(p.second, -side*nx + a*p.b.x, -side*ny + a*p.b.y))
+    end
+    result[#result + 1] = group
+  end
+  return result
+end
+
+--[[  ---------------- FingerClearanceLines ----------------
+| One line across the throat of every gap between fingers, `offset` out from
+| the throat (away from the base, towards the part's edge), from one side of
+| the gap to the other:
+|  - a socket is a gap of its own: across its bottom;
+|  - between two fingers next to each other on the same edge (parallel, drawn
+|    the same way, bases in line): across the bottom of the gap between them.
+| The gaps at the ends of an edge (between the part's corner and its first or
+| last finger) have only one inside corner and get none.
+| Takes the finger sides after ApplyFingerSideAllowance.      -- by Claude 12/8/2026
+| end_extension: each end of the line is moved that much further out past the
+| finger side (negative pulls it in); 0 or nil = side to side. A line that
+| comes out no longer than 0 is left out.                     -- by Claude 12/8/2026
+]]
+function FingerClearanceLines(fingerSideContours, offset, end_extension)
+  local lines = {}
+  local ext = end_extension or 0
+  local function Add(p1, p2, b)
+    local ox, oy = -b.x*offset, -b.y*offset
+    local dx, dy = p2.x - p1.x, p2.y - p1.y
+    local len = math.sqrt(dx*dx + dy*dy)
+    if len > 0.000001 and len + 2*ext > 0.000001 then
+      local ux, uy = dx/len, dy/len
+      lines[#lines + 1] = MakeLine(
+        Point2D(p1.x + ox - ux*ext, p1.y + oy - uy*ext),
+        Point2D(p2.x + ox + ux*ext, p2.y + oy + uy*ext))
+    end
+  end
+  for _, list in ipairs(FingerSidePairs(fingerSideContours)) do
+    for k, p in ipairs(list) do
+      local base1, base2 = PairBases(p)
+      if not p.is_finger then
+        Add(base1, base2, p.b)
+      else
+        local q = list[k + 1]
+        if q and q.is_finger and (p.dir.x*q.dir.x + p.dir.y*q.dir.y) > 0.9999 then
+          local next_base = PairBases(q)
+          local gx, gy = next_base.x - base2.x, next_base.y - base2.y
+          if math.abs(gx*p.dir.x + gy*p.dir.y) < 0.0001 then
+            Add(base2, next_base, p.b)
+          end
+        end
+      end
+    end
+  end
+  return lines
+end
+
+--[[  ---------------- AddFingerClearance ----------------
+| One sheet's Finger Clearance lines (FingerClearanceLines) on the "Finger
+| Clearance" layer, each its own vector, and when make_toolpath a "Finger
+| Clearance" profile ON the lines with the cutting bit, `depth` deep.
+|                                                              -- by Claude 12/8/2026
+]]
+-- end_extension: see FingerClearanceLines.                    -- by Claude 12/8/2026
+function AddFingerClearance(job, options, fingerSideContours, offset, depth, make_toolpath, end_extension)
+  local lines = FingerClearanceLines(fingerSideContours, offset, end_extension)
+  if #lines == 0 then return end
+  local layer = job.LayerManager:GetLayerWithName(G_fingerClearanceLayerName)
+  local objects = {}
+  for i = 1, #lines do
+    local obj = CreateCadContour(lines[i])
+    layer:AddObject(obj, true)
+    objects[#objects + 1] = obj
+  end
+  if make_toolpath then
+    CreateFingerSideToolpath(G_fingerClearanceLayerName, options.tool, job, depth, objects, "Finger Clearance")
+  end
 end
 
 -- Each line as a vector of its own on the layer (not grouped), so the
@@ -286,14 +457,14 @@ local function QuarterArc(centre, radius, start_deg, cw)
 end
 
 --[[  ---------------- AddFingerSideMouldingVectors ----------------
-| Moulding profile: one sheet's finger sides onto the two rail layers, split by
-| direction, and the two profiles - quarter arcs of `radius` (the cutting tool's
-| radius, the radius of the inside corners the fingers have to fit into):
-|   OutsideIn Profile: from 0 degrees, 90 degrees anti-clockwise (to 90)
-|   InsideOut Profile: from 180 degrees, 90 degrees clockwise (to 90)
-| (the first version had them the other way up, ending at 270, and on each
-| other's layer)                                               -- by Claude 12/1/2026
-| The profiles sit to the left of the job, outside the material, on every
+| Moulding profile: one sheet's finger sides onto the Finger Rail layer (both
+| directions, 12/8/2026 - they were on two layers), and the one profile - a
+| quarter arc of `radius` (the cutting tool's radius, the radius of the inside
+| corners the fingers have to fit into):
+|   Finger Profile (was InsideOut Profile): from 180 degrees, 90 degrees clockwise (to 90)
+| (an OutsideIn Profile, 0 degrees anti-clockwise to 90, was dropped 12/8/2026)
+|                                                              -- by Claude 12/1/2026
+| The profile sits to the left of the job, outside the material, on every
 | sheet with finger sides. Returns true when any finger sides were added.
 |                                                              -- by Claude 12/1/2026
 ]]
@@ -302,25 +473,24 @@ function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
   if #inside_out == 0 and #outside_in == 0 then
     return false
   end
-  -- Each rail runs the way its layer is named: OutsideIn Rail from the part's
-  -- edge in to the base of the finger, InsideOut Rail from the base out to the
-  -- edge. (Checked in VCarve 12/1/2026 with the profiles as below: reversing the
-  -- rails of the swapped version made the roundover right, which is this.)
-  --                                                           -- by Claude 12/1/2026
+  -- The two sides of each finger run opposite ways (checked in VCarve
+  -- 12/1/2026: reversing the rails of the swapped version made the roundover
+  -- right, which is this).                                    -- by Claude 12/1/2026
   -- shortened at the inside end by G_mouldingRailInsideTrim bit diameters
   -- (radius is the bit's radius)                               -- by Claude 12/1/2026
   local trim = (G_mouldingRailInsideTrim or 0) * 2 * radius
-  AddRails(job, outside_in, G_outsideInRailLayerName, trim)
-  AddRails(job, inside_out, G_insideOutRailLayerName, trim)
+  -- Both directions on the one Finger Rail layer, each still running its own
+  -- way, so the one profile and template do all of them (tried by hand in
+  -- VCarve). No OutsideIn layers any more.                   -- by Claude 12/8/2026
+  AddRails(job, outside_in, G_fingerRailLayerName, trim)
+  AddRails(job, inside_out, G_fingerRailLayerName, trim)
 
-  -- two arcs side by side, 2 radii apart, left of the job's bottom left corner
+  -- the one arc, left of the job's bottom left corner (where the InsideOut arc
+  -- always was)                                               -- by Claude 12/8/2026
   local y = job.MinY + radius
-  local outside_in_centre = Point2D(job.MinX - 3*radius, y)
-  local inside_out_centre = Point2D(job.MinX - 6*radius, y)
-  job.LayerManager:GetLayerWithName(G_outsideInProfileLayerName):AddObject(
-    CreateCadContour(QuarterArc(outside_in_centre, radius, 0, false)), true)
-  job.LayerManager:GetLayerWithName(G_insideOutProfileLayerName):AddObject(
-    CreateCadContour(QuarterArc(inside_out_centre, radius, 180, true)), true)
+  local profile_centre = Point2D(job.MinX - 6*radius, y)
+  job.LayerManager:GetLayerWithName(G_fingerProfileLayerName):AddObject(
+    CreateCadContour(QuarterArc(profile_centre, radius, 180, true)), true)
   return true
 end
 
@@ -348,16 +518,6 @@ end
 local function ToolpathSheetKey(tp)
   local ok, id = pcall(function() return tp.SheetId end)
   if ok then return IdKey(id) end
-  return nil
-end
-
--- Which template a toolpath came from, by its name ("OutsideIn Moulding" /
--- "InsideOut Moulding" in the templates), or nil.             -- by Claude 12/2/2026
-local function MouldingKind(tp)
-  local ok, name = pcall(function() return tp.Name end)
-  if not ok or type(name) ~= "string" then return nil end
-  if string.find(name, "OutsideIn", 1, true) then return "OutsideIn" end
-  if string.find(name, "InsideOut", 1, true) then return "InsideOut" end
   return nil
 end
 
@@ -414,9 +574,10 @@ end
 | `sheet_names`, the sheets that got moulding rails.
 |  - one on any other sheet ("Apply to all sheets" puts them on every sheet) is
 |    deleted;
-|  - a sheet in the list without both an OutsideIn and an InsideOut moulding
-|    toolpath is reported in `problems`, asking the user to try again and answer
-|    Yes to "Would you like to apply this template to all sheets".
+|  - a sheet in the list without its Finger Moulding toolpath (the only
+|    template since 12/8/2026) is reported in `problems`, asking the user to try
+|    again and answer Yes to "Would you like to apply this template to all
+|    sheets".
 | The toolpaths are listed afresh: the recalculate replaced the old ones (same
 | ids). If no new toolpath's sheet can be read, nothing is deleted or reported.
 |                                                              -- by Claude 12/2/2026
@@ -441,14 +602,9 @@ function CheckMouldingToolpathSheets(job, tpm, existing, sheet_names, problems)
         readable = readable + 1
         if wanted[sheet] then
           have[sheet] = have[sheet] or {}
-          local kind = MouldingKind(tp)
-          if kind then
-            have[sheet][kind] = true
-          else
-            -- a name we don't recognise still counts for the sheet
-            have[sheet].OutsideIn = true
-            have[sheet].InsideOut = true
-          end
+          -- any new toolpath on the sheet counts: there's one template now,
+          -- whatever its toolpath is called                     -- by Claude 12/8/2026
+          have[sheet].found = true
         else
           to_delete[#to_delete + 1] = tp
         end
@@ -466,7 +622,7 @@ function CheckMouldingToolpathSheets(job, tpm, existing, sheet_names, problems)
   local missing = {}
   for _, key in ipairs(order) do
     local h = have[key]
-    if not (h and h.OutsideIn and h.InsideOut) then
+    if not (h and h.found) then
       missing[#missing + 1] = wanted[key]
     end
   end
@@ -478,8 +634,8 @@ function CheckMouldingToolpathSheets(job, tpm, existing, sheet_names, problems)
 end
 
 --[[  ---------------- CreateFingerSideMouldingToolpaths ----------------
-| Loads the OutsideIn / InsideOut moulding templates (they pick their rails and
-| profiles by layer name), swaps `box_tool` (the box's cutting bit) into the
+| Loads the moulding template(s) - Finger Moulding only since 12/8/2026 - (they pick
+| their rails and profiles by layer name), swaps `box_tool` (the box's cutting bit) into the
 | toolpaths they create when G_mouldingUseBoxTool is on (trial, 12/2/2026), then
 | Recalculate All Toolpaths, then CheckMouldingToolpathSheets against
 | `sheet_names` (the sheets with moulding rails). Run once, after every sheet's

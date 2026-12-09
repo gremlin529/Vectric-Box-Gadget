@@ -70,7 +70,20 @@ G_scriptPath = ""                               -- set in main(), the moulding t
 -- inside end of the finger, times the cutting bit diameter. 0 = full length,
 -- 0.5 = half a bit diameter shorter at the inside end; the outside end stays.
 -- Change freely (FingerSides.xlua, AddRails).                   -- by Claude 12/1/2026
-G_mouldingRailInsideTrim = 0.25
+G_mouldingRailInsideTrim = 0.5
+-- Moulding finger edges, Finger Clearance (FingerSides.xlua): a line across the
+-- throat of each gap between fingers, this far out from the throat, cut ON the
+-- line by the cutting bit this deep. Both times the cutting bit diameter.
+--                                                               -- by Claude 12/8/2026
+-- Offset was 0.5; the line belongs another 0.5 bit diameters further out
+-- (checked in VCarve).                                          -- by Claude 12/8/2026
+G_fingerClearanceOffset = 0.5
+G_fingerClearanceDepth = 0.5
+-- How far the Finger Clearance cut reaches sideways into the finger on each side
+-- of the gap, times the cutting bit diameter. 0.5 = the line runs side to side
+-- (the bit's radius past each end); less pulls the line's ends in, more pushes
+-- them out; 0 = the bit stops flush with the finger sides.     -- by Claude 12/8/2026
+G_fingerClearanceIntoFingers = 0.25
 -- Moulding finger edges (trial): true = the toolpaths the templates create get
 -- the cutting bit used for the rest of the box, swapped in before the
 -- recalculate; false = they keep the template's own bit (FingerSides.xlua).
@@ -957,7 +970,10 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
 
     if #sheet_faces > 0 then
       -- Original 12.3 Beta3 geometry logic, now scoped to this sheet's faces.
-      local fingerSideContours = GetAllFingerSides(sheet_faces)
+      -- Finger sides moved by the allowance, to where the parts' edges really
+      -- end up (roundover, moulding rails, Finger Clearance; FingerSides.xlua).
+      --                                                         -- by Claude 12/8/2026
+      local fingerSideContours = ApplyFingerSideAllowance(GetAllFingerSides(sheet_faces), options.allowance)
 
       -- Profile vectors + tabbed cutout vectors for a group of faces on the given layers.
       -- Returns the cutout objects (for the cutout toolpath), or nil if the group is empty.
@@ -1039,6 +1055,15 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
               and jointsOnSheet[FaceJointType.Fingers] then
             mouldingSheets[#mouldingSheets + 1] = sheet_name   -- by Claude 12/2/2026
           end
+          -- Finger Clearance: across the throat of each gap between fingers,
+          -- cut with the cutting bit before the parts are cut out (with
+          -- Moulding the cutouts come later, in main()).        -- by Claude 12/8/2026
+          -- each end moved out by the reach less the bit radius (G_fingerClearanceIntoFingers) -- by Claude 12/8/2026
+          AddFingerClearance(job, options, fingerSideContours,
+            G_fingerClearanceOffset * converted_tool_diameter,
+            G_fingerClearanceDepth * converted_tool_diameter,
+            (not options.no_toolpath) and jointsOnSheet[FaceJointType.Fingers],
+            (G_fingerClearanceIntoFingers - 0.5) * converted_tool_diameter)
         else
           AddFingerSideRoundover(job, options, fingerSideContours,
             (not options.no_toolpath) and jointsOnSheet[FaceJointType.Fingers])
