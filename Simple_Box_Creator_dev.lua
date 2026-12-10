@@ -687,12 +687,23 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
     faces, required_sheets = ArrangeContoursToSheets(faces, part_gap, job.XLength, job.YLength, clampingMargin, options.partLayout)
   end
 
+  -- The first sheet is the one the gadget started on; every other sheet is a new
+  -- one, numbered on from it and skipping any name already in the job (e.g.
+  -- "Sheet 2" from an earlier run -> "Sheet 3").               -- by Claude 12/9/2026
   local sheet_names = {}
+  local next_index = 2
   for sheet_num = 1, required_sheets do
-    if not SheetEnsureExists(job, base_sheet_id, base_sheet_name, sheet_num) then
-      return nil
+    if sheet_num == 1 then
+      job.SheetManager.ActiveSheetId = base_sheet_id
+      sheet_names[1] = base_sheet_name
+    else
+      local name, used = SheetCreateUnique(job, base_sheet_name, next_index)
+      if name == nil then
+        return nil
+      end
+      sheet_names[sheet_num] = name
+      next_index = used + 1
     end
-    sheet_names[sheet_num] = SheetNameForIndex(base_sheet_name, sheet_num)
   end
 
   -- Parts cut from other stock than the material - a Grooved bottom / lid thinner
@@ -772,12 +783,17 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
       sheet_base = string.format("%s %g", label, group.thickness)
     end
 
+    -- append_only: the trailing number is the thickness, not a counter, so a
+    -- taken name goes on "-2", "-3" ...                        -- by Claude 12/9/2026
+    local next_k = 1
     for k = 1, group_sheets do
-      if not SheetEnsureExists(job, base_sheet_id, sheet_base, k) then
+      local name, used = SheetCreateUnique(job, sheet_base, next_k, true)
+      if name == nil then
         return nil
       end
-      sheet_names[required_sheets + k] = SheetNameForIndex(sheet_base, k)
-      SheetSetThickness(job, sheet_names[required_sheets + k], sheet_width, sheet_height, group.thickness)
+      next_k = used + 1
+      sheet_names[required_sheets + k] = name
+      SheetSetThickness(job, name, sheet_width, sheet_height, group.thickness)
     end
     for i = 1, #group_faces do
       group_faces[i].sheet_number = required_sheets + (group_faces[i].sheet_number or 1)
@@ -793,10 +809,11 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
 
   if flip_face ~= nil then
     local flip_sheet_num = required_sheets + 1
-    if not SheetEnsureExists(job, base_sheet_id, G_flipSheetName, 1) then
+    local flip_name = SheetCreateUnique(job, G_flipSheetName, 1)
+    if flip_name == nil then
       return nil
     end
-    sheet_names[flip_sheet_num] = G_flipSheetName
+    sheet_names[flip_sheet_num] = flip_name
     flip_face.sheet_number = flip_sheet_num
     faces[#faces + 1] = flip_face
     required_sheets = flip_sheet_num
