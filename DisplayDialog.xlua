@@ -1352,7 +1352,8 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddCheckBox("LabelFaces", options.label_faces)
   dialog:AddCheckBox("SingleSection", options.single_section ~= false)   -- one right-hand section open at a time -- by Claude 11/28/2026
 
-  dialog:AddDropDownList("ZoomLevel", options.ZoomLevel)
+  AddDialogDropDownList(dialog, "ZoomLevel", options.ZoomLevel,
+    {"Auto", "100%", "125%", "150%", "175%", "200%", "225%", "250%"})
   -- which dialog sections are folded away ("TITLE|TITLE", kept by the page) -- by Claude 11/28/2026 (hardi)
   dialog:AddTextField("CollapsedSections", options.collapsedSections or "")
 
@@ -1436,9 +1437,11 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddCheckBox("NoToolpath", options.no_toolpath)
   -- Dogbones: one dropdown (Normal / Moulding / Roundover Bit) for create_dogbones
   -- and fingerEdgeMethod (FingerSides.xlua)                  -- by Claude 12/1/2026
-  dialog:AddDropDownList("DogbonesSelect", DogbonesSelectValue(options))
+  AddDialogDropDownList(dialog, "DogbonesSelect", DogbonesSelectValue(options),
+    {"Normal", "Moulding", "Ball nose", "Roundover Bit"})
   dialog:AddCheckBox("UseSingleSheet", options.useSingleSheet)
-  dialog:AddDropDownList("PartLayoutSelect", PartLayoutToDialog(options.partLayout))   -- shown names -- by Claude 12/4/2026
+  AddDialogDropDownList(dialog, "PartLayoutSelect", PartLayoutToDialog(options.partLayout),
+    {"Best Fit", "Horizontal", "Vertical"})
 
   -- Roundover tool picker (only used for box joints with no dogbones, see HTML/JS visibility)
   dialog:AddLabelField("RoundoverToolNameField", "")
@@ -1477,14 +1480,16 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   if topString == "OpenChamfer" then
     topString = "Open Chamfer"
   end
-  dialog:AddDropDownList("LidTypeSelect", topString)
+  AddDialogDropDownList(dialog, "LidTypeSelect", topString,
+    {"Inset", "Fingers", "Flat", "None", "Open Chamfer", "Grooved"})
 
   local bottomString = FaceJointTypeToString(options.bottomType)
-  dialog:AddDropDownList("BottomTypeSelect", bottomString)
+  AddDialogDropDownList(dialog, "BottomTypeSelect", bottomString,
+    {"Inset", "Fingers", "Flat", "None", "Grooved"})
 
   -- Grooved (slide-in) bottom options -- by Claude 9/18/2026
   dialog:AddDoubleField("BottomGrooveOffsetField", options.bottomGrooveOffsetInput)   -- as entered, see bottomGrooveOffsetRef (#86) -- by Claude 10/15/2026
-  dialog:AddDropDownList("BottomGrooveOffsetRef", options.bottomGrooveOffsetRef)        -- "Groove" / "Bottom" -- by Claude 10/15/2026
+  AddDialogDropDownList(dialog, "BottomGrooveOffsetRef", options.bottomGrooveOffsetRef, {"Groove", "Bottom"})
   dialog:AddDoubleField("BottomGrooveDepthField", options.bottomGrooveDepth)
   dialog:AddDoubleField("BottomGrooveWidthField", options.bottomGrooveWidth)
 
@@ -1503,10 +1508,11 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddDoubleField("LidGrooveWidthField", options.lidGrooveWidth)
   dialog:AddDoubleField("LidGrooveDepthField", options.lidGrooveDepth)
   dialog:AddDoubleField("LidGrooveOffsetField", options.lidGrooveOffsetInput)
-  dialog:AddDropDownList("LidGrooveOffsetRef", options.lidGrooveOffsetRef)   -- "Groove" / "Lid"
+  AddDialogDropDownList(dialog, "LidGrooveOffsetRef", options.lidGrooveOffsetRef, {"Groove", "Lid"})
   dialog:AddCheckBox("LidFrontGrooveFlip", options.lidFrontGrooveFlip)       -- Dovetail only: Front lid groove on the flip sheet -- by Claude 10/26/2026
-  dialog:AddDropDownList("LidGripType", options.lidGripType)                 -- "None" / "Finger Hole" / "Grab Handle" / "Indented Handle" -- by Claude 10/26/2026, 10/27/2026
-  dialog:AddDropDownList("LidHoleShape", options.lidHoleShape)               -- "Round" / "Rectangle"
+  AddDialogDropDownList(dialog, "LidGripType", options.lidGripType,
+    {"None", "Finger Hole", "Grab Handle", "Indented Handle"})
+  AddDialogDropDownList(dialog, "LidHoleShape", options.lidHoleShape, {"Round", "Rectangle"})
   dialog:AddDoubleField("LidHoleSizeField", options.lidHoleSize)
   dialog:AddDoubleField("LidHoleLengthField", options.lidHoleLength)
   dialog:AddCheckBox("LidHoleThrough", options.lidHoleThrough)
@@ -1515,7 +1521,7 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddDoubleField("LidHoleRadiusField", options.lidHoleRadius)
   dialog:AddDoubleField("LidGripOverhangField", options.lidGripOverhang)
   dialog:AddDoubleField("LidGripWidthField", options.lidGripWidth)
-  dialog:AddDropDownList("LidGripShape", options.lidGripShape)               -- "Square" / "Rounded" / "Arc"
+  AddDialogDropDownList(dialog, "LidGripShape", options.lidGripShape, {"Square", "Rounded", "Arc"})
   dialog:AddDoubleField("LidGripRadiusField", options.lidGripRadius)
 
   -- "Side Overhang" (Side 1/Side 2 only, Lid Type None only).

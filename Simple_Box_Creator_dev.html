@@ -312,7 +312,7 @@
                picked under Tools.                               -- by Claude 12/4/2026 -->
           <div class="field-row" id="showHideDogbones" title="Normal: dogbones in the inside corners of the finger joints. Moulding: no dogbones, the finger edges are rounded over by moulding toolpaths along each finger side, loaded from the gadget's Templates folder. Ball nose: the same moulding, cut with a ball nose bit picked under Tools. Roundover Bit: no dogbones, the finger edges are rounded over by a roundover bit, picked under Tools.">
             <label for="DogbonesSelect">Dogbones</label>
-            <select id="DogbonesSelect" onchange="updateRoundoverToolVisibility()">
+            <select id="DogbonesSelect">
               <option value="Normal">Normal</option>
               <option value="Moulding">Moulding</option>
               <option value="Ball nose">Ball nose</option>
@@ -421,7 +421,7 @@
              Hidden since the grid (11/28/2026): set from Rows / Columns.
                                                         -- by Claude 11/27/2026 (hardi) -->
         <div class="field-row" id="DividerDirectionRow" style="display: none;"><label for="DividerDirectionSelect" class="divider-label" title="Across: parallel to Front and Back (spaced from Front). Along: parallel to Left and Right (spaced from Left), jointed into Front and Back. Both: a grid - where they cross, each divider is notched halfway (across from the top, along from the bottom) so they slot together.">Direction</label><!--
-        --><select id="DividerDirectionSelect" onchange="onDividerDirectionChanged()" style="width: 100px; padding: 0; font-family: Tahoma, Arial, sans-serif; font-size: 15px;" title="Across: parallel to Front and Back (spaced from Front). Along: parallel to Left and Right (spaced from Left), jointed into Front and Back. Both: a grid - where they cross, each divider is notched halfway (across from the top, along from the bottom) so they slot together."><option value="Across">Across</option><option value="Along">Along</option><option value="Both">Both</option></select></div>
+        --><select id="DividerDirectionSelect" style="width: 100px; padding: 0; font-family: Tahoma, Arial, sans-serif; font-size: 15px;" title="Across: parallel to Front and Back (spaced from Front). Along: parallel to Left and Right (spaced from Left), jointed into Front and Back. Both: a grid - where they cross, each divider is notched halfway (across from the top, along from the bottom) so they slot together."><option value="Across">Across</option><option value="Along">Along</option><option value="Both">Both</option></select></div>
         <!-- Joint (Fingers / Grooved) + Space Evenly, then Count, Top inset and
              Thickness: a two-cell table (IE7-safe), each cell one field-row with
              everything inline and vertical-align: middle so it all sits on one line.
@@ -436,7 +436,7 @@
                  pixels right of the Space boxes below, whose labels butt straight
                  up against them.                         -- by Claude 11/26/2026 -->
             <td class="divider-head-left"><div class="field-row"><label for="DividerJointSelect" class="divider-label" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Blind fingers: the same fingers, but shorter (Finger length less the allowance) and in sockets pocketed from the inside that don&#39;t go through - nothing shows outside. Always dogboned. Box joints only (hidden for dovetails). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">Dividers</label><!--
-            --><select id="DividerJointSelect" onchange="onDividerJointChanged()" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Blind fingers: the same fingers, but shorter (Finger length less the allowance) and in sockets pocketed from the inside that don&#39;t go through - nothing shows outside. Always dogboned. Box joints only (hidden for dovetails). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">
+            --><select id="DividerJointSelect" title="Fingers: through fingers into Left / Right (and the bottom / lid where those are Fingers, Flat or Inset). Blind fingers: the same fingers, but shorter (Finger length less the allowance) and in sockets pocketed from the inside that don&#39;t go through - nothing shows outside. Always dogboned. Box joints only (hidden for dovetails). Grooved: the dividers sit in grooves milled into the inside faces instead - divider thickness + allowance wide, half the wall thickness deep - with a tongue on each edge to fit them. Loose insert: nothing is cut into the box - the dividers are only half lapped to each other and made shorter than the inside by the Clearance at each end (and lower by the Top inset), so the whole grid lifts out and can be swapped for another layout later. Needs 2 or more rows and 2 or more columns.">
               <option value="Fingers">Fingers</option>
               <option value="Blind fingers">Blind fingers</option><!-- by Claude 12/04/2026 -->
               <option value="Grooved">Grooved</option>
@@ -446,7 +446,7 @@
             Spacing mode the minimum gap (its own box - the count box holds whole numbers
             only); then Space Evenly (Count mode only). The option texts are read back
             by Lua.                                          -- by Claude 11/27/2026
-            --><select id="DividerModeSelect" class="divider-mode-select" onchange="onDividerModeChanged()" title="Count: say how many dividers, then set each Space (or Space Evenly). Spacing: give the smallest gap you want - as many dividers as fit are made, all gaps equal and none smaller than that."><option value="Count">Count</option><option value="Spacing">Spacing</option></select><!--
+            --><select id="DividerModeSelect" class="divider-mode-select" title="Count: say how many dividers, then set each Space (or Space Evenly). Spacing: give the smallest gap you want - as many dividers as fit are made, all gaps equal and none smaller than that."><option value="Count">Count</option><option value="Spacing">Spacing</option></select><!--
             --><input type="text" id="DividerCountField" class="divider-small-field" maxlength="2" title="How many dividers to make, 1 to 50. Changing this spaces them evenly - adjust the spaces afterwards if you want them uneven." onchange="onDividerCountChanged()"/><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerMinGapField" style="display: none;" placeholder="Gap" title="The smallest gap allowed between dividers (and the walls). As many dividers as fit are made, all gaps equal and at least this big - up to 50." onchange="onDividerFieldChanged()"/><!--
             --><input type="button" id="DividerSpaceEvenly" class="divider-even-button" value="Space Evenly" title="Set every unlocked space to the same size; locked sizes stay as they are" onclick="dividerSpaceEvenlyButton(0)" />
@@ -531,7 +531,7 @@
         <div id="DividerAlongBlock" style="display: none; margin-top: 8px;">
           <div style="font-size: 13px; opacity: 0.8; margin-bottom: 4px;">Along (parallel to Left and Right): each Space is the clear gap from Left's inside face, or from the divider before it.</div>
           <div class="field-row"><label for="DividerAlongModeSelect" class="divider-label" title="Dividers parallel to Left and Right.">Along</label><!--
-          --><select id="DividerAlongModeSelect" class="divider-mode-select" style="margin-left: 0;" onchange="onDividerAlongModeChanged()" title="Count: say how many along dividers, then set each Space (or Space Evenly). Spacing: give the smallest gap you want - as many as fit are made, all gaps equal."><option value="Count">Count</option><option value="Spacing">Spacing</option></select><!--
+          --><select id="DividerAlongModeSelect" class="divider-mode-select" style="margin-left: 0;" title="Count: say how many along dividers, then set each Space (or Space Evenly). Spacing: give the smallest gap you want - as many as fit are made, all gaps equal."><option value="Count">Count</option><option value="Spacing">Spacing</option></select><!--
           --><input type="text" id="DividerAlongCountField" class="divider-small-field" maxlength="2" title="How many along dividers to make, 1 to 50. Changing this spaces them evenly." onchange="onDividerAlongCountChanged()"/><!--
           --><input type="number" class="calcfield divider-small-field" step="any" id="DividerAlongMinGapField" style="display: none;" placeholder="Gap" title="The smallest gap allowed between along dividers (and the walls). As many as fit are made, all gaps equal - up to 50." onchange="onDividerFieldChanged()"/><!--
           --><input type="button" id="DividerAlongSpaceEvenly" class="divider-even-button" value="Space Evenly" title="Set every unlocked column to the same size; locked sizes stay as they are" onclick="dividerSpaceEvenlyButton(1)" />
@@ -563,7 +563,7 @@
            (LidTypeOptions) as one; folded, the title shows the type -- by Claude 11/28/2026 -->
       <div class="type-panel-header" id="LidTypeHeader">Lid Type<span id="LidTypeHeaderInfo" class="section-header-info"></span></div>
       <div class="type-dropdown-content" id="LidTypeBody">
-        <select id="LidTypeSelect" onchange="onLidTypeChanged(this)" title="&#10;Grooved: a sliding lid - a groove is cut into Left, Right and Front near the top edge and the Back is shortened to the underside of the lid, so the lid slides in from the back. A grip tab can stick out past the Back.">
+        <select id="LidTypeSelect" title="&#10;Grooved: a sliding lid - a groove is cut into Left, Right and Front near the top edge and the Back is shortened to the underside of the lid, so the lid slides in from the back. A grip tab can stick out past the Back.">
           <option value="Inset">Inset</option>
           <option value="Fingers">Fingers</option>
           <option value="Flat">Flat</option>
@@ -687,7 +687,7 @@
               </div>
               <div class="field-row" style="margin-bottom: 0;" title="What the lid groove offset is measured to, from the top edge of the walls. Groove: down to the top of the groove. Lid: down to the top face of the lid - the groove position is then worked out from the lid thickness.">
                 <label for="LidGrooveOffsetRef">Offset to</label>
-                <select id="LidGrooveOffsetRef" onchange="onLidGrooveOffsetRefChanged(); onGeometryFieldChanged();">
+                <select id="LidGrooveOffsetRef">
                   <option value="Groove">Groove</option>
                   <option value="Lid">Lid</option>
                 </select>
@@ -707,7 +707,7 @@
               <!-- None / Finger Hole / Grab Handle - option texts are read back by Lua, never translate them -- by Claude 10/26/2026 -->
               <div class="field-row" title="How the lid is pulled out. None: no grip, the lid ends flush with the Back. Finger Hole: a finger hole (or recess) near the lid's back end, centred. Grab Handle: a grip tab that overhangs the Back. Indented Handle: a grip tab with a finger hole, which may also sit in the overhang.">
                 <label for="LidGripType" style="width: 50px;">Grip</label>
-                <select id="LidGripType" style="width: 150px;" onchange="onLidGripTypeChanged(); onGeometryFieldChanged();">
+                <select id="LidGripType" style="width: 150px;">
                   <option value="None">None</option>
                   <option value="Finger Hole">Finger Hole</option>
                   <option value="Grab Handle">Grab Handle</option>
@@ -758,7 +758,7 @@
               <div id="showHideLidHandleShape">
               <div class="field-row" title="Shape of the grip tab. Square: plain rectangle. Rounded: rectangle with rounded outer corners. Arc: one circular arc from root to root through the tip (a half circle on straight flanks if the overhang is more than half the grip width).">
                 <label for="LidGripShape">Shape</label>
-                <select id="LidGripShape" onchange="onLidGripTypeChanged(); onGeometryFieldChanged();">
+                <select id="LidGripShape">
                   <option value="Square">Square</option>
                   <option value="Rounded">Rounded</option>
                   <option value="Arc">Arc</option>
@@ -772,7 +772,7 @@
               <div id="showHideLidHoleShape" style="display: none;">
               <div class="field-row" title="Shape of the finger hole. Round: a circle (Hole size = diameter). Rectangle: Hole width x Hole length, with rounded corners (Corner radius, 0 = as sharp as the tool allows).">
                 <label for="LidHoleShape" style="width: 50px;" id="LidHoleShapeLabel">Shape</label>
-                <select id="LidHoleShape" style="width: 150px;" onchange="onLidGripTypeChanged(); onGeometryFieldChanged();">
+                <select id="LidHoleShape" style="width: 150px;">
                   <option value="Round">Round</option>
                   <option value="Rectangle">Rectangle</option>
                 </select>
@@ -798,7 +798,7 @@
       <!-- folds with the Grooved Bottom options (BottomTypeOptions) -- by Claude 11/28/2026 -->
       <div class="type-panel-header" id="BottomTypeHeader">Bottom Type<span id="BottomTypeHeaderInfo" class="section-header-info"></span></div>
       <div class="type-dropdown-content" id="BottomTypeBody">
-        <select id="BottomTypeSelect" onchange="onBottomTypeChanged(this)" title="&#10;Grooved: a dado groove is cut into Left, Right and Front near the bottom edge so a flat bottom panel can be slid in from the open Back before it is glued on." style="font-family: Tahoma, Arial, sans-serif; font-size: 15px;">
+        <select id="BottomTypeSelect" title="&#10;Grooved: a dado groove is cut into Left, Right and Front near the bottom edge so a flat bottom panel can be slid in from the open Back before it is glued on." style="font-family: Tahoma, Arial, sans-serif; font-size: 15px;">
           <option value="Inset">Inset</option>
           <option value="Fingers">Fingers</option>
           <option value="Flat">Flat</option>
@@ -865,7 +865,7 @@
               <!-- What the groove offset is measured to (#86) -- by Claude 10/15/2026 -->
               <div class="field-row" style="margin-bottom: 0;" title="What the groove offset is measured to, from the outer bottom edge of the walls. Groove: up to the bottom (floor) of the groove. Bottom: up to the underside of the bottom panel (e.g. the clearance under a drawer) - the groove position is then worked out from the bottom thickness, groove width and rabbet correction.">
                 <label for="BottomGrooveOffsetRef">Offset to</label>
-                <select id="BottomGrooveOffsetRef" onchange="onGrooveOffsetRefChanged(); onGeometryFieldChanged();">
+                <select id="BottomGrooveOffsetRef">
                   <option value="Groove">Groove</option>
                   <option value="Bottom">Bottom</option>
                 </select>
@@ -909,7 +909,7 @@
         </div>
         <div class="footer-option-item footer-option-cell" id="ZoomLevelCell">
           <label for="ZoomLevel" style="margin-right: 6px;">Zoom Level</label>
-          <select id="ZoomLevel" onchange="onZoomLevelChanged(this)">
+          <select id="ZoomLevel">
             <option value="Auto">Auto</option>
             <option value="100%">100%</option>
             <option value="125%">125%</option>
@@ -1506,7 +1506,7 @@
     var sel = document.getElementById("BottomGrooveOffsetRef");
     var img = document.getElementById("GrooveSketchImage");
     if (!sel || !img) { return; }
-    var toBottom = sel.selectedIndex >= 0 && sel.options[sel.selectedIndex].value === "Bottom";
+    var toBottom = sel.selectedIndex >= 0 && sel.options[sel.selectedIndex].text === "Bottom";
     img.src = toBottom ? "Images/GroovedOverhangSketch_174_bottom.png" : "Images/GroovedOverhangSketch_174.png";
   }
 
@@ -1538,7 +1538,7 @@
     var sel = document.getElementById("LidGrooveOffsetRef");
     var img = document.getElementById("LidGrooveSketchImage");
     if (!sel || !img) { return; }
-    var toLid = sel.selectedIndex >= 0 && sel.options[sel.selectedIndex].value === "Lid";
+    var toLid = sel.selectedIndex >= 0 && sel.options[sel.selectedIndex].text === "Lid";
     img.src = toLid ? "Images/LidGroovedSketch_174_lid.png" : "Images/LidGroovedSketch_174.png";
   }
 
@@ -1547,7 +1547,7 @@
     var sel = document.getElementById("LidGripShape");
     var img = document.getElementById("LidGripSketchImage");
     var radiusRow = document.getElementById("showHideLidGripRadius");
-    var shape = (sel && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].value : "Rounded";
+    var shape = (sel && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].text : "Rounded";
     if (shape !== "Square" && shape !== "Arc") { shape = "Rounded"; }
     if (img) { img.src = "Images/LidGripSketch_" + shape + ".png"; }
     if (radiusRow) { radiusRow.style.display = (shape === "Rounded") ? "block" : "none"; }
@@ -1558,7 +1558,7 @@
   // so the columns stay where they are.                 -- by Claude 10/26/2026
   function selectedValue(id, fallback) {
     var sel = document.getElementById(id);
-    return (sel && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].value : fallback;
+    return (sel && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex].text : fallback;
   }
   function onLidGripTypeChanged() {
     var type = selectedValue("LidGripType", "Grab Handle");
@@ -2370,7 +2370,7 @@
     var el = document.getElementById(id), i;
     if (!el) { return; }
     for (i = 0; i < el.options.length; i++) {
-      if (el.options[i].value === value) {
+      if (el.options[i].text === value) {
         if (el.selectedIndex !== i) { el.selectedIndex = i; }
         return;
       }
@@ -5836,22 +5836,27 @@
   // their outside face, where the sockets would show. IE7 can't hide an <option>,
   // so it is taken out of the dropdown and put back (after Fingers); if it was the
   // one picked, Fingers is picked instead.                 -- by Claude 12/04/2026
+  var g_blindDividerOption = null;
   function updateDividerJointOptions(isBoxJoint) {
     var sel = document.getElementById("DividerJointSelect");
     if (!sel) { return; }
     var i, at = -1;
     for (i = 0; i < sel.options.length; i++) {
-      if (sel.options[i].value === "Blind fingers") { at = i; }
+      if (sel.options[i].text === "Blind fingers") { at = i; }
     }
     if (!isBoxJoint && at >= 0) {
       var wasPicked = sel.selectedIndex === at;
+      g_blindDividerOption = sel.options[at];
       sel.remove(at);
       if (wasPicked) { sel.selectedIndex = 0; onDividerJointChanged(); }
     } else if (isBoxJoint && at < 0) {
       var picked = sel.selectedIndex;
-      var opt = document.createElement("option");
-      opt.text = "Blind fingers";
-      opt.value = "Blind fingers";
+      var opt = g_blindDividerOption;
+      if (!opt) {
+        opt = document.createElement("option");
+        opt.text = "Blind fingers";
+        opt.value = "Blind fingers";
+      }
       sel.add(opt, 1);   // an index: IE7 takes no element here
       sel.selectedIndex = picked >= 1 ? picked + 1 : picked;   // keep what was picked
     }
@@ -5865,7 +5870,7 @@
     var dogSel = document.getElementById("DogbonesSelect");
     var roundoverRow = document.getElementById("showHideRoundoverTool");
     var isBoxJoint = boxRadio && boxRadio.checked;
-    var dogVal = (dogSel && dogSel.selectedIndex >= 0) ? dogSel.options[dogSel.selectedIndex].value : "";
+    var dogVal = (dogSel && dogSel.selectedIndex >= 0) ? dogSel.options[dogSel.selectedIndex].text : "";
     var roundoverBit = dogVal === "Roundover Bit";
     if (roundoverRow) {
       roundoverRow.style.display = (isBoxJoint && roundoverBit) ? "block" : "none";
@@ -5879,8 +5884,14 @@
     updateFoldedSectionFlags();   // Tools red / header text follow the roundover row -- by Claude 12/1/2026
   }
 
+  function zoomLevelValue(select) {
+    // A saved value not present in the dropdown can leave no option selected.
+    if (select.selectedIndex < 0) { select.selectedIndex = 0; }
+    return select.options[select.selectedIndex].text;
+  }
+
   function onZoomLevelChanged(select) {
-    var val = select.options[select.selectedIndex].value;
+    var val = zoomLevelValue(select);
     document.body.style.zoom = (val === "Auto") ? dpiToZoom() : val;
     // The isometric view has to be redrawn for the new zoom: VCarve's IE7 doesn't
     // zoom what was drawn into it (see isoZoomFix), so the old drawing stays at
@@ -5946,6 +5957,34 @@
     // scheduleUiRefresh, and isoStart no longer polls either)
   }
 
+  // Vectric installs its own onchange handlers on registered dropdowns.
+  function bindSelectChange(id, handler) {
+    var select = document.getElementById(id);
+    if (!select) { return; }
+    var callback = function () { handler(select); };
+    if (select.attachEvent) {
+      select.attachEvent("onchange", callback);
+    } else if (select.addEventListener) {
+      select.addEventListener("change", callback, false);
+    }
+  }
+
+  function bindSelectChanges() {
+    bindSelectChange("ZoomLevel", onZoomLevelChanged);
+    bindSelectChange("DogbonesSelect", updateRoundoverToolVisibility);
+    bindSelectChange("DividerDirectionSelect", onDividerDirectionChanged);
+    bindSelectChange("DividerJointSelect", onDividerJointChanged);
+    bindSelectChange("DividerModeSelect", onDividerModeChanged);
+    bindSelectChange("DividerAlongModeSelect", onDividerAlongModeChanged);
+    bindSelectChange("LidTypeSelect", onLidTypeChanged);
+    bindSelectChange("BottomTypeSelect", onBottomTypeChanged);
+    bindSelectChange("LidGrooveOffsetRef", function () { onLidGrooveOffsetRefChanged(); onGeometryFieldChanged(); });
+    bindSelectChange("BottomGrooveOffsetRef", function () { onGrooveOffsetRefChanged(); onGeometryFieldChanged(); });
+    bindSelectChange("LidGripType", function () { onLidGripTypeChanged(); onGeometryFieldChanged(); });
+    bindSelectChange("LidGripShape", function () { onLidGripTypeChanged(); onGeometryFieldChanged(); });
+    bindSelectChange("LidHoleShape", function () { onLidGripTypeChanged(); onGeometryFieldChanged(); });
+  }
+
   // On load: apply DPI zoom, then restore saved state from Lua registry.
   // Two phases so the dialog shows at its final size straight away:  -- by Claude 11/26/2026
   //  1. Zoom Level first, then dark mode and which panels are open - all quick,
@@ -5957,8 +5996,9 @@
   //     itself, so this can't run in parallel; deferring it is what keeps it from
   //     holding the window back.
   setTimeout(function() {
+    bindSelectChanges();
     var zoomSelect = document.getElementById("ZoomLevel");
-    var zoomVal = zoomSelect ? zoomSelect.options[zoomSelect.selectedIndex].value : "Auto";
+    var zoomVal = zoomSelect ? zoomLevelValue(zoomSelect) : "Auto";
     document.body.style.zoom = (zoomVal === "Auto") ? dpiToZoom() : zoomVal;
 
     // Dark mode: Lua registry restores the checkbox state. If it has never been

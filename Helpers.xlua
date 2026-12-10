@@ -7,6 +7,13 @@
 
 function IsNonNeg(x) return type(x)=="number" and x>=0 end
 
+function AddDialogDropDownList(dialog, id, selected, values)
+  dialog:AddDropDownList(id, selected)
+  for _, value in ipairs(values) do
+    dialog:AddDropDownListValue(id, value)
+  end
+end
+
 ---Truncates a number to a specified number of decimal places.
 ---@param num number number to truncate
 ---@param decimals number number of decimal places to truncate to

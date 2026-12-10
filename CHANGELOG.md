@@ -2,6 +2,11 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-09
+
+- **Zoom Level startup error**
+  VCarve 13 showed empty dropdowns because the dialog registered them without adding their choices through `AddDropDownListValue`. All dropdowns now register their choices in the same order as the HTML, using the Vectric API. Their change handlers are attached separately from Vectric's, and the page reads option text rather than Vectric's numeric option values. The blind-finger option keeps its original value when removed and restored. A Zoom Level dropdown with no selected option selects Auto before it is read. Needs verification in VCarve.
+
 ### 2026-12-08 (moulding finger edges)
 
 Branch `users/gremlin/Moulding`.
