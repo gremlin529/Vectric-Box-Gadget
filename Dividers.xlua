@@ -328,7 +328,8 @@ function AddDividerDialogFields(dialog, options)
   dialog:AddTextField("InvalidDividerThickness", "")
   -- the dropdown says Fingers / Grooved; options.dividerJoint (and what is saved)
   -- stays "Finger" / "Groove", so earlier settings still load -- by Claude 11/26/2026
-  dialog:AddDropDownList("DividerJointSelect", DividerJointText(options.dividerJoint))
+  AddDialogDropDownList(dialog, "DividerJointSelect", DividerJointText(options.dividerJoint),
+    {"Fingers", "Blind fingers", "Grooved", "Loose insert"})
   dialog:AddDoubleField("DividerClearanceField", DividerLooseClearance(options))   -- Loose insert -- by Claude 12/04/2026 (hardi)
   dialog:AddTextField("InvalidDividerClearance", "")
   dialog:AddDoubleField("DividerFingerLengthField", DividerBlindFingerLength(options))   -- Blind fingers -- by Claude 12/04/2026
@@ -336,13 +337,16 @@ function AddDividerDialogFields(dialog, options)
   dialog:AddTextField("InvalidDividerGridRows", "")   -- Loose insert needs 2 or more of both -- by Claude 12/04/2026
   dialog:AddTextField("InvalidDividerGridCols", "")
   -- Count / Spacing (option texts read back as-is) and Spacing mode's minimum gap -- by Claude 11/27/2026
-  dialog:AddDropDownList("DividerModeSelect", options.dividerMode == "Spacing" and "Spacing" or "Count")
+  AddDialogDropDownList(dialog, "DividerModeSelect", options.dividerMode == "Spacing" and "Spacing" or "Count",
+    {"Count", "Spacing"})
   dialog:AddDoubleField("DividerMinGapField", options.dividerMinGap or 0)
   dialog:AddTextField("InvalidDividerMinGap", "")
   -- Direction and the along dividers' own count / mode / gap / spaces, the same
   -- way as the across ones above                          -- by Claude 11/27/2026 (hardi)
-  dialog:AddDropDownList("DividerDirectionSelect", options.dividerDirection or "Across")
-  dialog:AddDropDownList("DividerAlongModeSelect", options.dividerAlongMode == "Spacing" and "Spacing" or "Count")
+  AddDialogDropDownList(dialog, "DividerDirectionSelect", options.dividerDirection or "Across",
+    {"Across", "Along", "Both"})
+  AddDialogDropDownList(dialog, "DividerAlongModeSelect", options.dividerAlongMode == "Spacing" and "Spacing" or "Count",
+    {"Count", "Spacing"})
   AddCountField(dialog, "DividerAlongCountField", ClampDividerCount(options.dividerAlongCount))
   dialog:AddDoubleField("DividerAlongMinGapField", options.dividerAlongMinGap or 0)
   dialog:AddTextField("DividerAlongSpacesList", DividerSpacesText(function(k) return options["dividerAlongSpace" .. k] end))
