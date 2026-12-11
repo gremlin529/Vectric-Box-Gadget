@@ -3474,6 +3474,17 @@
     refreshFieldFlag(fieldId);
   }
 
+  // Warnings (orange, allowed but questionable) worked out on the page rather than
+  // by Lua - fieldId -> message. Shown like Lua's warnings; an error wins, and they
+  // win over a notice.                                        -- by Claude 12/11/2026
+  var g_pageWarningMessages = {};
+
+  function setFieldPageWarning(fieldId, message) {
+    if ((g_pageWarningMessages[fieldId] || "") === message) { return; }
+    g_pageWarningMessages[fieldId] = message;
+    refreshFieldFlag(fieldId);
+  }
+
   // Grooved lid / bottom: yellow where a value means extra work -
   //  * Groove width less than the panel's thickness: a rabbet is milled along the
   //    panel's edges to fit the groove (the same rule as CreateFaces.xlua);
@@ -3502,8 +3513,17 @@
         wMsg = "Groove width (" + nf(w) + ") is less than the " + word + " thickness (" + nf(t) +
                "): a rabbet " + nf(rabbet) + " deep is milled along the " + word + "'s edges so it fits the groove.";
       }
+      // Groove wider than the panel (orange): the panel sits loose in it by the
+      // difference - most likely a mistake.                  -- by Claude 12/11/2026
+      var gMsg = "";
+      if (isFinite(t) && isFinite(w) && t > 0 && w - t > 0.0001) {
+        gMsg = "Warning: the groove width (" + nf(w) + ") is more than the " + word + " thickness (" + nf(t) +
+               "): the " + word + " will be " + nf(w - t) + " loose in the groove. Set the groove width to the " +
+               word + " thickness for a snug fit.";
+      }
       setFieldNotice(P + "ThicknessField", tMsg);
       setFieldNotice(P + "GrooveWidthField", wMsg);
+      setFieldPageWarning(P + "GrooveWidthField", gMsg);
     }
   }
 
@@ -3548,7 +3568,7 @@
     }
 
     var error = messageForField(g_invalidFieldMap, fieldId);
-    var warning = error ? "" : messageForField(g_warningFieldMap, fieldId);
+    var warning = error ? "" : (messageForField(g_warningFieldMap, fieldId) || g_pageWarningMessages[fieldId] || "");
     var notice = (error || warning) ? "" : (g_noticeMessages[fieldId] || "");   // yellow -- by Claude 11/29/2026
     var className = field.className.replace(" invalid", "").replace("invalid", "")
                                    .replace(" warning", "").replace("warning", "")
@@ -4942,6 +4962,7 @@
           }
         }
 
+        var grooveDep = -1e18;   // where the lid groove sorts, so the lid can go after it
         if (slide && fc.right) {
           // The lid groove along the Left wall's inside face: from just behind Front
           // right out through the back, as wide as the groove, its lower edge at the
@@ -4952,8 +4973,8 @@
           var gwid = Math.min(lid.gw > 0 ? lid.gw : t / 2, zT - lidZ0);
           if (gwid > 0) {
             // (just after the face it is cut into, however far that is lifted)
-            F([[t,t,lidZ0],[t,d,lidZ0],[t,d,lidZ0+gwid],[t,t,lidZ0+gwid]], holeCol,
-              Math.max(depthAt(t, (t + d) / 2, (backZ + zT) / 2), pinRight + DETAIL / 2));
+            grooveDep = Math.max(depthAt(t, (t + d) / 2, (backZ + zT) / 2), pinRight + DETAIL / 2);
+            F([[t,t,lidZ0],[t,d,lidZ0],[t,d,lidZ0+gwid],[t,t,lidZ0+gwid]], holeCol, grooveDep);
           }
         }
         if (slide && fc.lid) {
@@ -4967,7 +4988,7 @@
           // ...and never before Right's inside face: with corner tails at the front
           // that face is lifted to just past them (pinRight), further forward than
           // the lid would otherwise sort, and it painted over it. -- by Claude 11/5/2026
-          layer = Math.max(sl, pinRight + DETAIL - (raw(lx0, ly1, lidZ0)));
+          // (layer itself is set once the outline is known, below)
           // The lid's outline in plan (anti-clockwise), with the grip tab exactly as
           // CreateFaces cuts it (AddLidGripTab), then its edges as side faces - only
           // those facing the viewer - and the top on them. Curved tab corners get
@@ -4981,6 +5002,16 @@
             for (var ti = 0; ti < tab.length; ti++) { outline.push(tab[ti]); }
           }
           outline.push([lx0, ly1]);
+          // A face sorts on the average of its corners, so no lid face can sort
+          // behind the lid's farthest corner. Lifting that corner past Right's
+          // inside face and the lid groove puts every lid face after them. The
+          // farthest corner is on the grip tab when there is one: lifting from
+          // the back edge (ly1) alone left a rounded tab's many corners dragging
+          // the lid top's average back under the groove, which then showed
+          // through the lid.                                  -- by Claude 12/11/2026
+          var lidFar = 1e18;
+          for (var fi = 0; fi < outline.length; fi++) { lidFar = Math.min(lidFar, raw(outline[fi][0], outline[fi][1], lidZ0)); }
+          layer = Math.max(sl, Math.max(pinRight, grooveDep) + DETAIL - lidFar);
           // Rabbet on the lid's top face (lid thicker than the groove): a band as
           // wide as the groove depth along Left, Right (and Front when it has a
           // groove), cut down to the groove width - like CreateFaces' U band.
