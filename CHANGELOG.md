@@ -4,6 +4,11 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 ### 2026-12-11
 
+- **Moulding: Finger Clearance in the gaps at the ends of an edge** (not yet run in VCarve)
+  `FingerClearanceLines` (FingerSides.xlua) left out the gaps between a part's corner, or a strip such as the sliding lid's, and the first or last finger of an edge. Those inside corners then stopped the parts going together. Any finger base corner without a line now gets one (`EndGapLine`). It runs along the floor of that gap: the outline span that leaves the corner at right angles to the finger, away from it. It is offset and extended like the other clearance lines, on the same layer and toolpath.
+  - **Where the floor ends in another inside corner** (the outline turns back out towards the edge, e.g. the sliding lid's strip): both corners need clearing, so the line runs the whole floor.
+  - **Where the floor runs out to the part's outside corner:** only the finger's own corner, where the parts' fingers meet, needs clearing. The line is then `G_fingerClearanceEndGapLength` bit diameters long (1.0, never longer than the gap), not out to the corner. The outlines come from the new `GetAllFingerSideOutlines` (CreateFaces.xlua), passed in through `AddFingerClearance`. The span walk uses `GetHeadPosition` / `GetNext`, which VCarve 12 has too.
+
 - **Grooved dividers on a dovetail box: no grooves in Front / Back** (not yet run in VCarve)
   With dovetails, Front and Back are cut from their outside face, so the grooves for the along dividers ended up on the outside. Found in the assembly. `DividerAlongFloats` (Dividers.xlua) is true for Grooved dividers with dovetail joints, and then:
   - `DividerJoints` treats Front / Back as not jointed, so they get no grooves and the along dividers get no tongues there.

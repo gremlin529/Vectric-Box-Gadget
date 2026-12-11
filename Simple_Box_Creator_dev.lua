@@ -84,6 +84,13 @@ G_fingerClearanceDepth = 0.5
 -- (the bit's radius past each end); less pulls the line's ends in, more pushes
 -- them out; 0 = the bit stops flush with the finger sides.     -- by Claude 12/8/2026
 G_fingerClearanceIntoFingers = 0.25
+-- Finger Clearance in the gap at the end of an edge that runs out to the part's
+-- outside corner: only the finger's own inside corner needs clearing, so the
+-- line is this long from the finger side, times the cutting bit diameter (never
+-- longer than the gap). A gap that ends in another inside corner (e.g. the
+-- sliding lid's strip) gets a line its whole length (FingerSides.xlua,
+-- EndGapLine).                                                  -- by Claude 12/11/2026
+G_fingerClearanceEndGapLength = 1.0
 -- Moulding finger edges (trial): true = the toolpaths the templates create get
 -- the cutting bit used for the rest of the box, swapped in before the
 -- recalculate; false = they keep the template's own bit (FingerSides.xlua).
@@ -1144,7 +1151,9 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
             G_fingerClearanceOffset * converted_tool_diameter,
             G_fingerClearanceDepth * converted_tool_diameter,
             (not options.no_toolpath) and jointsOnSheet[FaceJointType.Fingers],
-            (G_fingerClearanceIntoFingers - 0.5) * converted_tool_diameter)
+            (G_fingerClearanceIntoFingers - 0.5) * converted_tool_diameter,
+            GetAllFingerSideOutlines(sheet_faces),   -- the gaps at the ends of an edge too -- by Claude 12/11/2026
+            G_fingerClearanceEndGapLength * converted_tool_diameter)
         else
           AddFingerSideRoundover(job, options, fingerSideContours,
             (not options.no_toolpath) and jointsOnSheet[FaceJointType.Fingers])

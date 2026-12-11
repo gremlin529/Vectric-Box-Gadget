@@ -184,6 +184,19 @@ function GetAllFingerSides(faces)
   return fingerSideArray
 end
 
+-- The outlines of the faces GetAllFingerSides takes finger sides from, in the
+-- same order (entry i belongs to group i) - for the Finger Clearance at the
+-- ends of an edge (FingerClearanceLines).                     -- by Claude 12/11/2026
+function GetAllFingerSideOutlines(faces)
+  local outlines = {}
+  for i=1,#faces do
+    if (faces[i].fingerSides ~= nil) then
+      outlines[#outlines + 1] = faces[i].contour
+    end
+  end
+  return outlines
+end
+
 --[[  -------------- CreatePocketToolpathForFaces --------------------------------------------------
 |
 |  Shared body for every "pocket a band of contours carried on the faces"
