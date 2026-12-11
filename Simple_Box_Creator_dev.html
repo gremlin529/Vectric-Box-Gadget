@@ -160,7 +160,8 @@
   <style type="text/css">
     .divider-space .field-row input { width: 91px; }
     /* IE7 adds 10px of input padding and borders to the declared width. */
-    .machining-layout .field-row input { width: 85px; }
+    .machining-layout .field-row input,
+    .joint-widths .field-row input { width: 105px; }   /* 20px wider -- by Claude 12/11/2026 */
   </style>
   <![endif]-->
 </head>
@@ -259,9 +260,9 @@
 
       <!-- Joint widths (Dovetail Angle lives here now that the box dimensions
            moved to the header -- by Claude 11/3/2026) -->
-      <div class="geometry-column">
+      <div class="geometry-column joint-widths">
         <div class="sub-panel">
-          <div class="sub-panel-title">Joint Widths</div>
+          <div class="sub-panel-title">Joints</div>
           <div class="field-row" id="showHideDovetailAngle" style="display: none" title="Angle of the dovetail joint, between 45 and 85 degrees">
             <label for="DovetailAngleField">Dovetail Angle</label>
             <input type="number" class="calcfield" step="any" id="DovetailAngleField" placeholder="Dovetail Angle" onchange="onGeometryFieldChanged()"/>

@@ -684,7 +684,7 @@
     local ok, id, reason = pcall(function()
       local data = MouldingParameterData()
       data.StartDepth = 0.0
-      data.VaryStepover = false
+      data.VaryStepover = true   -- smoother slope (seen in VCarve) -- by Claude 12/11/2026
       data.UseSharpCorners = false
       data.DoRamping = false
       data.AutomaticBoundaryOffset = true
