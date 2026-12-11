@@ -237,6 +237,15 @@ body {
     font-size: 15px;
 }
 
+.machining-layout .field-row label {
+    width: 115px;
+}
+.machining-layout .field-row select {
+    width: 95px;
+    padding: 0;
+    font-family: Tahoma, Arial, sans-serif;
+}
+
 /* ── Invalid field state ──────────────────────────────────────────── */
 .field-row input.invalid {
     border: 2px solid #cc3333;

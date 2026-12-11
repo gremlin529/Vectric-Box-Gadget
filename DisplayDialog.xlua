@@ -1439,7 +1439,7 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   -- and fingerEdgeMethod (FingerSides.xlua)                  -- by Claude 12/1/2026
   AddDialogDropDownList(dialog, "DogbonesSelect", DogbonesSelectValue(options),
     {"Normal", "Moulding", "Ball nose", "Roundover Bit"})
-  dialog:AddCheckBox("UseSingleSheet", options.useSingleSheet)
+  AddDialogDropDownList(dialog, "SheetHandling", options.sheetHandling, {"Single", "As needed", "Individual"})
   AddDialogDropDownList(dialog, "PartLayoutSelect", PartLayoutToDialog(options.partLayout),
     {"Best Fit", "Horizontal", "Vertical"})
 
@@ -1766,7 +1766,8 @@ function ReadOptionsFromDialog(dialog, options, sideDoveTail, bottomDoveTail, li
 
   options.no_toolpath  = dialog:GetCheckBox("NoToolpath")
   ApplyDogbonesSelectValue(options, dialog:GetDropDownListValue("DogbonesSelect"))   -- create_dogbones + fingerEdgeMethod -- by Claude 12/1/2026
-  options.useSingleSheet = dialog:GetCheckBox("UseSingleSheet")
+  options.sheetHandling = dialog:GetDropDownListValue("SheetHandling")
+  options.useSingleSheet = options.sheetHandling == "Single"
   options.partLayout = PartLayoutFromDialog(dialog:GetDropDownListValue("PartLayoutSelect"))   -- by Claude 12/4/2026
   options.facesToMake.lid      = dialog:GetCheckBox("MakeLid")
   options.facesToMake.bottom   = dialog:GetCheckBox("MakeBottom")
@@ -2030,6 +2031,7 @@ function SaveDefaultsToRegistry(options, justwindowinfo)
   registry:SetBool("NoToolpath", options.no_toolpath)
   registry:SetBool("CreateDogbones", options.create_dogbones)
   registry:SetBool("SingleSheetBestEffort", options.useSingleSheet)
+  registry:SetString("SheetHandling", options.sheetHandling)
   registry:SetString("PartLayout", options.partLayout)
   registry:SetString("FingerEdgeMethod", options.fingerEdgeMethod)   -- by Claude 12/1/2026
 
@@ -2161,6 +2163,11 @@ function LoadDefaultsFromRegistry(options, sideDoveTail, bottomDoveTail, lidDove
   options.no_toolpath = registry:GetBool("NoToolpath", options.no_toolpath)
   options.create_dogbones = registry:GetBool("CreateDogbones", options.create_dogbones)
   options.useSingleSheet = registry:GetBool("SingleSheetBestEffort", options.useSingleSheet)
+  options.sheetHandling = registry:GetString("SheetHandling", options.useSingleSheet and "Single" or "As needed")
+  if SheetHandlingCodes[options.sheetHandling] == nil then
+    options.sheetHandling = options.useSingleSheet and "Single" or "As needed"
+  end
+  options.useSingleSheet = options.sheetHandling == "Single"
   options.partLayout = registry:GetString("PartLayout", options.partLayout)
   options.fingerEdgeMethod = registry:GetString("FingerEdgeMethod", options.fingerEdgeMethod)   -- by Claude 12/1/2026
   if FingerEdgeMethodCodes[options.fingerEdgeMethod] == nil then options.fingerEdgeMethod = G_fingerEdgeRoundover end
@@ -2237,6 +2244,7 @@ function OnLuaButton_ExportSettings(dialog)
     lidHoleShape = { Round = 1, Rectangle = 2 },
     lidGripShape = { Square = 1, Rounded = 2, Arc = 3 },
     partLayout = { Auto = 1, Normal = 2, Rotated = 3 },
+    sheetHandling = SheetHandlingCodes,
     fingerEdgeMethod = FingerEdgeMethodCodes,   -- FingerSides.xlua -- by Claude 12/1/2026
     ZoomLevel = { Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
       ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 },
@@ -2378,7 +2386,7 @@ function OnLuaButton_ImportSettings(dialog)
     useAllJointWidths = "AllJointWidths", bottomFrontGrooveFlip = "BottomFrontGrooveFlip",
     lidFrontGrooveFlip = "LidFrontGrooveFlip", lidHoleThrough = "LidHoleThrough",
     label_faces = "LabelFaces", no_toolpath = "NoToolpath",   -- create_dogbones: DogbonesSelect below -- by Claude 12/1/2026
-    useSingleSheet = "UseSingleSheet", create_tabs_for_missing_faces = "CreateTabsForMissingFaces",
+    create_tabs_for_missing_faces = "CreateTabsForMissingFaces",
     face_lid = "MakeLid", face_bottom = "MakeBottom", face_side1 = "MakeSide1",
     face_side2 = "MakeSide2", face_end1 = "MakeEnd1", face_end2 = "MakeEnd2"
   }
@@ -2399,6 +2407,11 @@ function OnLuaButton_ImportSettings(dialog)
     local inverse = {}
     for value, code in pairs(mapping) do inverse[code] = value end
     return inverse
+  end
+  if values.sheetHandling ~= nil then
+    update_enum("sheetHandling", "SheetHandling", invert(SheetHandlingCodes))
+  elseif values.useSingleSheet ~= nil then
+    dialog:UpdateDropDownListValue("SheetHandling", values.useSingleSheet ~= 0 and "Single" or "As needed")
   end
   local lid_type_codes = {
     [1] = FaceJointType.Inset, [2] = FaceJointType.Fingers, [3] = FaceJointType.None,
