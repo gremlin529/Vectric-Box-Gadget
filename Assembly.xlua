@@ -1,0 +1,415 @@
+-- VECTRIC LUA SCRIPT
+
+--[[  -------------- Assembly --------------------------------------------------
+|
+|  Sheet handling "Assembled" (VCarve 13 and later): every part is laid out on a
+|  sheet of its own, as with Individual. Once all the toolpaths are made, each
+|  sheet is simulated (SimulationManager:AddSheetToAssembly, which also removes
+|  the waste) and the part it gives is placed in the Assembly View where it sits
+|  in the finished box. The pieces are grouped as one "Simple Box".
+|
+|  A sheet becomes one assembly part, which is why each part needs its own sheet.
+|
+|  Placing a part: its sheet frame (face.frame_o / frame_x, carried through the
+|  layout by TransformFace) says where its drawing ended up on the sheet; the
+|  part's mesh is matched to the drawing by the centres of their outlines, and
+|  its top (the face the toolpaths cut from) is the top of the mesh. Each face's
+|  drawing is turned into box coordinates by FacePlacement below, using the
+|  drawing conventions the rest of the gadget uses (see AddDividerSlotsToFaces
+|  in Dividers.xlua):
+|
+|    Bottom: x = X (Left at 0), y = Y (Front at 0), cut face up (inside).
+|    Lid:    x = X, Front at y = depth, cut face down (inside). A Grooved lid
+|            is drawn like the bottom, top face up.
+|    Fingers bottom / lid on a dovetail box: turned over about the Left-Right
+|            axis so they fit the angled tails of the walls - cut face OUT,
+|            Front and Back swapped (PanelCutFromOutside).
+|    Left:   x from Front, y = z, cut face inside.
+|    Right:  x from Back,  y = z, cut face inside.
+|    Front / Back: y = z. Cut face inside, so Front's x runs from Right and
+|            Back's from Left; with dovetails they are cut from their outside
+|            face, and then Front's x runs from Left and Back's from Right.
+|    Dividers: across - x = X, y = z, at Y = DividerPositions; along -
+|            x = Y, y = z, at X = DividerPositions.
+|
+|  DOVETAIL BOXES - FRONT AND BACK ARE FLIPPED. With dovetail joints, Front
+|  and Back are cut from their outside face, so they go into the assembly
+|  turned round: the face the toolpaths cut is on the OUTSIDE of the box. Any
+|  pocket cut into them from the top therefore ends up on the outside.
+|  Front and Back on a dovetail box must not carry inward-facing details:
+|    - grooves: for a sliding bottom / lid (skipped, or cut on the
+|      "Front Groove (flipped)" sheet - see MakeEndFace), or for dividers
+|      (Grooved dividers get none in Front / Back; the along dividers stop
+|      the Clearance short instead - DividerAlongFloats in Dividers.xlua);
+|    - blind connectors: sockets that don't go through, such as Blind
+|      fingers (not allowed with dovetails - ValidateDividers);
+|    - any other pocket, rabbet or recess meant to face the inside.
+|  Through cuts (profiles, through slots) are fine either way. Left and Right
+|  are cut from the inside face, so they can carry such details. Anything new
+|  added to Front / Back has to follow this rule, or the assembly will show it
+|  on the outside.  -- by Claude 12/11/2026
+|
+|  The same goes for a Fingers bottom or lid on a dovetail box: it is turned
+|  over to fit the walls' angled tails, cut face out. A Flat, Inset or Grooved
+|  bottom / lid, or any bottom / lid on a box-joint box, is cut from the inside
+|  face.  -- by Claude 12/11/2026
+|
+|  The box sits with its front left bottom corner at the origin, or to the
+|  right of anything already in the assembly. A sliding (Grooved) lid or
+|  bottom is shown slid out through the Back by G_assemblySlideOut of the
+|  depth, so the inside can be seen.
+|
+|  Assembled is offered on version 13 and later (AssemblyAvailable, by
+|  GetAppVersion). The calls themselves are checked when the assembly is
+|  built, and the whole step runs under pcall: if it fails, the box and its
+|  sheets are still made and a message says why.
+|
+|  Added by Claude 12/11/2026
+|
+]]
+
+-- A sliding (Grooved) lid or bottom is assembled this far slid out through the
+-- Back (the side it goes in from), as a fraction of the box's depth, so the
+-- inside of the box can be seen. 0 = slid all the way in. -- by Claude 12/11/2026
+G_assemblySlideOut = 2 / 3
+
+local g_assembly_available = nil
+local g_assembly_reason = ""
+
+-- True when reading the member works and gives something: reading one that
+-- doesn't exist raises an error on Vectric's objects, so it runs under pcall.
+local function ProbeMember(get)
+  local ok, value = pcall(get)
+  return ok and value ~= nil
+end
+
+-- The running application's version (such as 12.5 or 13.0), or nil.
+local function AppVersion()
+  local get_version = rawget(_G, "GetAppVersion")
+  if type(get_version) ~= "function" then
+    return nil
+  end
+  local ok, v = pcall(get_version)
+  if ok then
+    return tonumber(v)
+  end
+  return nil
+end
+
+-- True on VCarve / Aspire 13 and later, which have the Assembly View. Decided
+-- by the version alone; the calls themselves are only probed for the message
+-- in BuildBoxAssembly, which runs under pcall, so a missing one is reported
+-- there rather than hiding the option.          -- by Claude 12/11/2026
+function AssemblyAvailable()
+  if g_assembly_available ~= nil then
+    return g_assembly_available
+  end
+  local version = AppVersion()
+  g_assembly_available = (version ~= nil and version >= 13.0)
+  if not g_assembly_available then
+    g_assembly_reason = "needs version 13 or later, this is " .. tostring(version or "an older version")
+  end
+  return g_assembly_available
+end
+
+-- What is missing for the assembly on this host, or nil when everything is
+-- there. Checked when the assembly is built, so the message can say which call.
+local function MissingAssemblyCall(job)
+  if rawget(_G, "SimulationManager") == nil then
+    return "SimulationManager"
+  elseif not ProbeMember(function() return SimulationManager().AddSheetToAssembly end) then
+    return "SimulationManager:AddSheetToAssembly"
+  elseif not ProbeMember(function() return job.AssemblyManager end) then
+    return "VectricJob.AssemblyManager"
+  elseif type(rawget(_G, "PointAlignmentTransform")) ~= "function" then
+    return "PointAlignmentTransform"
+  elseif rawget(_G, "UUID_List") == nil then
+    return "UUID_List"
+  end
+  return nil
+end
+
+-- Why Assembled is not offered, or "" when it is.
+function AssemblyUnavailableReason()
+  AssemblyAvailable()
+  return g_assembly_reason
+end
+
+-- Before the layout: remember the face's drawing origin and a point one unit
+-- along its x axis. TransformFace moves them with the face.
+function MarkFaceFrame(face, options)
+  local sp = options.start_point
+  face.frame_o = Point2D(sp.x, sp.y)
+  face.frame_x = Point2D(sp.x + 1.0, sp.y)
+end
+
+-- Height in the side wall's drawing (from its origin) that is box z = 0: as
+-- SideWallBottomZ in Dividers.xlua, the wall's inside bottom corner (start +
+-- thickness) is at z = the bottom's thickness under the wall.
+local function SideWallYOffset(options)
+  local t = options.thickness
+  local bt = options.bottomType
+  local wall_bottom = t
+  if (bt == FaceJointType.None or bt == FaceJointType.Grooved) then
+    wall_bottom = 0
+  elseif (bt == FaceJointType.Inset) then
+    wall_bottom = 0.5*t
+  end
+  return t - wall_bottom
+end
+
+-- Front and Back are cut from their outside face with dovetails (see MakeEndFace).
+-- They are then placed flipped, cut face out: they can't hold inward-facing
+-- details such as grooves or blind connectors (see the header). -- by Claude 12/11/2026
+local function EndsCutFromOutside(options)
+  return options.dovetailJoint and true or false
+end
+
+-- A Fingers bottom / lid on a dovetail box takes the angled tails of the walls,
+-- so it is turned over to fit them: the face the toolpaths cut ends up on the
+-- OUTSIDE of the box, as with Front and Back. It is turned about the Left-Right
+-- axis (Left stays Left, Front and Back swap), the same turn for both, so the
+-- lid drawn with Front at y = depth ends up with Front at y = 0.
+--                                                             -- by Claude 12/11/2026
+local function PanelCutFromOutside(options, joint_type)
+  return (options.dovetailJoint and joint_type == FaceJointType.Fingers) and true or false
+end
+
+-- How a face's drawing maps into the box: returns a function of (lx, ly, d) -
+-- lx, ly from the drawing origin, d down into the part from its cut face - that
+-- gives the box x, y, z. tp is the part's thickness. nil for a face that isn't
+-- a part of the box.
+local function FacePlacement(face, options, tp)
+  local t = options.thickness
+  local W, D, H = options.width, options.depth, options.height
+  local name = tostring(face.name or "")
+  local slide = (G_assemblySlideOut or 0) * D   -- sliding lid / bottom, out through Back
+
+  if face.facetype == FaceType.Bottom then
+    local top = tp
+    if options.bottomType == FaceJointType.Grooved then
+      top = BottomPanelUndersideHeight(options) + tp
+      return function(lx, ly, d) return lx, ly + slide, top - d end
+    end
+    if PanelCutFromOutside(options, options.bottomType) then
+      -- turned over: cut face down at z = 0, Front at y = depth
+      return function(lx, ly, d) return lx, D - ly, d end
+    end
+    return function(lx, ly, d) return lx, ly, top - d end
+  end
+
+  if face.facetype == FaceType.Lid then
+    if options.lidType == FaceJointType.Grooved then
+      -- drawn top face up; its underside runs at the lid groove's lower edge
+      local top = H - (options.lidGrooveOffset or 0) + tp
+      return function(lx, ly, d) return lx, ly + slide, top - d end
+    end
+    if PanelCutFromOutside(options, options.lidType) then
+      -- turned over: cut face up at the top of the box, Front at y = 0
+      return function(lx, ly, d) return lx, ly, H - d end
+    end
+    -- drawn inside face up, Front at y = depth
+    return function(lx, ly, d) return lx, D - ly, H - tp + d end
+  end
+
+  if name == "SideFace1" or name == "SideFace2" then
+    local yoff = SideWallYOffset(options)
+    if name == "SideFace1" then
+      return function(lx, ly, d) return t - d, lx, ly - yoff end
+    end
+    return function(lx, ly, d) return W - t + d, D - lx, ly - yoff end
+  end
+
+  if name == "EndFace1" then
+    if EndsCutFromOutside(options) then
+      return function(lx, ly, d) return lx, d, ly end
+    end
+    return function(lx, ly, d) return W - lx, t - d, ly end
+  end
+
+  if name == "EndFace2" then
+    if EndsCutFromOutside(options) then
+      return function(lx, ly, d) return W - lx, D - d, ly end
+    end
+    return function(lx, ly, d) return lx, D - t + d, ly end
+  end
+
+  local across = string.match(name, "^Divider(%d+)$")
+  if across then
+    local y0 = DividerPositions(options, "across")[tonumber(across)]
+    if y0 == nil then return nil end
+    -- cut face towards Front
+    return function(lx, ly, d) return lx, y0 + d, ly end
+  end
+
+  local along = string.match(name, "^DividerL(%d+)$")
+  if along then
+    local x0 = DividerPositions(options, "along")[tonumber(along)]
+    if x0 == nil then return nil end
+    -- cut face towards Right
+    local x1 = x0 + DividerThickness(options)
+    return function(lx, ly, d) return x1 - d, lx, ly end
+  end
+
+  return nil
+end
+
+-- The part's own thickness when the mesh doesn't give one.
+local function ExpectedThickness(face, options)
+  if face.facetype == FaceType.Bottom and IsSeparateBottom(options) then
+    return options.bottomThickness
+  elseif face.facetype == FaceType.Lid and IsSeparateLid(options) then
+    return options.lidThickness
+  elseif face.facetype == FaceType.Divider then
+    return DividerThickness(options)
+  end
+  return options.thickness
+end
+
+-- Where the new box goes: at the origin, or to the right of what is already there.
+local function AssemblyStartX(am, options)
+  local max_x = nil
+  local pieces = am:GetPieces()
+  if pieces ~= nil then
+    for _, id in ipairs(pieces) do
+      local bb = am:GetPieceBoundingBox(id)
+      if bb ~= nil and bb.IsValid and (max_x == nil or bb.MaxX > max_x) then
+        max_x = bb.MaxX
+      end
+    end
+  end
+  if max_x == nil then
+    return 0
+  end
+  return max_x + 0.25 * math.max(options.width, options.depth)
+end
+
+local function AddFaceToAssembly(job, am, sim, face, options, sheet_name, start_x, problems)
+  local label = GetFriendlyFaceLabel(face)
+  local place = FacePlacement(face, options, 1)
+  if place == nil then
+    return nil   -- not a part of the box (e.g. the Front Groove (flipped) helper)
+  end
+
+  local sheet_id = SheetFindId(job, sheet_name)
+  if sheet_id == nil then
+    problems[#problems + 1] = label .. ": sheet " .. tostring(sheet_name) .. " not found"
+    return nil
+  end
+
+  local part_id, _, reason = sim:AddSheetToAssembly(sheet_id)
+  if part_id == nil or part_id.IsEmpty then
+    problems[#problems + 1] = label .. ": not simulated (" .. tostring(reason) .. ")"
+    return nil
+  end
+  if reason ~= "ok" and reason ~= "no_waste" and reason ~= "nothing_to_remove" then
+    problems[#problems + 1] = label .. ": waste may still be attached (" .. tostring(reason) .. ")"
+  end
+
+  local part = am:GetPart(part_id)
+  if part == nil then
+    problems[#problems + 1] = label .. ": part not found after simulating"
+    return nil
+  end
+
+  -- Match the mesh to the drawing: centre over centre, top = cut face.
+  local cb = face.contour.BoundingBox2D
+  local pb = part.BoundingBox
+  local tp = ExpectedThickness(face, options)
+  local dx, dy, top_z = 0, 0, 0
+  if pb ~= nil and pb.IsValid then
+    tp = pb.ZLength
+    top_z = pb.MaxZ
+    dx = 0.5*(pb.MinX + pb.MaxX) - 0.5*(cb.MinX + cb.MaxX)
+    dy = 0.5*(pb.MinY + pb.MaxY) - 0.5*(cb.MinY + cb.MaxY)
+    local tol = 0.5 * options.thickness
+    if math.abs(pb.XLength - cb.XLength) > tol or math.abs(pb.YLength - cb.YLength) > tol then
+      problems[#problems + 1] = label .. ": the simulated part is not the size of its outline - placed by its sheet position"
+      dx, dy = 0, 0
+    end
+  else
+    problems[#problems + 1] = label .. ": the simulated part has no size - placed by its sheet position"
+  end
+  place = FacePlacement(face, options, tp)
+
+  -- The drawing's frame on the sheet (rotated by the layout or not)
+  local o = face.frame_o
+  local ux, uy = face.frame_x.x - o.x, face.frame_x.y - o.y
+  local len = math.sqrt(ux*ux + uy*uy)
+  ux, uy = ux / len, uy / len
+  local vx, vy = -uy, ux
+
+  local function MeshPoint(lx, ly, d)
+    return Point3D(o.x + dx + lx*ux + ly*vx, o.y + dy + lx*uy + ly*vy, top_z - d)
+  end
+  local function BoxPoint(lx, ly, d)
+    local x, y, z = place(lx, ly, d)
+    return Point3D(start_x + x, y, z)
+  end
+
+  local s = math.max(options.width, options.depth, options.height)
+  local from = { MeshPoint(0, 0, 0), MeshPoint(s, 0, 0), MeshPoint(0, s, 0) }
+  local to = { BoxPoint(0, 0, 0), BoxPoint(s, 0, 0), BoxPoint(0, s, 0) }
+  local piece_id = am:AddPiece(part, PointAlignmentTransform(from, to))
+  if piece_id == nil or piece_id.IsEmpty then
+    problems[#problems + 1] = label .. ": could not be added to the assembly"
+    return nil
+  end
+  am:RenamePiece(piece_id, am:GetUniquePieceName(sheet_name))
+  return piece_id
+end
+
+--[[  -------------- BuildBoxAssembly --------------------------------------------------
+|
+|  Simulate each part's sheet and put the parts together in the Assembly View.
+|  faces / sheet_names as LayoutFacesOnSheets returns them (Individual layout).
+|
+]]
+function BuildBoxAssembly(job, options, faces, sheet_names)
+  if not AssemblyAvailable() then
+    DisplayMessageBox("Sheet handling Assembled needs VCarve 13 or later with the Assembly View.\n" ..
+      "Each part has been put on a sheet of its own.")
+    return false
+  end
+  if options.no_toolpath then
+    DisplayMessageBox("Sheet handling Assembled builds the assembly from the toolpaths, and no toolpaths were made.\n" ..
+      "Each part has been put on a sheet of its own.")
+    return false
+  end
+
+  local missing = MissingAssemblyCall(job)
+  if missing ~= nil then
+    DisplayMessageBox("The box was made, but it could not be put together in the Assembly View: " ..
+      "this version has no " .. missing .. " for gadgets.\nEach part has been put on a sheet of its own.")
+    return false
+  end
+
+  local problems = {}
+  local ok, err = pcall(function()
+    local am = job.AssemblyManager
+    local sim = SimulationManager()
+    local start_x = AssemblyStartX(am, options)
+    local ids = UUID_List()
+    for i = 1, #faces do
+      local face = faces[i]
+      if face.frame_o ~= nil and face.sheet_number ~= nil and sheet_names[face.sheet_number] ~= nil then
+        local piece_id = AddFaceToAssembly(job, am, sim, face, options, sheet_names[face.sheet_number], start_x, problems)
+        if piece_id ~= nil then
+          ids:AddTail(piece_id)
+        end
+      end
+    end
+    if ids.Count > 1 then
+      am:GroupPieces(ids, am:GetUniquePieceName("Simple Box"))
+    end
+  end)
+
+  if not ok then
+    problems[#problems + 1] = tostring(err)
+  end
+  if #problems > 0 then
+    DisplayMessageBox("The box was made, but not everything could be put together in the Assembly View:\n\n" ..
+      table.concat(problems, "\n"))
+  end
+  return ok
+end

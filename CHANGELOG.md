@@ -2,6 +2,34 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-11
+
+- **Moulding: Finger Clearance in the gaps at the ends of an edge** (not yet run in VCarve)
+  `FingerClearanceLines` (FingerSides.xlua) left out the gaps between a part's corner, or a strip such as the sliding lid's, and the first or last finger of an edge. Those inside corners then stopped the parts going together. Any finger base corner without a line now gets one (`EndGapLine`). It runs along the floor of that gap: the outline span that leaves the corner at right angles to the finger, away from it. It is offset and extended like the other clearance lines, on the same layer and toolpath.
+  - **Where the floor ends in another inside corner** (the outline turns back out towards the edge, e.g. the sliding lid's strip): both corners need clearing, so the line runs the whole floor.
+  - **Where the floor runs out to the part's outside corner:** only the finger's own corner, where the parts' fingers meet, needs clearing. The line is then `G_fingerClearanceEndGapLength` bit diameters long (1.0, never longer than the gap), not out to the corner. The outlines come from the new `GetAllFingerSideOutlines` (CreateFaces.xlua), passed in through `AddFingerClearance`. The span walk uses `GetHeadPosition` / `GetNext`, which VCarve 12 has too.
+
+- **Grooved dividers on a dovetail box: no grooves in Front / Back** (not yet run in VCarve)
+  With dovetails, Front and Back are cut from their outside face, so the grooves for the along dividers ended up on the outside. Found in the assembly. `DividerAlongFloats` (Dividers.xlua) is true for Grooved dividers with dovetail joints, and then:
+  - `DividerJoints` treats Front / Back as not jointed, so they get no grooves and the along dividers get no tongues there.
+  - `MakeGroovedDividerFace` makes the along dividers the Clearance shorter at each end, as Loose insert does. They stand up by half lapping with the across dividers, which keep their grooves in Left / Right, the bottom and the lid.
+  - `ValidateDividers` requires at least one across divider: Direction Along alone is an error. The clearance is checked as for Loose insert, against the along dividers' notches only (`DividerLooseMaxClearance` takes an axis).
+  - The page shows the Clearance box in this case too, with an updated tooltip. The isometric view draws the along dividers short of Front / Back, with no groove in Back.
+
+- **Assembly: sliding lid / bottom shown slid out**
+  A Grooved lid or bottom is placed 2/3 of the box depth out through the Back (`G_assemblySlideOut` in Assembly.xlua), so the inside of the box can be seen.
+
+- **Dovetails: "AddObject needs a CadObject" on a sheet without dovetail sockets**
+  `AddFlutingVectorsForFaces` (Dovetails.xlua) made a fluting group for every face, including faces with an empty `flute_sockets` table (dividers; a lid or bottom without dovetail sockets). An empty group gives no CadObject, so `AddObject` failed. Seen with Assembled, where such a face has a sheet of its own. Such faces are now skipped, and a nil group is never added. A sheet with nothing to flute simply gets no Fluting toolpath.
+
+- **Sheet handling: Assembled (VCarve 13 and later)** (not yet run in VCarve)
+  A fourth Sheet handling choice. Each part goes on its own sheet, as with Individual. After all toolpaths are made, every part's sheet is simulated with `SimulationManager:AddSheetToAssembly`, which also removes the waste. Each part is then placed where it belongs in the box with `AssemblyManager:AddPiece`, and the pieces are grouped as "Simple Box". The box sits at the origin, or to the right of anything already in the assembly. New file `Assembly.xlua`, added to `Release.config.json`.
+  - **Placement:** `TransformFace` carries two points of each part's drawing through the layout (`frame_o` / `frame_x`). The mesh is matched to the outline by their centres, and the top of the mesh is taken as the face the part is cut from. Each part's drawing is mapped into the box using the gadget's existing conventions (see the header of Assembly.xlua) and turned into a `Matrix3D` with `PointAlignmentTransform`.
+  - **Assumptions:** Front and Back are taken to be cut from their inside face, so their x runs from Right / Left. With dovetails they are cut from their outside face instead.
+  - **Availability:** offered on version 13 and later, decided by `GetAppVersion()` in `AssemblyAvailable()`. The new calls are checked when the assembly is built, and a missing one is named in the message. A `HasMember` check against the class hid the option on VCarve 13. The page takes the option out when Lua reports it unavailable (hidden `AssemblyAvailable` field). A saved Assembled falls back to Individual on older versions (`SheetHandlingForHost`).
+  - **Problems:** the whole step runs under `pcall`. Any part that could not be simulated or placed is listed in one message, and the sheets and toolpaths stay.
+  - The page's script still compiles under JScript (ES3). Not checked in mshta.
+
 ### 2026-12-10
 
 - **Machining & Layout alignment**: aligned its edit fields and dropdowns with Sheet handling, and made the dropdown styling consistent.

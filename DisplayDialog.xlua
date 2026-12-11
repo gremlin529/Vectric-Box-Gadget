@@ -1439,7 +1439,13 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   -- and fingerEdgeMethod (FingerSides.xlua)                  -- by Claude 12/1/2026
   AddDialogDropDownList(dialog, "DogbonesSelect", DogbonesSelectValue(options),
     {"Normal", "Moulding", "Ball nose", "Roundover Bit"})
-  AddDialogDropDownList(dialog, "SheetHandling", options.sheetHandling, {"Single", "As needed", "Individual"})
+  -- Assembled (VCarve 13+): registered like the HTML's options; the page takes it
+  -- out again when AssemblyAvailable is "0", and a saved Assembled falls back to
+  -- Individual on a host without an Assembly View.          -- by Claude 12/11/2026
+  AddDialogDropDownList(dialog, "SheetHandling", SheetHandlingForHost(options.sheetHandling),
+    {"Single", "As needed", "Individual", "Assembled"})
+  -- "1", or "0 " and why not (shown in the Sheet handling tooltip) -- by Claude 12/11/2026
+  dialog:AddTextField("AssemblyAvailable", AssemblyAvailable() and "1" or ("0 " .. AssemblyUnavailableReason()))
   AddDialogDropDownList(dialog, "PartLayoutSelect", PartLayoutToDialog(options.partLayout),
     {"Best Fit", "Horizontal", "Vertical"})
 
@@ -2409,7 +2415,7 @@ function OnLuaButton_ImportSettings(dialog)
     return inverse
   end
   if values.sheetHandling ~= nil then
-    update_enum("sheetHandling", "SheetHandling", invert(SheetHandlingCodes))
+    update_enum("sheetHandling", "SheetHandling", invert(SheetHandlingCodes), SheetHandlingForHost)   -- Assembled only on VCarve 13+ -- by Claude 12/11/2026
   elseif values.useSingleSheet ~= nil then
     dialog:UpdateDropDownListValue("SheetHandling", values.useSingleSheet ~= 0 and "Single" or "As needed")
   end
