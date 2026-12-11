@@ -1,5 +1,7 @@
 any ux generated for this project or changes to html files needs to be compatible with internet exploer 7 host
 
+Name Lua test files with the `.xlua` extension, not `.lua`: VCarve discovers `.lua` files as gadgets.
+
 IE7 zoom quirk (the dialog zooms with `document.body.style.zoom`): in VCarve's IE7 host, the zoom is NOT applied to
 - anything with `position: absolute`, and
 - anything put into the isometric view (`#BoxIsoView`) through innerHTML after the page has loaded - even plain normal-flow content.
