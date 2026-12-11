@@ -4,6 +4,16 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 ### 2026-12-11
 
+- **Grooved dividers on a dovetail box: no grooves in Front / Back** (not yet run in VCarve)
+  With dovetails, Front and Back are cut from their outside face, so the grooves for the along dividers ended up on the outside. Found in the assembly. `DividerAlongFloats` (Dividers.xlua) is true for Grooved dividers with dovetail joints, and then:
+  - `DividerJoints` treats Front / Back as not jointed, so they get no grooves and the along dividers get no tongues there.
+  - `MakeGroovedDividerFace` makes the along dividers the Clearance shorter at each end, as Loose insert does. They stand up by half lapping with the across dividers, which keep their grooves in Left / Right, the bottom and the lid.
+  - `ValidateDividers` requires at least one across divider: Direction Along alone is an error. The clearance is checked as for Loose insert, against the along dividers' notches only (`DividerLooseMaxClearance` takes an axis).
+  - The page shows the Clearance box in this case too, with an updated tooltip. The isometric view draws the along dividers short of Front / Back, with no groove in Back.
+
+- **Assembly: sliding lid / bottom shown slid out**
+  A Grooved lid or bottom is placed 2/3 of the box depth out through the Back (`G_assemblySlideOut` in Assembly.xlua), so the inside of the box can be seen.
+
 - **Dovetails: "AddObject needs a CadObject" on a sheet without dovetail sockets**
   `AddFlutingVectorsForFaces` (Dovetails.xlua) made a fluting group for every face, including faces with an empty `flute_sockets` table (dividers; a lid or bottom without dovetail sockets). An empty group gives no CadObject, so `AddObject` failed. Seen with Assembled, where such a face has a sheet of its own. Such faces are now skipped, and a nil group is never added. A sheet with nothing to flute simply gets no Fluting toolpath.
 

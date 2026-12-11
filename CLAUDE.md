@@ -2,6 +2,8 @@ any ux generated for this project or changes to html files needs to be compatibl
 
 Name Lua test files with the `.xlua` extension, not `.lua`: VCarve discovers `.lua` files as gadgets.
 
+Dovetail boxes: Front and Back are cut from their outside face, so the face the toolpaths cut ends up on the OUTSIDE of the box (the Assembled sheet handling places them flipped). On a dovetail box, never give Front or Back an inward-facing detail cut from the top: no grooves (sliding bottom/lid, dividers), no blind connectors (sockets that don't go through, e.g. Blind fingers), no other pocket or recess meant to face inside. Through cuts are fine. Left, Right, the bottom and the lid are cut from the inside face and can carry such details. See the header of `Assembly.xlua` for how existing features handle this (`DividerAlongFloats`, the "Front Groove (flipped)" sheet).
+
 IE7 zoom quirk (the dialog zooms with `document.body.style.zoom`): in VCarve's IE7 host, the zoom is NOT applied to
 - anything with `position: absolute`, and
 - anything put into the isometric view (`#BoxIsoView`) through innerHTML after the page has loaded - even plain normal-flow content.

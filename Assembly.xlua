@@ -29,8 +29,27 @@
 |    Dividers: across - x = X, y = z, at Y = DividerPositions; along -
 |            x = Y, y = z, at X = DividerPositions.
 |
+|  DOVETAIL BOXES - FRONT AND BACK ARE FLIPPED. With dovetail joints, Front
+|  and Back are cut from their outside face, so they go into the assembly
+|  turned round: the face the toolpaths cut is on the OUTSIDE of the box. Any
+|  pocket cut into them from the top therefore ends up on the outside.
+|  Front and Back on a dovetail box must not carry inward-facing details:
+|    - grooves: for a sliding bottom / lid (skipped, or cut on the
+|      "Front Groove (flipped)" sheet - see MakeEndFace), or for dividers
+|      (Grooved dividers get none in Front / Back; the along dividers stop
+|      the Clearance short instead - DividerAlongFloats in Dividers.xlua);
+|    - blind connectors: sockets that don't go through, such as Blind
+|      fingers (not allowed with dovetails - ValidateDividers);
+|    - any other pocket, rabbet or recess meant to face the inside.
+|  Through cuts (profiles, through slots) are fine either way. Left, Right,
+|  the bottom and the lid are cut from the inside face, so they can carry
+|  such details. Anything new added to Front / Back has to follow this rule,
+|  or the assembly will show it on the outside.  -- by Claude 12/11/2026
+|
 |  The box sits with its front left bottom corner at the origin, or to the
-|  right of anything already in the assembly.
+|  right of anything already in the assembly. A sliding (Grooved) lid or
+|  bottom is shown slid out through the Back by G_assemblySlideOut of the
+|  depth, so the inside can be seen.
 |
 |  Assembled is offered on version 13 and later (AssemblyAvailable, by
 |  GetAppVersion). The calls themselves are checked when the assembly is
@@ -40,6 +59,11 @@
 |  Added by Claude 12/11/2026
 |
 ]]
+
+-- A sliding (Grooved) lid or bottom is assembled this far slid out through the
+-- Back (the side it goes in from), as a fraction of the box's depth, so the
+-- inside of the box can be seen. 0 = slid all the way in. -- by Claude 12/11/2026
+G_assemblySlideOut = 2 / 3
 
 local g_assembly_available = nil
 local g_assembly_reason = ""
@@ -127,6 +151,8 @@ local function SideWallYOffset(options)
 end
 
 -- Front and Back are cut from their outside face with dovetails (see MakeEndFace).
+-- They are then placed flipped, cut face out: they can't hold inward-facing
+-- details such as grooves or blind connectors (see the header). -- by Claude 12/11/2026
 local function EndsCutFromOutside(options)
   return options.dovetailJoint and true or false
 end
@@ -139,11 +165,13 @@ local function FacePlacement(face, options, tp)
   local t = options.thickness
   local W, D, H = options.width, options.depth, options.height
   local name = tostring(face.name or "")
+  local slide = (G_assemblySlideOut or 0) * D   -- sliding lid / bottom, out through Back
 
   if face.facetype == FaceType.Bottom then
     local top = tp
     if options.bottomType == FaceJointType.Grooved then
       top = BottomPanelUndersideHeight(options) + tp
+      return function(lx, ly, d) return lx, ly + slide, top - d end
     end
     return function(lx, ly, d) return lx, ly, top - d end
   end
@@ -152,7 +180,7 @@ local function FacePlacement(face, options, tp)
     if options.lidType == FaceJointType.Grooved then
       -- drawn top face up; its underside runs at the lid groove's lower edge
       local top = H - (options.lidGrooveOffset or 0) + tp
-      return function(lx, ly, d) return lx, ly, top - d end
+      return function(lx, ly, d) return lx, ly + slide, top - d end
     end
     -- drawn inside face up, Front at y = depth
     return function(lx, ly, d) return lx, D - ly, H - tp + d end
