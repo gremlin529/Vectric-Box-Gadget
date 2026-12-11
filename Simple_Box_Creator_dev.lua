@@ -170,6 +170,7 @@ function main(script_path)
   libraryModule = assert(loadfile(script_path .. "\\CreateFaces.xlua"))(libraryModule)
   libraryModule = assert(loadfile(script_path .. "\\Dividers.xlua"))(libraryModule)   -- after CreateFaces, before DisplayDialog -- by Claude 11/26/2026
   libraryModule = assert(loadfile(script_path .. "\\FingerSides.xlua"))(libraryModule)   -- finger side roundover / moulding -- by Claude 12/1/2026
+  libraryModule = assert(loadfile(script_path .. "\\Assembly.xlua"))(libraryModule)   -- sheet handling Assembled (VCarve 13+) -- by Claude 12/11/2026
   G_scriptPath = script_path   -- for the moulding templates (FingerSides.xlua) -- by Claude 12/1/2026
   libraryModule = assert(loadfile(script_path .. "\\DisplayDialog.xlua"))(libraryModule)
 
@@ -429,9 +430,11 @@ function main(script_path)
 
   -- Gremlin added bottomDoveTail seperation from side which is just sideDoveTail
   local dialog_displayed = DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDoveTail)
-  if (not dialog_displayed) then 
+  if (not dialog_displayed) then
     return false
   end
+  -- Assembled only where there is an Assembly View (Helpers.xlua) -- by Claude 12/11/2026
+  options.sheetHandling = SheetHandlingForHost(options.sheetHandling)
 
   -- Gremlin added extra dovetail parameters for bottom and top which are the same as the side dovetail except for 
   -- the depth which is just the thickness of the material since we are only cutting one face for those
@@ -510,14 +513,14 @@ function main(script_path)
   -- the sheets that should have them: removed from others, a warning when one is
   -- missing.                                                    -- by Claude 12/1/2026, 12/2/2026
   if mouldingSheets and #mouldingSheets > 0 and not options.no_toolpath then
-    if options.sheetHandling == "Individual" and not SetSheet(job, mouldingSheets[1]) then
+    if UsesIndividualSheets(options) and not SetSheet(job, mouldingSheets[1]) then
       return false
     end
     pcall(function() job:Refresh2DView() end)
     -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026; Ball nose: its own bit -- by Claude 12/4/2026
     CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool, mouldingSheets,
       UsesMouldingBallNose(options) and options.moulding_tool or nil)
-    if options.sheetHandling == "Individual" and not SetSheet(job, base_sheet_name) then
+    if UsesIndividualSheets(options) and not SetSheet(job, base_sheet_name) then
       return false
     end
   end
@@ -531,6 +534,14 @@ function main(script_path)
         pendingCutouts[i].make()
       end
     end
+    SetSheet(job, base_sheet_name)
+  end
+
+  -- Sheet handling Assembled: simulate every part's sheet and put the parts
+  -- together in the Assembly View, once all toolpaths exist (Assembly.xlua).
+  --                                                             -- by Claude 12/11/2026
+  if options.sheetHandling == "Assembled" then
+    BuildBoxAssembly(job, options, faces, sheet_names)
     SetSheet(job, base_sheet_name)
   end
 
@@ -668,11 +679,14 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
     end
   end
 
-  if options.sheetHandling == "Individual" then
+  if UsesIndividualSheets(options) then   -- Individual or Assembled -- by Claude 12/11/2026
     local sheet_names = {}
     local sheet_width, sheet_height = job.XLength, job.YLength
     for i = 1, #faces do
       local face = faces[i]
+      if options.sheetHandling == "Assembled" then
+        MarkFaceFrame(face, options)   -- Assembly.xlua -- by Claude 12/11/2026
+      end
       ArrangeContours({face}, part_gap, sheet_width, sheet_height, clampingMargin, options.partLayout)
       job.SheetManager.ActiveSheetId = base_sheet_id
       local name = SheetCreateUnique(job, GetFriendlyFaceLabel(face), 1, true)

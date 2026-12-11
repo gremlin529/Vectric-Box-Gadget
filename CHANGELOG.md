@@ -2,6 +2,19 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-11
+
+- **Dovetails: "AddObject needs a CadObject" on a sheet without dovetail sockets**
+  `AddFlutingVectorsForFaces` (Dovetails.xlua) made a fluting group for every face, including faces with an empty `flute_sockets` table (dividers; a lid or bottom without dovetail sockets). An empty group gives no CadObject, so `AddObject` failed. Seen with Assembled, where such a face has a sheet of its own. Such faces are now skipped, and a nil group is never added. A sheet with nothing to flute simply gets no Fluting toolpath.
+
+- **Sheet handling: Assembled (VCarve 13 and later)** (not yet run in VCarve)
+  A fourth Sheet handling choice. Each part goes on its own sheet, as with Individual. After all toolpaths are made, every part's sheet is simulated with `SimulationManager:AddSheetToAssembly`, which also removes the waste. Each part is then placed where it belongs in the box with `AssemblyManager:AddPiece`, and the pieces are grouped as "Simple Box". The box sits at the origin, or to the right of anything already in the assembly. New file `Assembly.xlua`, added to `Release.config.json`.
+  - **Placement:** `TransformFace` carries two points of each part's drawing through the layout (`frame_o` / `frame_x`). The mesh is matched to the outline by their centres, and the top of the mesh is taken as the face the part is cut from. Each part's drawing is mapped into the box using the gadget's existing conventions (see the header of Assembly.xlua) and turned into a `Matrix3D` with `PointAlignmentTransform`.
+  - **Assumptions:** Front and Back are taken to be cut from their inside face, so their x runs from Right / Left. With dovetails they are cut from their outside face instead.
+  - **Availability:** offered on version 13 and later, decided by `GetAppVersion()` in `AssemblyAvailable()`. The new calls are checked when the assembly is built, and a missing one is named in the message. A `HasMember` check against the class hid the option on VCarve 13. The page takes the option out when Lua reports it unavailable (hidden `AssemblyAvailable` field). A saved Assembled falls back to Individual on older versions (`SheetHandlingForHost`).
+  - **Problems:** the whole step runs under `pcall`. Any part that could not be simulated or placed is listed in one message, and the sheets and toolpaths stay.
+  - The page's script still compiles under JScript (ES3). Not checked in mshta.
+
 ### 2026-12-10
 
 - **Machining & Layout alignment**: aligned its edit fields and dropdowns with Sheet handling, and made the dropdown styling consistent.

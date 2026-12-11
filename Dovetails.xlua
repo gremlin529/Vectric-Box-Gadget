@@ -535,14 +535,21 @@
     local layer = job.LayerManager:GetLayerWithName(layer_name)
     for i = 1, #faces do
       local face = faces[i]
-      if face.flute_sockets then
+      -- Only faces that have female dovetail sockets: every face has the table
+      -- (dividers, a lid or bottom without dovetails get {}), and an empty group
+      -- gives no CadObject - AddObject then fails ("AddObject needs a
+      -- CadObject"). Sheet handling Individual / Assembled puts such a face on a
+      -- sheet of its own.                                   -- by Claude 12/11/2026
+      if face.flute_sockets and #face.flute_sockets > 0 then
         local flutingGroup = ContourGroup(true)
         for j = 1, #face.flute_sockets do
           AddFlutingVectorsForSocket(flutingGroup, face.flute_sockets[j], tool)
         end -- for j
         local cadObjectGroup = CreateCadGroup(flutingGroup)
-        layer:AddObject(cadObjectGroup, true)
-        added_objects[#added_objects + 1] = cadObjectGroup
+        if cadObjectGroup ~= nil then
+          layer:AddObject(cadObjectGroup, true)
+          added_objects[#added_objects + 1] = cadObjectGroup
+        end
       end -- if face.flute_sockets
     end -- for i
     return added_objects

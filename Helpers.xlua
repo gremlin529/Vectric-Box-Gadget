@@ -7,7 +7,24 @@
 
 function IsNonNeg(x) return type(x)=="number" and x>=0 end
 
-SheetHandlingCodes = { Single = 1, ["As needed"] = 2, Individual = 3 }
+SheetHandlingCodes = { Single = 1, ["As needed"] = 2, Individual = 3, Assembled = 4 }
+
+-- Sheet handling "Assembled" (VCarve 13+, Assembly.xlua): every part on a sheet of
+-- its own, as Individual, then simulated and put together in the Assembly View.
+-- Individual and Assembled lay the parts out the same way.    -- by Claude 12/11/2026
+function UsesIndividualSheets(options)
+  return options.sheetHandling == "Individual" or options.sheetHandling == "Assembled"
+end
+
+-- The sheet handling this host can do: Assembled falls back to Individual where
+-- there is no Assembly View (VCarve 12, or an edition without it), e.g. a value
+-- saved by VCarve 13 and read back by 12.                     -- by Claude 12/11/2026
+function SheetHandlingForHost(value)
+  if value == "Assembled" and not AssemblyAvailable() then
+    return "Individual"
+  end
+  return value
+end
 
 function AddDialogDropDownList(dialog, id, selected, values)
   dialog:AddDropDownList(id, selected)

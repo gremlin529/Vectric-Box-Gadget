@@ -321,12 +321,15 @@
               <option value="Roundover Bit">Roundover Bit</option>
             </select>
           </div>
-          <div class="field-row" title="Single: fit parts on one sheet per material, with oversized parts outside the sheet. As needed: add sheets as needed. Individual: put each part on a separately named sheet.">
+          <!-- Assembled: VCarve 13 and later only - taken out of the list on load
+               when Lua sets AssemblyAvailable to "0" (updateSheetHandlingOptions). -- by Claude 12/11/2026 -->
+          <div class="field-row" title="Single: fit parts on one sheet per material, with oversized parts outside the sheet. As needed: add sheets as needed. Individual: put each part on a separately named sheet. Assembled (VCarve 13 and later): as Individual, then each sheet is simulated and the parts are put together in the Assembly View - needs toolpaths.">
             <label for="SheetHandling">Sheet handling</label>
             <select id="SheetHandling">
               <option value="Single">Single</option>
               <option value="As needed">As needed</option>
               <option value="Individual">Individual</option>
+              <option value="Assembled">Assembled</option>
             </select>
           </div>
           <!-- Option texts are read back by Lua and translated to Auto / Normal /
@@ -1005,6 +1008,8 @@
     <input type="text" id="MaterialHeight" value=""/>
     <input type="text" id="MaterialThickness" value=""/>
     <input type="text" id="MaterialInMM" value="0"/>
+    <!-- "1" when this VCarve has the Assembly View (Sheet handling: Assembled) -- by Claude 12/11/2026 -->
+    <input type="text" id="AssemblyAvailable" value="0"/>
   </fieldset>
 
 
@@ -5899,6 +5904,35 @@
     }
   }
 
+  // Sheet handling "Assembled" needs the Assembly View (VCarve 13 and later). Lua
+  // says whether this host has it in the hidden AssemblyAvailable field; without
+  // it the option is taken out of the dropdown (IE7 can't hide an <option>), and
+  // if it was the one picked, Individual is picked instead.   -- by Claude 12/11/2026
+  function updateSheetHandlingOptions() {
+    var sel = document.getElementById("SheetHandling");
+    var flag = document.getElementById("AssemblyAvailable");
+    if (!sel || (flag && flag.value === "1")) { return; }
+    // Lua sends "0 <why>": add the why to the row's tooltip
+    var why = (flag && flag.value.length > 2) ? flag.value.substring(2) : "not filled in by Lua";
+    var row = sel.parentNode;
+    if (row && row.title !== undefined) {
+      row.title = row.title + " (Assembled is not offered here - " + why + ")";
+    }
+    var i;
+    for (i = sel.options.length - 1; i >= 0; i--) {
+      if (sel.options[i].text === "Assembled") {
+        var wasPicked = sel.selectedIndex === i;
+        sel.remove(i);
+        if (wasPicked) {
+          var k;
+          for (k = 0; k < sel.options.length; k++) {
+            if (sel.options[k].text === "Individual") { sel.selectedIndex = k; }
+          }
+        }
+      }
+    }
+  }
+
   // The finger roundover tool only applies to box (finger) joints that are not using dogbones.
   // The Dogbones dropdown: the roundover tool row only for Roundover Bit.
   //                                                           -- by Claude 12/1/2026
@@ -6034,6 +6068,7 @@
   //     holding the window back.
   setTimeout(function() {
     bindSelectChanges();
+    updateSheetHandlingOptions();   // Assembled only on VCarve 13+ -- by Claude 12/11/2026
     var zoomSelect = document.getElementById("ZoomLevel");
     var zoomVal = zoomSelect ? zoomLevelValue(zoomSelect) : "Auto";
     document.body.style.zoom = (zoomVal === "Auto") ? dpiToZoom() : zoomVal;

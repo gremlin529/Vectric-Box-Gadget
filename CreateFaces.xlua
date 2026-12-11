@@ -122,6 +122,13 @@ function TransformFace(face, xform)
   -- The divider slots / grooves this face carries (Dividers.xlua) -- by Claude 11/26/2026
   TransformDividerContours(face, xform)
 
+  -- Sheet handling Assembled: where the face's drawing origin and a point one
+  -- unit along its x axis have been moved to (Assembly.xlua) -- by Claude 12/11/2026
+  if (face.frame_o ~= nil) then
+    face.frame_o = xform * face.frame_o
+    face.frame_x = xform * face.frame_x
+  end
+
   -- Transform the bottom panel's own rabbet band (Falz), only present when
   -- "Bottom aus gleichem Material" is on -- by Claude 9/21/2026
   if (face.rabbet_contours ~= nil) then
