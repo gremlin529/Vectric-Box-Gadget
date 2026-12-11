@@ -21,6 +21,9 @@
 |    Bottom: x = X (Left at 0), y = Y (Front at 0), cut face up (inside).
 |    Lid:    x = X, Front at y = depth, cut face down (inside). A Grooved lid
 |            is drawn like the bottom, top face up.
+|    Fingers bottom / lid on a dovetail box: turned over about the Left-Right
+|            axis so they fit the angled tails of the walls - cut face OUT,
+|            Front and Back swapped (PanelCutFromOutside).
 |    Left:   x from Front, y = z, cut face inside.
 |    Right:  x from Back,  y = z, cut face inside.
 |    Front / Back: y = z. Cut face inside, so Front's x runs from Right and
@@ -41,10 +44,15 @@
 |    - blind connectors: sockets that don't go through, such as Blind
 |      fingers (not allowed with dovetails - ValidateDividers);
 |    - any other pocket, rabbet or recess meant to face the inside.
-|  Through cuts (profiles, through slots) are fine either way. Left, Right,
-|  the bottom and the lid are cut from the inside face, so they can carry
-|  such details. Anything new added to Front / Back has to follow this rule,
-|  or the assembly will show it on the outside.  -- by Claude 12/11/2026
+|  Through cuts (profiles, through slots) are fine either way. Left and Right
+|  are cut from the inside face, so they can carry such details. Anything new
+|  added to Front / Back has to follow this rule, or the assembly will show it
+|  on the outside.  -- by Claude 12/11/2026
+|
+|  The same goes for a Fingers bottom or lid on a dovetail box: it is turned
+|  over to fit the walls' angled tails, cut face out. A Flat, Inset or Grooved
+|  bottom / lid, or any bottom / lid on a box-joint box, is cut from the inside
+|  face.  -- by Claude 12/11/2026
 |
 |  The box sits with its front left bottom corner at the origin, or to the
 |  right of anything already in the assembly. A sliding (Grooved) lid or
@@ -150,6 +158,16 @@ local function EndsCutFromOutside(options)
   return options.dovetailJoint and true or false
 end
 
+-- A Fingers bottom / lid on a dovetail box takes the angled tails of the walls,
+-- so it is turned over to fit them: the face the toolpaths cut ends up on the
+-- OUTSIDE of the box, as with Front and Back. It is turned about the Left-Right
+-- axis (Left stays Left, Front and Back swap), the same turn for both, so the
+-- lid drawn with Front at y = depth ends up with Front at y = 0.
+--                                                             -- by Claude 12/11/2026
+local function PanelCutFromOutside(options, joint_type)
+  return (options.dovetailJoint and joint_type == FaceJointType.Fingers) and true or false
+end
+
 -- How a face's drawing maps into the box: returns a function of (lx, ly, d) -
 -- lx, ly from the drawing origin, d down into the part from its cut face - that
 -- gives the box x, y, z. tp is the part's thickness. nil for a face that isn't
@@ -166,6 +184,10 @@ local function FacePlacement(face, options, tp)
       top = BottomPanelUndersideHeight(options) + tp
       return function(lx, ly, d) return lx, ly + slide, top - d end
     end
+    if PanelCutFromOutside(options, options.bottomType) then
+      -- turned over: cut face down at z = 0, Front at y = depth
+      return function(lx, ly, d) return lx, D - ly, d end
+    end
     return function(lx, ly, d) return lx, ly, top - d end
   end
 
@@ -174,6 +196,10 @@ local function FacePlacement(face, options, tp)
       -- drawn top face up; its underside runs at the lid groove's lower edge
       local top = H - (options.lidGrooveOffset or 0) + tp
       return function(lx, ly, d) return lx, ly + slide, top - d end
+    end
+    if PanelCutFromOutside(options, options.lidType) then
+      -- turned over: cut face up at the top of the box, Front at y = 0
+      return function(lx, ly, d) return lx, ly, H - d end
     end
     -- drawn inside face up, Front at y = depth
     return function(lx, ly, d) return lx, D - ly, H - tp + d end
