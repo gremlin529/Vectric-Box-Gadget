@@ -96,6 +96,18 @@ G_fingerClearanceEndGapLength = 1.0
 -- recalculate; false = they keep the template's own bit (FingerSides.xlua).
 --                                                               -- by Claude 12/2/2026
 G_mouldingUseBoxTool = true
+-- Dovetail Moulding (VCarve 13 and later, Dovetails.xlua): the angled socket
+-- walls are cut by a moulding toolpath with the cutting bit instead of flutes.
+-- The rails start this far past the part's edge and stop this far short of the
+-- socket's bottom, both times the cutting bit diameter (0.5 = the bit's edge
+-- ends on the socket's bottom, as the last flute did). The wall sits
+-- G_dovetailMouldingClearance into the material (the 0.02 the flutes used), and
+-- the clearance (roughing) pass leaves G_dovetailMouldingRoughingAllowance bit
+-- diameters for the finishing pass.                             -- by Claude 12/11/2026
+G_dovetailRailEdgeExtension = 0.5
+G_dovetailRailDeepTrim = 0.5
+G_dovetailMouldingClearance = 0.02
+G_dovetailMouldingRoughingAllowance = 0.1
 
 local libraryModule
 
@@ -1166,10 +1178,18 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         end
       end
 
+      -- Dovetail walls: a moulding toolpath on V13 and later, the fluting
+      -- vectors before that (Dovetails.xlua).                   -- by Claude 12/11/2026
       local fluting_objects = nil
+      local dovetail_moulding = nil
       if options.dovetailJoint and #real_faces > 0 then
-        fluting_objects = AddFlutingVectorsForFaces(
-          job, real_faces, FLUTE_LAYER_NAME, options.tool)
+        if UsesDovetailMoulding() then
+          dovetail_moulding = AddDovetailMouldingVectorsForFaces(
+            job, real_faces, converted_tool_diameter)
+        else
+          fluting_objects = AddFlutingVectorsForFaces(
+            job, real_faces, FLUTE_LAYER_NAME, options.tool)
+        end
       end
 
       if (not options.no_toolpath) then
@@ -1205,6 +1225,16 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
           if SelectExactObjects(job, fluting_objects) then
             CreateFlutingToolpath(
               "Fluting Dovetails", 0.0, options.thickness, options.tool)
+          end
+        end
+        if options.dovetailJoint and dovetail_moulding ~= nil and #dovetail_moulding > 0 then
+          local problems = CreateDovetailMouldingToolpaths(
+            job, dovetail_moulding, options.tool, converted_tool_diameter, sheet_name)
+          if #problems > 0 then
+            DisplayMessageBox("The dovetail moulding toolpath could not be made:\n" ..
+              table.concat(problems, "\n") ..
+              "\n\nThe rails and profile are on the \"" .. G_dovetailRailLayerName ..
+              "\" and \"" .. G_dovetailProfileLayerName .. "\" layers, to make it by hand.")
           end
         end
 

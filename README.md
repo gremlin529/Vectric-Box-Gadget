@@ -40,7 +40,7 @@ Error messages often suggest a size, angle or joint width that will work.
 
 With Roundover Bit, Moulding and Ball nose, the finger edges are machined *before* the parts are cut out, so the parts can't move while that's done.
 
-**Dovetail** makes dovetailed corners. Set the **Dovetail Angle** (45 to 85 degrees). If your bit won't fit the joint, the error message suggests other widths or angles that will. The dovetail sockets get a "Fluting Dovetails" toolpath on the "Fluting Vectors" layer, as well as the normal cutout. That toolpath is created with the cutting tool. Check its tool before you run it.
+**Dovetail** makes dovetailed corners. Set the **Dovetail Angle** (45 to 85 degrees). If your bit won't fit the joint, the error message suggests other widths or angles that will. The dovetail sockets get a "Fluting Dovetails" toolpath on the "Fluting Vectors" layer, as well as the normal cutout. That toolpath is created with the cutting tool. Check its tool before you run it. On VCarve 13 and later the angled socket walls are cut by a **Dovetail Moulding** toolpath instead (rails on the "Dovetail Rails" layer, the wall's cross-section on "Dovetail Profile"), so the walls get the dovetail angle with the normal cutting bit; it roughs with the same bit first. If it can't be made, a message says why and the vectors stay for making it by hand.
 
 Dovetails come with some limitations, because some parts of a dovetailed box have to be cut from their *outside* face (the face that lies on the spoilboard is the inside):
 

@@ -75,17 +75,10 @@ local function ProbeMember(get)
   return ok and value ~= nil
 end
 
--- The running application's version (such as 12.5 or 13.0), or nil.
+-- The running application's version (such as 12.5 or 13.0), or nil
+-- (AppVersionNumber in Helpers.xlua).
 local function AppVersion()
-  local get_version = rawget(_G, "GetAppVersion")
-  if type(get_version) ~= "function" then
-    return nil
-  end
-  local ok, v = pcall(get_version)
-  if ok then
-    return tonumber(v)
-  end
-  return nil
+  return AppVersionNumber()
 end
 
 -- True on VCarve / Aspire 13 and later, which have the Assembly View. Decided

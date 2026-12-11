@@ -7,6 +7,29 @@
 
 function IsNonNeg(x) return type(x)=="number" and x>=0 end
 
+-- The running application's version (such as 12.5 or 13.0), or nil. Read
+-- through rawget: GetAppVersion is in the V13 API guide, and strict mode
+-- raises an error on a missing global.                        -- by Claude 12/11/2026
+function AppVersionNumber()
+  local get_version = rawget(_G, "GetAppVersion")
+  if type(get_version) ~= "function" then
+    return nil
+  end
+  local ok, v = pcall(get_version)
+  if ok then
+    return tonumber(v)
+  end
+  return nil
+end
+
+-- True on VCarve / Aspire 13 and later. Features V13 has are offered by version,
+-- not by probing their calls (a probe hid Assembled on real VCarve 13); probes
+-- are only for naming a missing call in a message.            -- by Claude 12/11/2026
+function IsV13OrLater()
+  local version = AppVersionNumber()
+  return version ~= nil and version >= 13.0
+end
+
 SheetHandlingCodes = { Single = 1, ["As needed"] = 2, Individual = 3, Assembled = 4 }
 
 -- Sheet handling "Assembled" (VCarve 13+, Assembly.xlua): every part on a sheet of
