@@ -2,6 +2,11 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-10
+
+- **Machining & Layout alignment**: aligned its edit fields and dropdowns with Sheet handling, and made the dropdown styling consistent.
+- **Sheet handling**: replaces Fit to single sheet with Single, As needed and Individual. Individual makes a uniquely named sheet for every part, including dividers, using each part's material thickness; the starting sheet is left untouched. Moulding profiles remain on each sheet with rails. Existing checkbox settings and exported settings are migrated. Needs verification in VCarve.
+
 ### 2026-12-09
 
 - **Zoom Level startup error**

@@ -7,6 +7,8 @@
 
 function IsNonNeg(x) return type(x)=="number" and x>=0 end
 
+SheetHandlingCodes = { Single = 1, ["As needed"] = 2, Individual = 3 }
+
 function AddDialogDropDownList(dialog, id, selected, values)
   dialog:AddDropDownList(id, selected)
   for _, value in ipairs(values) do

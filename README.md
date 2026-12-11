@@ -57,10 +57,10 @@ Dovetails come with some limitations, because some parts of a dovetailed box hav
 - **Allowance**: extra material taken out of the joints so they fit together. At most half the bit diameter. A too-large allowance gives a warning instead of broken toolpaths.
 - **Part Spacing**: the gap between parts on the sheet. Less than twice the bit diameter (including 0) uses twice the bit diameter.
 - **Clamping Margin**: the strip around the edge of the sheet that is kept clear for clamps.
-- **Fit to single sheet**: puts as many parts as possible on one sheet instead of making more sheets. Parts that still don't fit are placed *outside* the sheet boundary so you can move them yourself.
+- **Sheet handling**: **Single** packs parts onto one sheet per material; parts that don't fit are placed *outside* the sheet boundary. **As needed** adds sheets as required. **Individual** creates a separately named sheet for each part, including each divider; existing sheet names are never reused.
 - **Part Layout**: **Best Fit** turns each part whichever way fits best, **Horizontal** never rotates parts, **Vertical** rotates every part 90 degrees.
 
-New sheets are named after the sheet you started on with "-2", "-3"... added. Parts that are thinner than the material (a thin bottom, lid or dividers) always go on sheets of their own. Each of those sheets is set to that thickness and gets its own cutout depth (see Lid and bottom types and Dividers).
+With Single or As needed, additional sheets are named after the sheet you started on with "-2", "-3"... added. Individual leaves the starting sheet untouched and names new sheets after their parts, adding a number when needed. Parts that are thinner than the material (a thin bottom, lid or dividers) always go on sheets of their own. Each of those sheets is set to that thickness and gets its own cutout depth (see Lid and bottom types and Dividers).
 
 ### Faces To Machine
 

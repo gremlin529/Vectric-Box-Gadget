@@ -143,6 +143,13 @@ local function LoadOptionsFromDocumentVariables(doc_vars, options)
       for value, code in pairs(mapping) do if code == saved then options[name] = value; break end end
     end
   end
+  if GetDocumentVariable(doc_vars, "SimpleBoxCreator_sheetHandling") == nil then
+    local legacySingleSheet = GetDocumentVariable(doc_vars, "SimpleBoxCreator_useSingleSheet")
+    if legacySingleSheet ~= nil then
+      options.sheetHandling = legacySingleSheet ~= 0 and "Single" or "As needed"
+    end
+  end
+  options.useSingleSheet = options.sheetHandling == "Single"
   for _, name in ipairs({ "lid", "bottom", "side1", "side2", "end1", "end2" }) do
     local value = GetDocumentVariable(doc_vars, "SimpleBoxCreator_face_" .. name)
     if value ~= nil then options.facesToMake[name] = value ~= 0 end
@@ -184,6 +191,7 @@ function main(script_path)
     lidHoleShape = { Round = 1, Rectangle = 2 },
     lidGripShape = { Square = 1, Rounded = 2, Arc = 3 },
     partLayout = { Auto = 1, Normal = 2, Rotated = 3 },
+    sheetHandling = SheetHandlingCodes,
     fingerEdgeMethod = FingerEdgeMethodCodes,   -- Roundover / Moulding (FingerSides.xlua) -- by Claude 12/1/2026
     ZoomLevel = { Auto = 1, ["100%"] = 2, ["125%"] = 3, ["150%"] = 4,
       ["175%"] = 5, ["200%"] = 6, ["225%"] = 7, ["250%"] = 8 },
@@ -278,6 +286,7 @@ function main(script_path)
   options.no_toolpath = false
   options.create_dogbones = true
   options.useSingleSheet = false --- if true, pack everything onto one sheet and let non-fitting pieces overhang instead of creating new sheets
+  options.sheetHandling = "As needed"
   options.partLayout = "Auto"    --- "Auto" picks whichever orientation fits each part best, "Normal" never rotates parts, "Rotated" always rotates every part 90 degrees
   options.roundover_cut_depth = 0.125      --- cut depth for the finger roundover tool (box joints, no dogbones only)
   options.fingerEdgeMethod = "Roundover"   --- box joints, no dogbones: "Roundover" (roundover bit), "Moulding" (moulding templates) or "MouldingBallNose" (templates, own bit) -- by Claude 12/1/2026, 12/4/2026
@@ -494,18 +503,23 @@ function main(script_path)
   SetSheet(job, base_sheet_name)
 
   -- Moulding profile finger edges: only after every sheet, vector and other
-  -- toolpath is made, and from the sheet the gadget started on (set just above),
-  -- not the last sheet added. Redraw first so the switch takes effect - the
-  -- CaseWorks gadget found a template otherwise lands on the sheet shown before.
+  -- toolpath is made. Individual mode starts the template on a sheet with rails;
+  -- the other modes start on the original sheet. Redraw after switching sheets.
   -- The templates pick up every sheet's rails and profiles by layer name and are
   -- recalculated (FingerSides.xlua). Afterwards the toolpaths are checked against
   -- the sheets that should have them: removed from others, a warning when one is
   -- missing.                                                    -- by Claude 12/1/2026, 12/2/2026
   if mouldingSheets and #mouldingSheets > 0 and not options.no_toolpath then
+    if options.sheetHandling == "Individual" and not SetSheet(job, mouldingSheets[1]) then
+      return false
+    end
     pcall(function() job:Refresh2DView() end)
     -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026; Ball nose: its own bit -- by Claude 12/4/2026
     CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool, mouldingSheets,
       UsesMouldingBallNose(options) and options.moulding_tool or nil)
+    if options.sheetHandling == "Individual" and not SetSheet(job, base_sheet_name) then
+      return false
+    end
   end
 
   -- Moulding: the cutouts were held back so they come after the moulding
@@ -652,6 +666,42 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
       flip_face = MakeFrontGrooveFlipFace(faces[i])
       break
     end
+  end
+
+  if options.sheetHandling == "Individual" then
+    local sheet_names = {}
+    local sheet_width, sheet_height = job.XLength, job.YLength
+    for i = 1, #faces do
+      local face = faces[i]
+      ArrangeContours({face}, part_gap, sheet_width, sheet_height, clampingMargin, options.partLayout)
+      job.SheetManager.ActiveSheetId = base_sheet_id
+      local name = SheetCreateUnique(job, GetFriendlyFaceLabel(face), 1, true)
+      if name == nil then return nil end
+      local thickness = options.thickness
+      if face.facetype == FaceType.Bottom and IsSeparateBottom(options) then
+        thickness = options.bottomThickness
+      elseif face.facetype == FaceType.Lid and IsSeparateLid(options) then
+        thickness = options.lidThickness
+      elseif face.facetype == FaceType.Divider then
+        thickness = DividerThickness(options)
+      end
+      if thickness ~= options.thickness and not SheetSetThickness(job, name, sheet_width, sheet_height, thickness) then
+        DisplayMessageBox("Unable to set the thickness of sheet: " .. name)
+        return nil
+      end
+      sheet_names[i] = name
+      face.sheet_number = i
+    end
+    if flip_face ~= nil then
+      job.SheetManager.ActiveSheetId = base_sheet_id
+      local name = SheetCreateUnique(job, G_flipSheetName, 1, true)
+      if name == nil then return nil end
+      sheet_names[#sheet_names + 1] = name
+      flip_face.sheet_number = #sheet_names
+      faces[#faces + 1] = flip_face
+    end
+    job.SheetManager.ActiveSheetId = base_sheet_id
+    return faces, #sheet_names, sheet_names
   end
 
   local bottom_faces = {}
