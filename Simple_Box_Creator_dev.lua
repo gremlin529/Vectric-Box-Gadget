@@ -103,7 +103,7 @@ G_mouldingUseBoxTool = true
 -- finger edges the template in Templates (UsesMouldingApi in Helpers.xlua).
 --                                                               -- by Claude 12/11/2026
 G_useMouldingApi = true
--- Finger edges made through the API: the finishing pass's stepover, times the
+-- Finger edges made through the API: the moulding toolpath's stepover, times the
 -- cutting bit diameter. The Ball nose bit keeps its own stepover. The API
 -- always uses the box's bit for Moulding, whatever G_mouldingUseBoxTool says.
 --                                                               -- by Claude 12/11/2026
@@ -113,14 +113,15 @@ G_fingerMouldingStepover = 0.1
 -- The rails start this far past the part's edge and stop this far short of the
 -- socket's bottom, both times the cutting bit diameter (0.5 = the bit's edge
 -- ends on the socket's bottom, as the last flute did). The wall sits
--- G_dovetailMouldingClearance into the material (the 0.02 the flutes used), and
--- the clearance (roughing) pass leaves G_dovetailMouldingRoughingAllowance bit
--- diameters for the finishing pass (the finger edges use that one too, when made
--- through the API).                                             -- by Claude 12/11/2026
+-- G_dovetailMouldingClearance into the material (the 0.02 the flutes used).
+--                                                               -- by Claude 12/11/2026
 G_dovetailRailEdgeExtension = 0.5
 G_dovetailRailDeepTrim = 0.5
 G_dovetailMouldingClearance = 0.02
-G_dovetailMouldingRoughingAllowance = 0.1
+-- Moulding through the API with a second bit (Ball nose): the cutting bit is the
+-- area clearance tool and leaves this much for the finishing bit, times the
+-- cutting bit diameter. With one bit there is no clearance pass. -- by Claude 12/11/2026
+G_mouldingRoughingAllowance = 0.1
 
 local libraryModule
 

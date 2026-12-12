@@ -40,22 +40,26 @@ end
 
 -- One moulding toolpath for the selected vectors (rails first, the profile
 -- selected last), for the dovetail walls and the finger edges alike. clear_tool
--- roughs first, leaving G_dovetailMouldingRoughingAllowance of its diameter, then
--- finish_tool does the finishing pass. Returns the id, or nil and the reason.
+-- nil: "Use larger area clearance tool" is off and finish_tool does it all (only
+-- one bit). Given (a second bit): it roughs first, leaving
+-- G_mouldingRoughingAllowance of its diameter, then finish_tool does the
+-- finishing pass. Returns the id, or nil and the reason.
 --                                                             -- by Claude 12/11/2026
 function CreateMouldingToolpathFromSelection(name, finish_tool, clear_tool)
   if rawget(_G, "MouldingParameterData") == nil then
     return nil, "MouldingParameterData is missing"
   end
   local ok, id, reason = pcall(function()
-    local clear_diameter = ConvertUnitsFrom(clear_tool.ToolDia, clear_tool, MaterialBlock())
     local data = MouldingParameterData()
     data.StartDepth = 0.0
     data.VaryStepover = true   -- smoother slope (seen in VCarve) -- by Claude 12/11/2026
     data.UseSharpCorners = false
     data.DoRamping = false
     data.AutomaticBoundaryOffset = true
-    data.RoughingAllowance = (G_dovetailMouldingRoughingAllowance or 0) * clear_diameter
+    if clear_tool ~= nil then
+      data.RoughingAllowance = (G_mouldingRoughingAllowance or 0) *
+        ConvertUnitsFrom(clear_tool.ToolDia, clear_tool, MaterialBlock())
+    end
     return ToolpathManager():CreateMouldingToolpath(
       name, finish_tool, clear_tool, data, GeometrySelector(), true, true)
   end)

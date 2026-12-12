@@ -694,16 +694,17 @@ end
 | made through the API instead of the template, with the same settings as the
 | dovetail moulding (CreateMouldingToolpathFromSelection).
 | objects: what AddFingerSideMouldingVectors returned for the sheet.
-| The box's bit roughs at its own stepover and finishes at
-| G_fingerMouldingStepover of its diameter. moulding_tool (Ball nose): when
-| given, that bit does both passes instead, at its own stepover.
+| The box's bit cuts it alone, at G_fingerMouldingStepover of its diameter, with
+| no clearance pass. moulding_tool (Ball nose): when given, that bit finishes at
+| its own stepover, and the box's bit (the one that cuts the Finger Clearance)
+| is the area clearance tool.
 |                                                              -- by Claude 12/11/2026
 ]]
 function CreateFingerMouldingToolpath(job, objects, box_tool, moulding_tool, sheet_name)
   if #objects < 2 then return true end   -- only the profile: every rail was shorter than the trim
-  local clear_tool, finish_tool = box_tool, nil
+  local clear_tool, finish_tool = nil, nil
   if Tool_ok(moulding_tool) then
-    clear_tool, finish_tool = moulding_tool, moulding_tool
+    clear_tool, finish_tool = box_tool, moulding_tool
   else
     finish_tool = CopyToolWithStepover(box_tool, G_fingerMouldingStepover)
   end

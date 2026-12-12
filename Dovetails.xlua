@@ -677,9 +677,8 @@
 
   --[[ CreateDovetailMouldingToolpaths
   | One toolpath per group from AddDovetailMouldingVectorsForFaces, cut with the
-  | box's bit: the deepest part goes right through the material, so the same bit
-  | roughs it out first. Returns the problems as a list of strings (empty when
-  | all went).
+  | box's bit alone, so without a clearance pass. Returns the problems as a list
+  | of strings (empty when all went).
   ]]
   function CreateDovetailMouldingToolpaths(job, groups, tool, sheet_name)
     local problems = {}
@@ -695,7 +694,7 @@
       end
       objects[#objects + 1] = g.profile   -- the last one selected is the profile
       if SelectExactObjects(job, objects) then
-        local id, reason = CreateMouldingToolpathFromSelection(name, tool, tool)
+        local id, reason = CreateMouldingToolpathFromSelection(name, tool, nil)
         if id == nil then
           problems[#problems + 1] = string.format("%s%s: %s", name,
             sheet_name and (" (sheet " .. sheet_name .. ")") or "", reason)
