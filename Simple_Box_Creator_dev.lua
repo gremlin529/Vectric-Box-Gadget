@@ -96,6 +96,18 @@ G_fingerClearanceEndGapLength = 1.0
 -- recalculate; false = they keep the template's own bit (FingerSides.xlua).
 --                                                               -- by Claude 12/2/2026
 G_mouldingUseBoxTool = true
+-- Moulding toolpaths made through the API, on VCarve 13 and later. true = the
+-- dovetail socket walls are cut by a Dovetail Moulding toolpath, and the Moulding
+-- and Ball nose finger edges get their toolpath from the API too. false (and
+-- always before version 13) = the dovetails get the fluting toolpath and the
+-- finger edges the template in Templates (UsesMouldingApi in Helpers.xlua).
+--                                                               -- by Claude 12/11/2026
+G_useMouldingApi = true
+-- Finger edges made through the API: the finishing pass's stepover, times the
+-- cutting bit diameter. The Ball nose bit keeps its own stepover. The API
+-- always uses the box's bit for Moulding, whatever G_mouldingUseBoxTool says.
+--                                                               -- by Claude 12/11/2026
+G_fingerMouldingStepover = 0.1
 -- Dovetail Moulding (VCarve 13 and later, Dovetails.xlua): the angled socket
 -- walls are cut by a moulding toolpath with the cutting bit instead of flutes.
 -- The rails start this far past the part's edge and stop this far short of the
@@ -103,7 +115,8 @@ G_mouldingUseBoxTool = true
 -- ends on the socket's bottom, as the last flute did). The wall sits
 -- G_dovetailMouldingClearance into the material (the 0.02 the flutes used), and
 -- the clearance (roughing) pass leaves G_dovetailMouldingRoughingAllowance bit
--- diameters for the finishing pass.                             -- by Claude 12/11/2026
+-- diameters for the finishing pass (the finger edges use that one too, when made
+-- through the API).                                             -- by Claude 12/11/2026
 G_dovetailRailEdgeExtension = 0.5
 G_dovetailRailDeepTrim = 0.5
 G_dovetailMouldingClearance = 0.02
@@ -1069,6 +1082,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
     -- this is so we can decide which tool paths to create
     local jointsOnSheet = {false, false, false, false}
 
+    local finger_moulding = nil   -- rails + profile for the API's moulding toolpath -- by Claude 12/11/2026
     local sheet_faces = {}
     local main_faces = {}    -- everything cut from the full material thickness
     local bottom_faces = {}  -- a Grooved bottom thinner than the material (own layers + own cutout depth)
@@ -1183,9 +1197,13 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
       -- after the last sheet.                                  -- by Claude 12/1/2026
       if not options.create_dogbones and not options.dovetailJoint then
         if UsesMouldingFingerEdges(options) then
-          if AddFingerSideMouldingVectors(job, fingerSideContours, 0.5 * converted_tool_diameter)
-              and jointsOnSheet[FaceJointType.Fingers] then
-            mouldingSheets[#mouldingSheets + 1] = sheet_name   -- by Claude 12/2/2026
+          local moulding_objects = AddFingerSideMouldingVectors(job, fingerSideContours, 0.5 * converted_tool_diameter)
+          if moulding_objects and jointsOnSheet[FaceJointType.Fingers] then
+            if UsesMouldingApi() then
+              finger_moulding = moulding_objects   -- made below, no template -- by Claude 12/11/2026
+            else
+              mouldingSheets[#mouldingSheets + 1] = sheet_name   -- by Claude 12/2/2026
+            end
           end
           -- Finger Clearance: across the throat of each gap between fingers,
           -- cut with the cutting bit before the parts are cut out (with
@@ -1261,7 +1279,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         end
         if options.dovetailJoint and dovetail_moulding ~= nil and #dovetail_moulding > 0 then
           local problems = CreateDovetailMouldingToolpaths(
-            job, dovetail_moulding, options.tool, converted_tool_diameter, sheet_name)
+            job, dovetail_moulding, options.tool, sheet_name)
           if #problems > 0 then
             DisplayMessageBox("The dovetail moulding toolpath could not be made:\n" ..
               table.concat(problems, "\n") ..
@@ -1273,11 +1291,18 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         -- Divider slots, cut right through before the parts are cut free (Dividers.xlua) -- by Claude 11/26/2026
         CreateDividerSlotToolpath(job, options, slot_objects, sheet_faces)   -- sheet_faces: blind sockets -- by Claude 12/04/2026
 
+        -- Finger edges through the V13 API: made here, on the sheet itself, so
+        -- the cutouts can follow right away (FingerSides.xlua). -- by Claude 12/11/2026
+        if finger_moulding ~= nil then
+          CreateFingerMouldingToolpath(job, finger_moulding, options.tool,
+            UsesMouldingBallNose(options) and options.moulding_tool or nil, sheet_name)
+        end
+
         -- The cutouts come last, after anything that rounds the finger edges, so
         -- the parts aren't cut free (and can't move) before that is cut. The
         -- roundover toolpath is already made above, with the vectors. The
         -- moulding toolpaths only come from the templates in main(), after every
-        -- sheet, so with Moulding the cutouts are handed back (pendingCutouts)
+        -- sheet, so with those the cutouts are handed back (pendingCutouts)
         -- and main() makes them after the moulding.             -- by Claude 12/4/2026
         local function MakeCutouts()
         if cutout_objects ~= nil then
@@ -1327,7 +1352,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
             DividerCutoutName(options))
         end
         end -- MakeCutouts
-        if UsesMouldingFingerEdges(options) then
+        if UsesMouldingFingerEdges(options) and not UsesMouldingApi() then
           pendingCutouts[#pendingCutouts + 1] = { sheet = sheet_name, make = MakeCutouts }   -- by Claude 12/4/2026
         else
           MakeCutouts()

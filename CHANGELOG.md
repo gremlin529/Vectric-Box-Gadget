@@ -4,6 +4,12 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 ### 2026-12-11
 
+- **Moulding toolpaths through the V13 API: finger edges too, and a switch** (not yet run in VCarve)
+  New `G_useMouldingApi` in `Simple_Box_Creator_dev.lua` (default true), effective on version 13 and later (`UsesMouldingApi`, Helpers.xlua). Off, or on older versions, the dovetails get the fluting toolpath and the finger edges the template, as before.
+  - **Finger edges:** with it on, Moulding and Ball nose no longer load `Finger Moulding.ToolpathTemplate`. Each sheet's "Finger Moulding" toolpath is made from the same rails and profile by `CreateFingerMouldingToolpath` (FingerSides.xlua), before that sheet's cutouts, so they aren't held back. The check for a missing template is skipped.
+  - **Settings:** the same as the dovetail moulding, from the shared `CreateMouldingToolpathFromSelection` (Helpers.xlua): Vary Stepover and the automatic boundary offset on, sharp corners and ramping off, a clearance pass with the same bit first.
+  - **Bit:** the box's bit, finishing at `G_fingerMouldingStepover` (10% of its diameter) and roughing at its own stepover. Ball nose uses its own bit and stepover for both passes.
+
 - **Individual / Assembled: an empty starting sheet is used** (not yet run in VCarve)
   When the sheet the gadget starts on has no objects and no toolpaths, it takes one of the parts and is renamed after it, instead of being left over empty. It takes the first part cut from the full material thickness, because new sheets copy the starting sheet. If there is none, it takes the last part. `ActiveSheetIsEmpty` and `SheetRenameUnique` are new in SheetArrangement.xlua, `SheetMayHaveToolpaths` in FingerSides.xlua. Version 13 counts the objects on the sheet (`SheetEntry.ObjectCount`); on older versions every layer in the job has to be empty. If the sheet can't be renamed, a new one is made as before.
 

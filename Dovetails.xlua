@@ -585,10 +585,11 @@
   G_dovetailProfileLayerName = "Dovetail Profile"
   G_dovetailMouldingName     = "Dovetail Moulding"
 
-  -- On V13 and later the dovetail walls are cut by a moulding toolpath, older
-  -- versions keep the fluting vectors / toolpath.          -- by Claude 12/11/2026
+  -- On V13 and later the dovetail walls are cut by a moulding toolpath; older
+  -- versions, or with G_useMouldingApi off (main file), keep the fluting
+  -- vectors / toolpath.                                    -- by Claude 12/11/2026
   function UsesDovetailMoulding()
-    return IsV13OrLater()
+    return UsesMouldingApi()
   end
 
   -- How far the slope reaches into the material at the top face.
@@ -674,39 +675,13 @@
     return groups
   end
 
-  -- One moulding toolpath for a group's rails and profile, which must be
-  -- selected already (profile last). Returns the id, or nil and the reason.
-  local function CreateDovetailMouldingToolpath(name, tool, tool_diameter)
-    if rawget(_G, "MouldingParameterData") == nil then
-      return nil, "MouldingParameterData is missing"
-    end
-    local tpm = ToolpathManager()
-    local ok, id, reason = pcall(function()
-      local data = MouldingParameterData()
-      data.StartDepth = 0.0
-      data.VaryStepover = true   -- smoother slope (seen in VCarve) -- by Claude 12/11/2026
-      data.UseSharpCorners = false
-      data.DoRamping = false
-      data.AutomaticBoundaryOffset = true
-      data.RoughingAllowance = (G_dovetailMouldingRoughingAllowance or 0) * tool_diameter
-      -- The deepest part goes right through the material: a clearance pass with
-      -- the same bit roughs it out first, then the finishing pass.
-      return tpm:CreateMouldingToolpath(name, tool, tool, data, GeometrySelector(), true, true)
-    end)
-    if not ok then
-      return nil, tostring(id)
-    end
-    if id == nil then
-      return nil, reason or "no reason given"
-    end
-    return id
-  end
-
   --[[ CreateDovetailMouldingToolpaths
   | One toolpath per group from AddDovetailMouldingVectorsForFaces, cut with the
-  | box's bit. Returns the problems as a list of strings (empty when all went).
+  | box's bit: the deepest part goes right through the material, so the same bit
+  | roughs it out first. Returns the problems as a list of strings (empty when
+  | all went).
   ]]
-  function CreateDovetailMouldingToolpaths(job, groups, tool, tool_diameter, sheet_name)
+  function CreateDovetailMouldingToolpaths(job, groups, tool, sheet_name)
     local problems = {}
     for i = 1, #groups do
       local g = groups[i]
@@ -720,7 +695,7 @@
       end
       objects[#objects + 1] = g.profile   -- the last one selected is the profile
       if SelectExactObjects(job, objects) then
-        local id, reason = CreateDovetailMouldingToolpath(name, tool, tool_diameter)
+        local id, reason = CreateMouldingToolpathFromSelection(name, tool, tool)
         if id == nil then
           problems[#problems + 1] = string.format("%s%s: %s", name,
             sheet_name and (" (sheet " .. sheet_name .. ")") or "", reason)

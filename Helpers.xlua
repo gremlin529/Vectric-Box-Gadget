@@ -30,6 +30,44 @@ function IsV13OrLater()
   return version ~= nil and version >= 13.0
 end
 
+-- True when moulding toolpaths are made through the V13 API
+-- (CreateMouldingToolpathFromSelection): G_useMouldingApi in the main file is on
+-- and this is version 13 or later. Otherwise dovetail sockets get the fluting
+-- toolpath and finger edges the moulding template.            -- by Claude 12/11/2026
+function UsesMouldingApi()
+  return G_useMouldingApi and IsV13OrLater()
+end
+
+-- One moulding toolpath for the selected vectors (rails first, the profile
+-- selected last), for the dovetail walls and the finger edges alike. clear_tool
+-- roughs first, leaving G_dovetailMouldingRoughingAllowance of its diameter, then
+-- finish_tool does the finishing pass. Returns the id, or nil and the reason.
+--                                                             -- by Claude 12/11/2026
+function CreateMouldingToolpathFromSelection(name, finish_tool, clear_tool)
+  if rawget(_G, "MouldingParameterData") == nil then
+    return nil, "MouldingParameterData is missing"
+  end
+  local ok, id, reason = pcall(function()
+    local clear_diameter = ConvertUnitsFrom(clear_tool.ToolDia, clear_tool, MaterialBlock())
+    local data = MouldingParameterData()
+    data.StartDepth = 0.0
+    data.VaryStepover = true   -- smoother slope (seen in VCarve) -- by Claude 12/11/2026
+    data.UseSharpCorners = false
+    data.DoRamping = false
+    data.AutomaticBoundaryOffset = true
+    data.RoughingAllowance = (G_dovetailMouldingRoughingAllowance or 0) * clear_diameter
+    return ToolpathManager():CreateMouldingToolpath(
+      name, finish_tool, clear_tool, data, GeometrySelector(), true, true)
+  end)
+  if not ok then
+    return nil, tostring(id)
+  end
+  if id == nil then
+    return nil, reason or "no reason given"
+  end
+  return id
+end
+
 SheetHandlingCodes = { Single = 1, ["As needed"] = 2, Individual = 3, Assembled = 4 }
 
 -- Sheet handling "Assembled" (VCarve 13+, Assembly.xlua): every part on a sheet of

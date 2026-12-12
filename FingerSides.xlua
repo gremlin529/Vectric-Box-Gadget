@@ -14,6 +14,9 @@
 --                 recalculated; plus a "Finger Clearance" cut across the
 --                 throat of each gap between fingers. (Until 12/8/2026 the two
 --                 directions had layers, profiles and templates of their own.)
+--                 On V13 with G_useMouldingApi on, the toolpath is made through
+--                 the API instead of the template
+--                 (CreateFingerMouldingToolpath).         -- by Claude 12/11/2026
 -- Either way the finger sides are first moved by the allowance
 -- (ApplyFingerSideAllowance).                                 -- by Claude 12/8/2026
 --   "MouldingBallNose" - the same moulding, but its toolpaths are cut with a
@@ -508,7 +511,8 @@ end
 
 -- Each line as a vector of its own on the layer (not grouped), so the
 -- template's layer selection takes every rail.
-local function AddRails(job, lines, layer_name, trim)
+-- The vectors are also added to the list `objects`.           -- by Claude 12/11/2026
+local function AddRails(job, lines, layer_name, trim, objects)
   -- Each line is reversed (same place, other end first): as the finger code
   -- draws them they start at the wrong end for their layer's name - in VCarve
   -- the InsideOut lines started at the box's outside edge.   -- by Claude 12/1/2026
@@ -537,7 +541,9 @@ local function AddRails(job, lines, layer_name, trim)
       end
     end
     if line then
-      layer:AddObject(CreateCadContour(line), true)
+      local rail = CreateCadContour(line)
+      layer:AddObject(rail, true)
+      objects[#objects + 1] = rail
     end
   end
 end
@@ -562,14 +568,17 @@ end
 | (an OutsideIn Profile, 0 degrees anti-clockwise to 90, was dropped 12/8/2026)
 |                                                              -- by Claude 12/1/2026
 | The profile sits to the left of the job, outside the material, on every
-| sheet with finger sides. Returns true when any finger sides were added.
+| sheet with finger sides. Returns the vectors added, the rails first and the
+| profile last (the order a moulding toolpath wants them selected in), or nil
+| when the sheet has no finger sides.
 |                                                              -- by Claude 12/1/2026
 ]]
 function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
   local inside_out, outside_in = SplitFingerSides(fingerSideContours)
   if #inside_out == 0 and #outside_in == 0 then
-    return false
+    return nil
   end
+  local objects = {}
   -- The two sides of each finger run opposite ways (checked in VCarve
   -- 12/1/2026: reversing the rails of the swapped version made the roundover
   -- right, which is this).                                    -- by Claude 12/1/2026
@@ -579,16 +588,17 @@ function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
   -- Both directions on the one Finger Rail layer, each still running its own
   -- way, so the one profile and template do all of them (tried by hand in
   -- VCarve). No OutsideIn layers any more.                   -- by Claude 12/8/2026
-  AddRails(job, outside_in, G_fingerRailLayerName, trim)
-  AddRails(job, inside_out, G_fingerRailLayerName, trim)
+  AddRails(job, outside_in, G_fingerRailLayerName, trim, objects)
+  AddRails(job, inside_out, G_fingerRailLayerName, trim, objects)
 
   -- the one arc, left of the job's bottom left corner (where the InsideOut arc
   -- always was)                                               -- by Claude 12/8/2026
   local y = job.MinY + radius
   local profile_centre = Point2D(job.MinX - 6*radius, y)
-  job.LayerManager:GetLayerWithName(G_fingerProfileLayerName):AddObject(
-    CreateCadContour(QuarterArc(profile_centre, radius, 180, true)), true)
-  return true
+  local profile = CreateCadContour(QuarterArc(profile_centre, radius, 180, true))
+  job.LayerManager:GetLayerWithName(G_fingerProfileLayerName):AddObject(profile, true)
+  objects[#objects + 1] = profile
+  return objects
 end
 
 -- An id (toolpath, sheet) as a string, so ids can be compared and used as table
@@ -677,6 +687,40 @@ local function CopyToolWithStepover(tool, fraction)
     copy.Stepover = tool.Stepover
   end
   return copy
+end
+
+--[[  ---------------- CreateFingerMouldingToolpath ----------------
+| V13 with G_useMouldingApi on: the active sheet's finger moulding toolpath,
+| made through the API instead of the template, with the same settings as the
+| dovetail moulding (CreateMouldingToolpathFromSelection).
+| objects: what AddFingerSideMouldingVectors returned for the sheet.
+| The box's bit roughs at its own stepover and finishes at
+| G_fingerMouldingStepover of its diameter. moulding_tool (Ball nose): when
+| given, that bit does both passes instead, at its own stepover.
+|                                                              -- by Claude 12/11/2026
+]]
+function CreateFingerMouldingToolpath(job, objects, box_tool, moulding_tool, sheet_name)
+  if #objects < 2 then return true end   -- only the profile: every rail was shorter than the trim
+  local clear_tool, finish_tool = box_tool, nil
+  if Tool_ok(moulding_tool) then
+    clear_tool, finish_tool = moulding_tool, moulding_tool
+  else
+    finish_tool = CopyToolWithStepover(box_tool, G_fingerMouldingStepover)
+  end
+
+  local id, reason = nil, "the rails and profile could not be selected"
+  if SelectExactObjects(job, objects) then
+    id, reason = CreateMouldingToolpathFromSelection("Finger Moulding", finish_tool, clear_tool)
+  end
+  job.Selection:Clear()
+  if id == nil then
+    DisplayMessageBox("The finger moulding toolpath could not be made on sheet " ..
+      tostring(sheet_name) .. ":\n" .. tostring(reason) ..
+      "\n\nThe rails and profile are on the \"" .. G_fingerRailLayerName ..
+      "\" and \"" .. G_fingerProfileLayerName .. "\" layers, to make it by hand.")
+    return false
+  end
+  return true
 end
 
 --[[  ---------------- CheckMouldingToolpathSheets ----------------

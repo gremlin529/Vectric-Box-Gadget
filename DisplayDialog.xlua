@@ -1654,7 +1654,8 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
     local roundover_needed = (not options.no_toolpath) and (not options.dovetailJoint) and (not options.create_dogbones)
       and not UsesMouldingFingerEdges(options)
     -- Moulding profile: its toolpaths come from the Templates folder, which has to be there -- by Claude 12/1/2026
-    if (not options.no_toolpath) and UsesMouldingFingerEdges(options) then
+    -- made through the V13 API: no template needed -- by Claude 12/11/2026
+    if (not options.no_toolpath) and UsesMouldingFingerEdges(options) and not UsesMouldingApi() then
       local missing = MissingMouldingTemplates(G_scriptPath)
       if #missing > 0 then
         DisplayMessageBox("The moulding toolpath templates are missing:\n\n" .. table.concat(missing, "\n")
