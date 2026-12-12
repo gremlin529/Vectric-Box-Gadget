@@ -4,6 +4,12 @@ Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` br
 
 ### 2026-12-11
 
+- **Individual / Assembled: an empty starting sheet is used** (not yet run in VCarve)
+  When the sheet the gadget starts on has no objects and no toolpaths, it takes one of the parts and is renamed after it, instead of being left over empty. It takes the first part cut from the full material thickness, because new sheets copy the starting sheet. If there is none, it takes the last part. `ActiveSheetIsEmpty` and `SheetRenameUnique` are new in SheetArrangement.xlua, `SheetMayHaveToolpaths` in FingerSides.xlua. Version 13 counts the objects on the sheet (`SheetEntry.ObjectCount`); on older versions every layer in the job has to be empty. If the sheet can't be renamed, a new one is made as before.
+
+- **Assembled: can't switch to the Assembly View when done**
+  The V13 API has no call for it. `SimulationManager:ShowSimulation` shows the toolpath preview, and `VectricJob:CaptureView` only writes a picture of the assembly to a file.
+
 - **Machining & Layout: wider fields**
   The Allowance, Part Spacing and Clamping Margin boxes and the Dogbones, Sheet handling and Part Layout dropdowns are 20px wider (115px; `stylesheets/layout-css-8.css`, and 105px in the page's IE7-only style, where padding and borders come on top). The Joint Widths boxes (Dovetail Angle, Side / Lid / Bottom joints) get the same 115px labels and boxes (new `joint-widths` class), so they line up with the Machining & Layout ones. The Joint Widths panel is now titled **Joints**, since it holds the Dovetail Angle too. Not yet checked in IE7 (mshta).
 

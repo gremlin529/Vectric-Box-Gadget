@@ -519,6 +519,8 @@ function main(script_path)
   if not required_sheets then
     return false
   end
+  -- Individual / Assembled rename an empty starting sheet after the part put on it -- by Claude 12/11/2026
+  base_sheet_name = job.SheetManager:GetSheetName(base_sheet_id)
 
   local _, mouldingSheets, pendingCutouts = CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
 
@@ -668,6 +670,9 @@ end -- CreateBoxFaces
 |  single sheet if options.useSingleSheet is set), then make sure each sheet the
 |  layout used actually exists in the job's Sheet Manager.
 |
+|  Individual / Assembled: an empty starting sheet is used for one of the parts
+|  and renamed after it.
+|
 |  Returns the (now positioned) faces and the number of sheets used, or nil, nil
 |  if a required sheet could not be created.
 |
@@ -701,6 +706,34 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
   if UsesIndividualSheets(options) then   -- Individual or Assembled -- by Claude 12/11/2026
     local sheet_names = {}
     local sheet_width, sheet_height = job.XLength, job.YLength
+
+    local function FaceStock(face)
+      if face.facetype == FaceType.Bottom and IsSeparateBottom(options) then
+        return options.bottomThickness
+      elseif face.facetype == FaceType.Lid and IsSeparateLid(options) then
+        return options.lidThickness
+      elseif face.facetype == FaceType.Divider then
+        return DividerThickness(options)
+      end
+      return options.thickness
+    end
+
+    -- Started on an empty sheet: it takes one of the parts and is renamed after
+    -- it, instead of being left over. New sheets copy the starting sheet, so that
+    -- is the first part cut from the full material thickness; if there is none,
+    -- the last part, when no more sheets are to be copied.    -- by Claude 12/11/2026
+    local reuse_index = nil
+    job.SheetManager.ActiveSheetId = base_sheet_id
+    if #faces > 0 and ActiveSheetIsEmpty(job) then
+      reuse_index = #faces
+      for i = 1, #faces do
+        if FaceStock(faces[i]) == options.thickness then
+          reuse_index = i
+          break
+        end
+      end
+    end
+
     for i = 1, #faces do
       local face = faces[i]
       if options.sheetHandling == "Assembled" then
@@ -708,16 +741,15 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
       end
       ArrangeContours({face}, part_gap, sheet_width, sheet_height, clampingMargin, options.partLayout)
       job.SheetManager.ActiveSheetId = base_sheet_id
-      local name = SheetCreateUnique(job, GetFriendlyFaceLabel(face), 1, true)
-      if name == nil then return nil end
-      local thickness = options.thickness
-      if face.facetype == FaceType.Bottom and IsSeparateBottom(options) then
-        thickness = options.bottomThickness
-      elseif face.facetype == FaceType.Lid and IsSeparateLid(options) then
-        thickness = options.lidThickness
-      elseif face.facetype == FaceType.Divider then
-        thickness = DividerThickness(options)
+      local name = nil
+      if i == reuse_index then
+        name = SheetRenameUnique(job, base_sheet_id, GetFriendlyFaceLabel(face))
       end
+      if name == nil then   -- not the reused sheet, or it could not be renamed
+        name = SheetCreateUnique(job, GetFriendlyFaceLabel(face), 1, true)
+      end
+      if name == nil then return nil end
+      local thickness = FaceStock(face)
       if thickness ~= options.thickness and not SheetSetThickness(job, name, sheet_width, sheet_height, thickness) then
         DisplayMessageBox("Unable to set the thickness of sheet: " .. name)
         return nil

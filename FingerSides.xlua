@@ -630,6 +630,20 @@ local function AllToolpaths(tpm)
   return list
 end
 
+-- True when the sheet has toolpaths, or when that can't be told (a toolpath's
+-- sheet, or the list itself, can't be read).                  -- by Claude 12/11/2026
+function SheetMayHaveToolpaths(sheet_id)
+  local wanted = IdKey(sheet_id)
+  local ok, found = pcall(function()
+    for _, tp in ipairs(AllToolpaths(ToolpathManager())) do
+      local key = ToolpathSheetKey(tp)
+      if key == nil or key == wanted then return true end
+    end
+    return false
+  end)
+  return not ok or found
+end
+
 -- Stepover of a toolpath's bit as a fraction of its diameter (both are in the
 -- tool's own units), or nil when it can't be read.            -- by Claude 12/2/2026
 local function ToolpathStepoverFraction(tp)
