@@ -240,8 +240,20 @@ body {
 .machining-layout .field-row label {
     width: 115px;
 }
+/* Joint Widths: label and boxes sized as in Machining & Layout, so the boxes
+   line up with the ones below -- by Claude 12/11/2026 */
+.joint-widths .field-row label {
+    width: 115px;
+}
+.joint-widths .field-row input {
+    width: 115px;
+}
+/* the edit boxes 20px wider than elsewhere, the dropdowns below to match -- by Claude 12/11/2026 */
+.machining-layout .field-row input {
+    width: 115px;
+}
 .machining-layout .field-row select {
-    width: 95px;
+    width: 115px;   /* 20px wider, matches the inputs -- by Claude 12/11/2026 */
     padding: 0;
     font-family: Tahoma, Arial, sans-serif;
 }

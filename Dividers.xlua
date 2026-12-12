@@ -638,11 +638,14 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
     local divider_height = j.z_top - j.z_bot
     local grooves = DividerUsesGrooves(options)
     local loose = DividerIsLooseInsert(options)   -- no joints into the box at all -- by Claude 12/04/2026 (hardi)
-    if loose and (tonumber(options.dividerClearance) or 0) < 0 then
+    -- Grooved on a dovetail box: the along dividers stop the Clearance short of
+    -- Front / Back, so the same limits apply to them        -- by Claude 12/11/2026
+    local floats = DividerAlongFloats(options) and DividerCount(options, "along") > 0
+    if (loose or floats) and (tonumber(options.dividerClearance) or 0) < 0 then
       clearance_message = "The clearance must be 0 or more."
-    elseif loose and DividerCrosses(options) then
+    elseif (loose or floats) and DividerCrosses(options) then
       -- not into the half-lap notches                    -- by Claude 12/04/2026 (hardi)
-      local max = DividerLooseMaxClearance(options)
+      local max = DividerLooseMaxClearance(options, (not loose) and "along" or nil)
       if max ~= nil and DividerLooseClearance(options) > max + 0.0001 then
         if max < 0 then
           clearance_message = "The outermost dividers are too close to the walls: there is less than one divider thickness between their notches and the ends, even with no clearance."
@@ -655,6 +658,15 @@ function ValidateDividers(dialog, options, report_as_dialog, effective_diameter,
     -- length less the allowance) must be left with something  -- by Claude 12/04/2026
     if DividerUsesBlindFingers(options) and options.dovetailJoint and general == "" then
       general = "Blind fingers can't be used with dovetail joints - some of the parts are cut from their outside face, so their sockets would show. Use Fingers or Grooved."
+    end
+    -- Grooved on a dovetail box: the along dividers have no grooves in Front /
+    -- Back and only stand up by half lapping with an across divider -- by Claude 12/11/2026
+    if DividerAlongFloats(options) and DividerCount(options, "along") > 0
+        and DividerCount(options, "across") == 0 and general == "" then
+      general = "Grooved dividers on a dovetail box need at least one divider across (between Left and Right): " ..
+        "Front and Back are cut from their outside face, so they get no grooves, and the dividers running " ..
+        "between them stop the Clearance short of them, held up where they cross an across divider. " ..
+        "Set Direction to Across or Both, or use Fingers or Loose insert."
     end
     if DividerUsesBlindFingers(options) then
       local fl = tonumber(options.dividerFingerLength) or 0
@@ -1078,7 +1090,23 @@ function DividerJoints(options, facesToMake)
   -- along dividers joint into Front (end1) / Back (end2)  -- by Claude 11/27/2026 (hardi)
   j.end1 = (facesToMake.end1 or tabsForMissing) and true or false
   j.end2 = (facesToMake.end2 or tabsForMissing) and true or false
+  -- Grooved with dovetails: no grooves in Front / Back (DividerAlongFloats) -- by Claude 12/11/2026
+  if DividerAlongFloats(options) then
+    j.end1 = false
+    j.end2 = false
+  end
   return j
+end
+
+-- Grooved dividers on a dovetail box: Front and Back are cut from their outside
+-- face (see MakeEndFace), so a groove pocketed into them would be on the
+-- outside. They get none; the along dividers stop the Clearance short of Front
+-- and Back, as a loose insert does, and are held up by the across dividers they
+-- half lap with - which is why there must be at least one across divider
+-- (ValidateDividers). The across dividers keep their grooves in Left / Right.
+--                                                             -- by Claude 12/11/2026
+function DividerAlongFloats(options)
+  return DividerUsesGrooves(options) and (options.dovetailJoint and true or false)
 end
 
 -- Fingers along an edge `length` long, `width` wide, evenly spaced with a gap
@@ -1372,6 +1400,13 @@ function MakeGroovedDividerFace(options, facesToMake, index, axis)
   local gT = j.lid and g or 0
   local xl = sp.x + t
   local xr = sp.x + f.length - t
+  -- dovetail box: the along dividers stop the Clearance short of Front / Back
+  -- (no tongues there, DividerJoints)                     -- by Claude 12/11/2026
+  if (axis or "across") == "along" and DividerAlongFloats(options) then
+    local c = DividerLooseClearance(options)
+    xl = xl + c
+    xr = xr - c
+  end
   local yb = sp.y + j.z_bot
   local yt = sp.y + j.z_top
   local run = DividerGrooveRunOn(options)
@@ -1393,7 +1428,7 @@ function MakeGroovedDividerFace(options, facesToMake, index, axis)
   contour:AppendPoint(Point2D(xl, yb - gB))
   if #bottom_ivs > 0 then
     DrawDividerEdgeFeatures(contour, Point2D(xl, yb - gB), unit_x, -unit_y, xr - xl,
-      EdgeFeats(bottom_ivs, t, 1), tablist, nil)
+      EdgeFeats(bottom_ivs, xl - sp.x, 1), tablist, nil)   -- edge's own start (clearance) -- by Claude 12/11/2026
   else
     LineToIfNeeded(contour, Point2D(xr, yb - gB))
     AddMiddleOfLastSpanToList(contour, tablist)
@@ -1406,7 +1441,7 @@ function MakeGroovedDividerFace(options, facesToMake, index, axis)
   LineToIfNeeded(contour, Point2D(xr, yt + gT))
   if #top_ivs > 0 then
     DrawDividerEdgeFeatures(contour, Point2D(xr, yt + gT), -unit_x, unit_y, xr - xl,
-      EdgeFeats(top_ivs, f.length - t, -1), tablist, nil)
+      EdgeFeats(top_ivs, xr - sp.x, -1), tablist, nil)   -- edge's own start (clearance) -- by Claude 12/11/2026
   else
     LineToIfNeeded(contour, Point2D(xl, yt + gT))
     AddMiddleOfLastSpanToList(contour, tablist)
@@ -1450,11 +1485,13 @@ end
 -- half-lap notches, with at least one divider thickness of material left beyond
 -- them (else the end runs into a notch or leaves a sliver). Both axes; a 0 or
 -- less means even no clearance leaves that much.          -- by Claude 12/04/2026 (hardi)
-function DividerLooseMaxClearance(options)
+-- only_axis: just that axis's dividers (Grooved on a dovetail box shortens only
+-- the along ones, DividerAlongFloats)                     -- by Claude 12/11/2026
+function DividerLooseMaxClearance(options, only_axis)
   local t = options.thickness
   local td = DividerThickness(options)
   local max
-  for _, axis in ipairs({ "across", "along" }) do
+  for _, axis in ipairs(only_axis and { only_axis } or { "across", "along" }) do
     if DividerCount(options, axis) > 0 then
       local len = (axis == "along") and options.depth or options.width
       local lo, hi

@@ -122,6 +122,13 @@ function TransformFace(face, xform)
   -- The divider slots / grooves this face carries (Dividers.xlua) -- by Claude 11/26/2026
   TransformDividerContours(face, xform)
 
+  -- Sheet handling Assembled: where the face's drawing origin and a point one
+  -- unit along its x axis have been moved to (Assembly.xlua) -- by Claude 12/11/2026
+  if (face.frame_o ~= nil) then
+    face.frame_o = xform * face.frame_o
+    face.frame_x = xform * face.frame_x
+  end
+
   -- Transform the bottom panel's own rabbet band (Falz), only present when
   -- "Bottom aus gleichem Material" is on -- by Claude 9/21/2026
   if (face.rabbet_contours ~= nil) then
@@ -175,6 +182,19 @@ function GetAllFingerSides(faces)
     end
   end
   return fingerSideArray
+end
+
+-- The outlines of the faces GetAllFingerSides takes finger sides from, in the
+-- same order (entry i belongs to group i) - for the Finger Clearance at the
+-- ends of an edge (FingerClearanceLines).                     -- by Claude 12/11/2026
+function GetAllFingerSideOutlines(faces)
+  local outlines = {}
+  for i=1,#faces do
+    if (faces[i].fingerSides ~= nil) then
+      outlines[#outlines + 1] = faces[i].contour
+    end
+  end
+  return outlines
 end
 
 --[[  -------------- CreatePocketToolpathForFaces --------------------------------------------------

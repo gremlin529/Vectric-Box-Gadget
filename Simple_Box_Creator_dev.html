@@ -160,7 +160,8 @@
   <style type="text/css">
     .divider-space .field-row input { width: 91px; }
     /* IE7 adds 10px of input padding and borders to the declared width. */
-    .machining-layout .field-row input { width: 85px; }
+    .machining-layout .field-row input,
+    .joint-widths .field-row input { width: 105px; }   /* 20px wider -- by Claude 12/11/2026 */
   </style>
   <![endif]-->
 </head>
@@ -259,9 +260,9 @@
 
       <!-- Joint widths (Dovetail Angle lives here now that the box dimensions
            moved to the header -- by Claude 11/3/2026) -->
-      <div class="geometry-column">
+      <div class="geometry-column joint-widths">
         <div class="sub-panel">
-          <div class="sub-panel-title">Joint Widths</div>
+          <div class="sub-panel-title">Joints</div>
           <div class="field-row" id="showHideDovetailAngle" style="display: none" title="Angle of the dovetail joint, between 45 and 85 degrees">
             <label for="DovetailAngleField">Dovetail Angle</label>
             <input type="number" class="calcfield" step="any" id="DovetailAngleField" placeholder="Dovetail Angle" onchange="onGeometryFieldChanged()"/>
@@ -312,7 +313,7 @@
                IE7 zoom applies.                                 -- by Claude 12/1/2026
                Ball nose: the same moulding, cut with a ball nose bit
                picked under Tools.                               -- by Claude 12/4/2026 -->
-          <div class="field-row" id="showHideDogbones" title="Normal: dogbones in the inside corners of the finger joints. Moulding: no dogbones, the finger edges are rounded over by moulding toolpaths along each finger side, loaded from the gadget's Templates folder. Ball nose: the same moulding, cut with a ball nose bit picked under Tools. Roundover Bit: no dogbones, the finger edges are rounded over by a roundover bit, picked under Tools.">
+          <div class="field-row" id="showHideDogbones" title="Normal: dogbones in the inside corners of the finger joints. Moulding: no dogbones, the finger edges are rounded over by moulding toolpaths along each finger side. Ball nose: the same moulding, cut with a ball nose bit picked under Tools. Roundover Bit: no dogbones, the finger edges are rounded over by a roundover bit, picked under Tools.">
             <label for="DogbonesSelect">Dogbones</label>
             <select id="DogbonesSelect">
               <option value="Normal">Normal</option>
@@ -321,12 +322,15 @@
               <option value="Roundover Bit">Roundover Bit</option>
             </select>
           </div>
-          <div class="field-row" title="Single: fit parts on one sheet per material, with oversized parts outside the sheet. As needed: add sheets as needed. Individual: put each part on a separately named sheet.">
+          <!-- Assembled: VCarve 13 and later only - taken out of the list on load
+               when Lua sets AssemblyAvailable to "0" (updateSheetHandlingOptions). -- by Claude 12/11/2026 -->
+          <div class="field-row" title="Single: fit parts on one sheet per material, with oversized parts outside the sheet. As needed: add sheets as needed. Individual: put each part on a separately named sheet. Assembled (VCarve 13 and later): as Individual, then each sheet is simulated and the parts are put together in the Assembly View - needs toolpaths.">
             <label for="SheetHandling">Sheet handling</label>
             <select id="SheetHandling">
               <option value="Single">Single</option>
               <option value="As needed">As needed</option>
               <option value="Individual">Individual</option>
+              <option value="Assembled">Assembled</option>
             </select>
           </div>
           <!-- Option texts are read back by Lua and translated to Auto / Normal /
@@ -464,8 +468,8 @@
             same way                                              -- by Claude 12/04/2026
             --><span id="DividerFingerLengthBox" style="display: none;"><label for="DividerFingerLengthField" class="divider-inset-label divider-fl-label" title="Blind fingers only: how deep the sockets are pocketed into the walls, bottom and lid from the inside - less than the material thickness (2/3 of it to start with). The fingers are this less the allowance.">Finger length</label><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerFingerLengthField" placeholder="Length" title="Blind fingers only: how deep the sockets are pocketed into the walls, bottom and lid from the inside - less than the material thickness (2/3 of it to start with). The fingers are this less the allowance." onchange="onDividerFieldChanged()"/></span><!--
-            --><span id="DividerClearanceBox" style="display: none;"><label for="DividerClearanceField" class="divider-inset-label" title="Loose insert only: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Not tied to the allowance, which stays the box joints&#39; own.">Clearance</label><!--
-            --><input type="number" class="calcfield divider-small-field" step="any" id="DividerClearanceField" placeholder="Clearance" title="Loose insert only: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Not tied to the allowance, which stays the box joints&#39; own." onchange="onDividerFieldChanged()"/></span><!--
+            --><span id="DividerClearanceBox" style="display: none;"><label for="DividerClearanceField" class="divider-inset-label" title="Loose insert: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Grooved on a dovetail box: how far the dividers running between Front and Back stop short of them at each end (Front and Back get no grooves). Not tied to the allowance, which stays the box joints&#39; own.">Clearance</label><!--
+            --><input type="number" class="calcfield divider-small-field" step="any" id="DividerClearanceField" placeholder="Clearance" title="Loose insert: how much shorter the dividers are than the inside of the box at EACH end (length). The height is set with Top inset. Grooved on a dovetail box: how far the dividers running between Front and Back stop short of them at each end (Front and Back get no grooves). Not tied to the allowance, which stays the box joints&#39; own." onchange="onDividerFieldChanged()"/></span><!--
             --><label for="DividerInsetField" class="divider-inset-label" title="0 = the dividers run right to the top (and finger into the lid where there is one). More than 0 = they stop this much lower than that - below the top of the walls on an open box, below the underside of the lid otherwise - and no longer finger into the lid.">Top inset</label><!--
             --><input type="number" class="calcfield divider-small-field" step="any" id="DividerInsetField" placeholder="Inset" title="0 = the dividers run right to the top (and finger into the lid where there is one). More than 0 = they stop this much lower than that - below the top of the walls on an open box, below the underside of the lid otherwise - and no longer finger into the lid." onchange="onDividerFieldChanged()"/><!--
             --><label for="DividerThicknessField" class="divider-thickness-label" title="Thickness of the dividers - set to the material thickness when Dividers is ticked. Another thickness means they are cut from other stock: they always go on sheets of their own (with their own cutout depth), and their slots / grooves are made for this thickness (grooves + the allowance).">Thickness</label><!--
@@ -1005,6 +1009,8 @@
     <input type="text" id="MaterialHeight" value=""/>
     <input type="text" id="MaterialThickness" value=""/>
     <input type="text" id="MaterialInMM" value="0"/>
+    <!-- "1" when this VCarve has the Assembly View (Sheet handling: Assembled) -- by Claude 12/11/2026 -->
+    <input type="text" id="AssemblyAvailable" value="0"/>
   </fieldset>
 
 
@@ -1842,12 +1848,21 @@
     if (g_dgrid.inited) { dgShowLocks(); }
   }
 
+  // Grooved dividers on a dovetail box: Front and Back are cut from their outside
+  // face, so they get no grooves - the along dividers stop the Clearance short of
+  // them (DividerAlongFloats in Dividers.xlua).          -- by Claude 12/11/2026
+  function dividerAlongFloats() {
+    var dt = document.getElementById("TabTypeRadio2");
+    return !!(dt && dt.checked) && selectedValue("DividerJointSelect", "Fingers") === "Grooved";
+  }
+
   // Clearance box only with Loose insert                 -- by Claude 12/04/2026 (hardi)
+  // ... or with along dividers that float (dividerAlongFloats) -- by Claude 12/11/2026
   function updateDividerClearanceBox() {
     var box = document.getElementById("DividerClearanceBox");
     if (!box) { return; }
     var show = selectedValue("DividerJointSelect", "Fingers") === "Loose insert";
-    var want = show ? "inline" : "none";
+    var want = (show || (dividerAlongFloats() && dividerAlongOn())) ? "inline" : "none";
     if (box.style.display !== want) { box.style.display = want; }
     var flBox = document.getElementById("DividerFingerLengthBox");   // Blind fingers' length -- by Claude 12/04/2026
     var flWant = selectedValue("DividerJointSelect", "Fingers") === "Blind fingers" ? "inline" : "none";
@@ -3961,7 +3976,8 @@
     if (tdv > 0) { D.td = tdv; }
     D.groove = selectedValue("DividerJointSelect", "Fingers") === "Grooved";   // by Claude 11/26/2026
     D.loose = selectedValue("DividerJointSelect", "Fingers") === "Loose insert";   // no joints into the box -- by Claude 12/04/2026 (hardi)
-    D.clear = D.loose ? Math.max(0, isoNum("DividerClearanceField") || 0) : 0;   // shorter at each end -- by Claude 12/04/2026 (hardi)
+    D.floatAlong = dividerAlongFloats();   // Grooved on a dovetail box: along ones stop short of Front / Back -- by Claude 12/11/2026
+    D.clear = (D.loose || D.floatAlong) ? Math.max(0, isoNum("DividerClearanceField") || 0) : 0;   // shorter at each end -- by Claude 12/04/2026 (hardi)
     D.blind = selectedValue("DividerJointSelect", "Fingers") === "Blind fingers";   // sockets, not through -- by Claude 12/04/2026
     D.fl = D.blind ? Math.max(0, isoNum("DividerFingerLengthField") || 0) : 0;
     var ins = document.getElementById("DividerInsetField");   // Top inset -- by Claude 11/26/2026
@@ -3991,7 +4007,7 @@
       D.xs.push(x);
       x += D.td;
     }
-    D.key = D.ys.join(",") + "/" + D.xs.join(",") + "/" + D.inset + "/" + D.groove + "/" + D.loose + "/" + D.clear + "/" + D.blind + "/" + D.fl + "/" + D.td;
+    D.key = D.ys.join(",") + "/" + D.xs.join(",") + "/" + D.inset + "/" + D.groove + "/" + D.loose + "/" + D.floatAlong + "/" + D.clear + "/" + D.blind + "/" + D.fl + "/" + D.td;
     return D;
   }
 
@@ -5247,7 +5263,7 @@
       var aTongue = dvGroove ? Math.max(0, t / 2 - dvAllow) : 0;
       var aTF = (dvGroove && aJF) ? aTongue : 0, aTB = (dvGroove && aJBk) ? aTongue : 0;
       // Loose insert: a "negative tongue" - the Clearance short of Front and Back -- by Claude 12/04/2026 (hardi)
-      if (dvs.loose) { aTF = -dvs.clear; aTB = -dvs.clear; }
+      if (dvs.loose || dvs.floatAlong) { aTF = -dvs.clear; aTB = -dvs.clear; }   // floatAlong: by Claude 12/11/2026
       var aThrough = dvGroove && (lid.type === "None" || lid.type === "OpenChamfer") && !(dvs.inset > 1e-9);
       var aTopZ = aThrough ? zT : dz1 + dvAllow + dvToolR;
       var aOverRims = (lid.type === "Grooved") ? OUTER - 1 : LIDS - 2000;
@@ -5261,12 +5277,13 @@
           var ax = alongX(ai);
           if (ax[0] < t - 1e-9) { continue; }   // doesn't fit - the dialog flags it
           // the groove above it in Back's inside face (it faces the camera)
-          if (atBack && dvGroove && fc.back && aJBk && lid.type !== "OpenChamfer") {
+          if (atBack && dvGroove && !dvs.floatAlong && fc.back && aJBk && lid.type !== "OpenChamfer") {   // no groove in Back on a dovetail box -- by Claude 12/11/2026
             var aStrip = Math.min(aTopZ, lid.type === "Grooved" ? lidZ0 : zT);
             if (aStrip - dz1 > EPSB) { F([[ax[0],d-t,dz1],[ax[1],d-t,dz1],[ax[1],d-t,aStrip],[ax[0],d-t,aStrip]], holeCol, dPin()); }
           }
           if (frontEnd) { F([[ax[0],ya2,dz0],[ax[1],ya2,dz0],[ax[1],ya2,dz1],[ax[0],ya2,dz1]], front, dPin()); }
-          var sa = dvs.loose ? ya2 : ya, sb = dvs.loose ? yb2 : yb;   // loose: not into the walls -- by Claude 12/04/2026 (hardi)
+          var aShort = dvs.loose || dvs.floatAlong;   // floatAlong too -- by Claude 12/11/2026
+          var sa = aShort ? ya2 : ya, sb = aShort ? yb2 : yb;   // loose: not into the walls -- by Claude 12/04/2026 (hardi)
           F([[ax[1],sa,dz0],[ax[1],sb,dz0],[ax[1],sb,dz1],[ax[1],sa,dz1]], side, dPin());
           if (!aTopOver) { F([[ax[0],ya2,dz1],[ax[1],ya2,dz1],[ax[1],yb2,dz1],[ax[0],yb2,dz1]], top, dPin()); }
         }
@@ -5897,6 +5914,36 @@
       sel.add(opt, 1);   // an index: IE7 takes no element here
       sel.selectedIndex = picked >= 1 ? picked + 1 : picked;   // keep what was picked
     }
+    updateDividerClearanceBox();   // Grooved + dovetail shows the Clearance -- by Claude 12/11/2026
+  }
+
+  // Sheet handling "Assembled" needs the Assembly View (VCarve 13 and later). Lua
+  // says whether this host has it in the hidden AssemblyAvailable field; without
+  // it the option is taken out of the dropdown (IE7 can't hide an <option>), and
+  // if it was the one picked, Individual is picked instead.   -- by Claude 12/11/2026
+  function updateSheetHandlingOptions() {
+    var sel = document.getElementById("SheetHandling");
+    var flag = document.getElementById("AssemblyAvailable");
+    if (!sel || (flag && flag.value === "1")) { return; }
+    // Lua sends "0 <why>": add the why to the row's tooltip
+    var why = (flag && flag.value.length > 2) ? flag.value.substring(2) : "not filled in by Lua";
+    var row = sel.parentNode;
+    if (row && row.title !== undefined) {
+      row.title = row.title + " (Assembled is not offered here - " + why + ")";
+    }
+    var i;
+    for (i = sel.options.length - 1; i >= 0; i--) {
+      if (sel.options[i].text === "Assembled") {
+        var wasPicked = sel.selectedIndex === i;
+        sel.remove(i);
+        if (wasPicked) {
+          var k;
+          for (k = 0; k < sel.options.length; k++) {
+            if (sel.options[k].text === "Individual") { sel.selectedIndex = k; }
+          }
+        }
+      }
+    }
   }
 
   // The finger roundover tool only applies to box (finger) joints that are not using dogbones.
@@ -6034,6 +6081,7 @@
   //     holding the window back.
   setTimeout(function() {
     bindSelectChanges();
+    updateSheetHandlingOptions();   // Assembled only on VCarve 13+ -- by Claude 12/11/2026
     var zoomSelect = document.getElementById("ZoomLevel");
     var zoomVal = zoomSelect ? zoomLevelValue(zoomSelect) : "Auto";
     document.body.style.zoom = (zoomVal === "Auto") ? dpiToZoom() : zoomVal;

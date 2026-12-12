@@ -11,6 +11,7 @@
         "SheetArrangement.xlua",
         "DisplayDialog.xlua",
         "FingerSides.xlua",
+        "Assembly.xlua",
         "Templates",
         "stylesheets",
         "images"

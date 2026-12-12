@@ -84,11 +84,44 @@ G_fingerClearanceDepth = 0.5
 -- (the bit's radius past each end); less pulls the line's ends in, more pushes
 -- them out; 0 = the bit stops flush with the finger sides.     -- by Claude 12/8/2026
 G_fingerClearanceIntoFingers = 0.25
+-- Finger Clearance in the gap at the end of an edge that runs out to the part's
+-- outside corner: only the finger's own inside corner needs clearing, so the
+-- line is this long from the finger side, times the cutting bit diameter (never
+-- longer than the gap). A gap that ends in another inside corner (e.g. the
+-- sliding lid's strip) gets a line its whole length (FingerSides.xlua,
+-- EndGapLine).                                                  -- by Claude 12/11/2026
+G_fingerClearanceEndGapLength = 1.0
 -- Moulding finger edges (trial): true = the toolpaths the templates create get
 -- the cutting bit used for the rest of the box, swapped in before the
 -- recalculate; false = they keep the template's own bit (FingerSides.xlua).
 --                                                               -- by Claude 12/2/2026
 G_mouldingUseBoxTool = true
+-- Moulding toolpaths made through the API, on VCarve 13 and later. true = the
+-- dovetail socket walls are cut by a Dovetail Moulding toolpath, and the Moulding
+-- and Ball nose finger edges get their toolpath from the API too. false (and
+-- always before version 13) = the dovetails get the fluting toolpath and the
+-- finger edges the template in Templates (UsesMouldingApi in Helpers.xlua).
+--                                                               -- by Claude 12/11/2026
+G_useMouldingApi = true
+-- Finger edges made through the API: the moulding toolpath's stepover, times the
+-- cutting bit diameter. The Ball nose bit keeps its own stepover. The API
+-- always uses the box's bit for Moulding, whatever G_mouldingUseBoxTool says.
+--                                                               -- by Claude 12/11/2026
+G_fingerMouldingStepover = 0.1
+-- Dovetail Moulding (VCarve 13 and later, Dovetails.xlua): the angled socket
+-- walls are cut by a moulding toolpath with the cutting bit instead of flutes.
+-- The rails start this far past the part's edge and stop this far short of the
+-- socket's bottom, both times the cutting bit diameter (0.5 = the bit's edge
+-- ends on the socket's bottom, as the last flute did). The wall sits
+-- G_dovetailMouldingClearance into the material (the 0.02 the flutes used).
+--                                                               -- by Claude 12/11/2026
+G_dovetailRailEdgeExtension = 0.5
+G_dovetailRailDeepTrim = 0.5
+G_dovetailMouldingClearance = 0.02
+-- Moulding through the API with a second bit (Ball nose): the cutting bit is the
+-- area clearance tool and leaves this much for the finishing bit, times the
+-- cutting bit diameter. With one bit there is no clearance pass. -- by Claude 12/11/2026
+G_mouldingRoughingAllowance = 0.1
 
 local libraryModule
 
@@ -170,6 +203,7 @@ function main(script_path)
   libraryModule = assert(loadfile(script_path .. "\\CreateFaces.xlua"))(libraryModule)
   libraryModule = assert(loadfile(script_path .. "\\Dividers.xlua"))(libraryModule)   -- after CreateFaces, before DisplayDialog -- by Claude 11/26/2026
   libraryModule = assert(loadfile(script_path .. "\\FingerSides.xlua"))(libraryModule)   -- finger side roundover / moulding -- by Claude 12/1/2026
+  libraryModule = assert(loadfile(script_path .. "\\Assembly.xlua"))(libraryModule)   -- sheet handling Assembled (VCarve 13+) -- by Claude 12/11/2026
   G_scriptPath = script_path   -- for the moulding templates (FingerSides.xlua) -- by Claude 12/1/2026
   libraryModule = assert(loadfile(script_path .. "\\DisplayDialog.xlua"))(libraryModule)
 
@@ -429,9 +463,11 @@ function main(script_path)
 
   -- Gremlin added bottomDoveTail seperation from side which is just sideDoveTail
   local dialog_displayed = DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDoveTail)
-  if (not dialog_displayed) then 
+  if (not dialog_displayed) then
     return false
   end
+  -- Assembled only where there is an Assembly View (Helpers.xlua) -- by Claude 12/11/2026
+  options.sheetHandling = SheetHandlingForHost(options.sheetHandling)
 
   -- Gremlin added extra dovetail parameters for bottom and top which are the same as the side dovetail except for 
   -- the depth which is just the thickness of the material since we are only cutting one face for those
@@ -497,6 +533,8 @@ function main(script_path)
   if not required_sheets then
     return false
   end
+  -- Individual / Assembled rename an empty starting sheet after the part put on it -- by Claude 12/11/2026
+  base_sheet_name = job.SheetManager:GetSheetName(base_sheet_id)
 
   local _, mouldingSheets, pendingCutouts = CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesToMake, converted_tool_diameter, base_sheet_name, sheet_names)
 
@@ -510,14 +548,14 @@ function main(script_path)
   -- the sheets that should have them: removed from others, a warning when one is
   -- missing.                                                    -- by Claude 12/1/2026, 12/2/2026
   if mouldingSheets and #mouldingSheets > 0 and not options.no_toolpath then
-    if options.sheetHandling == "Individual" and not SetSheet(job, mouldingSheets[1]) then
+    if UsesIndividualSheets(options) and not SetSheet(job, mouldingSheets[1]) then
       return false
     end
     pcall(function() job:Refresh2DView() end)
     -- box's bit: G_mouldingUseBoxTool -- by Claude 12/2/2026; Ball nose: its own bit -- by Claude 12/4/2026
     CreateFingerSideMouldingToolpaths(job, G_scriptPath, options.tool, mouldingSheets,
       UsesMouldingBallNose(options) and options.moulding_tool or nil)
-    if options.sheetHandling == "Individual" and not SetSheet(job, base_sheet_name) then
+    if UsesIndividualSheets(options) and not SetSheet(job, base_sheet_name) then
       return false
     end
   end
@@ -531,6 +569,14 @@ function main(script_path)
         pendingCutouts[i].make()
       end
     end
+    SetSheet(job, base_sheet_name)
+  end
+
+  -- Sheet handling Assembled: simulate every part's sheet and put the parts
+  -- together in the Assembly View, once all toolpaths exist (Assembly.xlua).
+  --                                                             -- by Claude 12/11/2026
+  if options.sheetHandling == "Assembled" then
+    BuildBoxAssembly(job, options, faces, sheet_names)
     SetSheet(job, base_sheet_name)
   end
 
@@ -638,6 +684,9 @@ end -- CreateBoxFaces
 |  single sheet if options.useSingleSheet is set), then make sure each sheet the
 |  layout used actually exists in the job's Sheet Manager.
 |
+|  Individual / Assembled: an empty starting sheet is used for one of the parts
+|  and renamed after it.
+|
 |  Returns the (now positioned) faces and the number of sheets used, or nil, nil
 |  if a required sheet could not be created.
 |
@@ -668,23 +717,53 @@ function LayoutFacesOnSheets(job, options, faces, converted_tool_diameter, base_
     end
   end
 
-  if options.sheetHandling == "Individual" then
+  if UsesIndividualSheets(options) then   -- Individual or Assembled -- by Claude 12/11/2026
     local sheet_names = {}
     local sheet_width, sheet_height = job.XLength, job.YLength
+
+    local function FaceStock(face)
+      if face.facetype == FaceType.Bottom and IsSeparateBottom(options) then
+        return options.bottomThickness
+      elseif face.facetype == FaceType.Lid and IsSeparateLid(options) then
+        return options.lidThickness
+      elseif face.facetype == FaceType.Divider then
+        return DividerThickness(options)
+      end
+      return options.thickness
+    end
+
+    -- Started on an empty sheet: it takes one of the parts and is renamed after
+    -- it, instead of being left over. New sheets copy the starting sheet, so that
+    -- is the first part cut from the full material thickness; if there is none,
+    -- the last part, when no more sheets are to be copied.    -- by Claude 12/11/2026
+    local reuse_index = nil
+    job.SheetManager.ActiveSheetId = base_sheet_id
+    if #faces > 0 and ActiveSheetIsEmpty(job) then
+      reuse_index = #faces
+      for i = 1, #faces do
+        if FaceStock(faces[i]) == options.thickness then
+          reuse_index = i
+          break
+        end
+      end
+    end
+
     for i = 1, #faces do
       local face = faces[i]
+      if options.sheetHandling == "Assembled" then
+        MarkFaceFrame(face, options)   -- Assembly.xlua -- by Claude 12/11/2026
+      end
       ArrangeContours({face}, part_gap, sheet_width, sheet_height, clampingMargin, options.partLayout)
       job.SheetManager.ActiveSheetId = base_sheet_id
-      local name = SheetCreateUnique(job, GetFriendlyFaceLabel(face), 1, true)
-      if name == nil then return nil end
-      local thickness = options.thickness
-      if face.facetype == FaceType.Bottom and IsSeparateBottom(options) then
-        thickness = options.bottomThickness
-      elseif face.facetype == FaceType.Lid and IsSeparateLid(options) then
-        thickness = options.lidThickness
-      elseif face.facetype == FaceType.Divider then
-        thickness = DividerThickness(options)
+      local name = nil
+      if i == reuse_index then
+        name = SheetRenameUnique(job, base_sheet_id, GetFriendlyFaceLabel(face))
       end
+      if name == nil then   -- not the reused sheet, or it could not be renamed
+        name = SheetCreateUnique(job, GetFriendlyFaceLabel(face), 1, true)
+      end
+      if name == nil then return nil end
+      local thickness = FaceStock(face)
       if thickness ~= options.thickness and not SheetSetThickness(job, name, sheet_width, sheet_height, thickness) then
         DisplayMessageBox("Unable to set the thickness of sheet: " .. name)
         return nil
@@ -1004,6 +1083,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
     -- this is so we can decide which tool paths to create
     local jointsOnSheet = {false, false, false, false}
 
+    local finger_moulding = nil   -- rails + profile for the API's moulding toolpath -- by Claude 12/11/2026
     local sheet_faces = {}
     local main_faces = {}    -- everything cut from the full material thickness
     local bottom_faces = {}  -- a Grooved bottom thinner than the material (own layers + own cutout depth)
@@ -1118,9 +1198,13 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
       -- after the last sheet.                                  -- by Claude 12/1/2026
       if not options.create_dogbones and not options.dovetailJoint then
         if UsesMouldingFingerEdges(options) then
-          if AddFingerSideMouldingVectors(job, fingerSideContours, 0.5 * converted_tool_diameter)
-              and jointsOnSheet[FaceJointType.Fingers] then
-            mouldingSheets[#mouldingSheets + 1] = sheet_name   -- by Claude 12/2/2026
+          local moulding_objects = AddFingerSideMouldingVectors(job, fingerSideContours, 0.5 * converted_tool_diameter)
+          if moulding_objects and jointsOnSheet[FaceJointType.Fingers] then
+            if UsesMouldingApi() then
+              finger_moulding = moulding_objects   -- made below, no template -- by Claude 12/11/2026
+            else
+              mouldingSheets[#mouldingSheets + 1] = sheet_name   -- by Claude 12/2/2026
+            end
           end
           -- Finger Clearance: across the throat of each gap between fingers,
           -- cut with the cutting bit before the parts are cut out (with
@@ -1130,7 +1214,9 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
             G_fingerClearanceOffset * converted_tool_diameter,
             G_fingerClearanceDepth * converted_tool_diameter,
             (not options.no_toolpath) and jointsOnSheet[FaceJointType.Fingers],
-            (G_fingerClearanceIntoFingers - 0.5) * converted_tool_diameter)
+            (G_fingerClearanceIntoFingers - 0.5) * converted_tool_diameter,
+            GetAllFingerSideOutlines(sheet_faces),   -- the gaps at the ends of an edge too -- by Claude 12/11/2026
+            G_fingerClearanceEndGapLength * converted_tool_diameter)
         else
           AddFingerSideRoundover(job, options, fingerSideContours,
             (not options.no_toolpath) and jointsOnSheet[FaceJointType.Fingers])
@@ -1143,10 +1229,18 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
         end
       end
 
+      -- Dovetail walls: a moulding toolpath on V13 and later, the fluting
+      -- vectors before that (Dovetails.xlua).                   -- by Claude 12/11/2026
       local fluting_objects = nil
+      local dovetail_moulding = nil
       if options.dovetailJoint and #real_faces > 0 then
-        fluting_objects = AddFlutingVectorsForFaces(
-          job, real_faces, FLUTE_LAYER_NAME, options.tool)
+        if UsesDovetailMoulding() then
+          dovetail_moulding = AddDovetailMouldingVectorsForFaces(
+            job, real_faces, converted_tool_diameter)
+        else
+          fluting_objects = AddFlutingVectorsForFaces(
+            job, real_faces, FLUTE_LAYER_NAME, options.tool)
+        end
       end
 
       if (not options.no_toolpath) then
@@ -1184,15 +1278,32 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
               "Fluting Dovetails", 0.0, options.thickness, options.tool)
           end
         end
+        if options.dovetailJoint and dovetail_moulding ~= nil and #dovetail_moulding > 0 then
+          local problems = CreateDovetailMouldingToolpaths(
+            job, dovetail_moulding, options.tool, sheet_name)
+          if #problems > 0 then
+            DisplayMessageBox("The dovetail moulding toolpath could not be made:\n" ..
+              table.concat(problems, "\n") ..
+              "\n\nThe rails and profile are on the \"" .. G_dovetailRailLayerName ..
+              "\" and \"" .. G_dovetailProfileLayerName .. "\" layers, to make it by hand.")
+          end
+        end
 
         -- Divider slots, cut right through before the parts are cut free (Dividers.xlua) -- by Claude 11/26/2026
         CreateDividerSlotToolpath(job, options, slot_objects, sheet_faces)   -- sheet_faces: blind sockets -- by Claude 12/04/2026
+
+        -- Finger edges through the V13 API: made here, on the sheet itself, so
+        -- the cutouts can follow right away (FingerSides.xlua). -- by Claude 12/11/2026
+        if finger_moulding ~= nil then
+          CreateFingerMouldingToolpath(job, finger_moulding, options.tool,
+            UsesMouldingBallNose(options) and options.moulding_tool or nil, sheet_name)
+        end
 
         -- The cutouts come last, after anything that rounds the finger edges, so
         -- the parts aren't cut free (and can't move) before that is cut. The
         -- roundover toolpath is already made above, with the vectors. The
         -- moulding toolpaths only come from the templates in main(), after every
-        -- sheet, so with Moulding the cutouts are handed back (pendingCutouts)
+        -- sheet, so with those the cutouts are handed back (pendingCutouts)
         -- and main() makes them after the moulding.             -- by Claude 12/4/2026
         local function MakeCutouts()
         if cutout_objects ~= nil then
@@ -1242,7 +1353,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
             DividerCutoutName(options))
         end
         end -- MakeCutouts
-        if UsesMouldingFingerEdges(options) then
+        if UsesMouldingFingerEdges(options) and not UsesMouldingApi() then
           pendingCutouts[#pendingCutouts + 1] = { sheet = sheet_name, make = MakeCutouts }   -- by Claude 12/4/2026
         else
           MakeCutouts()
