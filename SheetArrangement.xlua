@@ -575,6 +575,53 @@ function SheetCreateUnique(job, base_name, sheet_num, append_only)
   return nil
 end
 
+-- True when the active sheet has nothing on it: no objects on any layer and no
+-- toolpaths. V13 counts the objects per sheet (GetSheets); older versions don't
+-- have that, so there every layer in the job has to be empty. Anything that
+-- can't be read counts as not empty.                          -- by Claude 12/11/2026
+function ActiveSheetIsEmpty(job)
+  local ok, empty = pcall(function()
+    if IsV13OrLater() then
+      for _, sheet in ipairs(job.SheetManager:GetSheets()) do
+        if sheet.IsActive then
+          return sheet.ObjectCount == 0
+        end
+      end
+      return false
+    end
+    local layers = job.LayerManager
+    local pos = layers:GetHeadPosition()
+    while pos ~= nil do
+      local layer
+      layer, pos = layers:GetNext(pos)
+      if not layer.IsEmpty then return false end
+    end
+    return true
+  end)
+  return ok and empty and not SheetMayHaveToolpaths(job.SheetManager.ActiveSheetId)
+end
+
+-- Rename a sheet to base_name, or "<base_name>-2", "-3"... when another sheet
+-- has that name already. Returns the new name, or nil when it can't be renamed.
+--                                                             -- by Claude 12/11/2026
+function SheetRenameUnique(job, sheet_id, base_name)
+  local sheet_manager = job.SheetManager
+  local current = sheet_manager:GetSheetName(sheet_id)
+  local n = 1
+  local name = base_name
+  while name ~= current and SheetFindId(job, name) ~= nil do
+    n = n + 1
+    name = SheetNameForIndex(base_name, n, true)
+  end
+  if name ~= current then
+    pcall(function() sheet_manager:RenameSheet(sheet_id, name) end)
+  end
+  if sheet_manager:GetSheetName(sheet_id) == name then
+    return name
+  end
+  return nil
+end
+
 -- Set the thickness of the named sheet, keeping its width and height. New sheets
 -- copy the active sheet's thickness, so sheets for parts cut from other stock
 -- (e.g. thinner dividers) need this after SheetCreateUnique. width/height are

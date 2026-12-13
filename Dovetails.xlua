@@ -535,17 +535,174 @@
     local layer = job.LayerManager:GetLayerWithName(layer_name)
     for i = 1, #faces do
       local face = faces[i]
-      if face.flute_sockets then
+      -- Only faces that have female dovetail sockets: every face has the table
+      -- (dividers, a lid or bottom without dovetails get {}), and an empty group
+      -- gives no CadObject - AddObject then fails ("AddObject needs a
+      -- CadObject"). Sheet handling Individual / Assembled puts such a face on a
+      -- sheet of its own.                                   -- by Claude 12/11/2026
+      if face.flute_sockets and #face.flute_sockets > 0 then
         local flutingGroup = ContourGroup(true)
         for j = 1, #face.flute_sockets do
           AddFlutingVectorsForSocket(flutingGroup, face.flute_sockets[j], tool)
         end -- for j
         local cadObjectGroup = CreateCadGroup(flutingGroup)
-        layer:AddObject(cadObjectGroup, true)
-        added_objects[#added_objects + 1] = cadObjectGroup
+        if cadObjectGroup ~= nil then
+          layer:AddObject(cadObjectGroup, true)
+          added_objects[#added_objects + 1] = cadObjectGroup
+        end
       end -- if face.flute_sockets
     end -- for i
     return added_objects
+  end
+
+--[[  -------------- Dovetail Moulding (VCarve 13 and later) --------------------
+|
+|  On V13 the angled socket walls are cut by a moulding toolpath
+|  (ToolpathManager:CreateMouldingToolpath) with the box's cutting bit instead
+|  of the fluting vectors above, so the wall gets the dovetail angle whatever
+|  the bit. The sockets are on Front / Back, which are cut from their outside
+|  face, so each wall is widest at the top: a slope a moulding can cut from
+|  above.
+|
+|  Each socket wall gets one rail on "Dovetail Rails", lying along the wall
+|  from the part's edge towards the socket's bottom. The profile on "Dovetail
+|  Profile" is one straight line, the wall's cross-section: per the API guide
+|  its X span is the width across the rail (swept to the RIGHT of the rail's
+|  direction), its Y span the height, highest Y at StartDepth. So each rail
+|  runs with the material on its right, and the profile goes up from the
+|  rail (through, at the material's thickness) to the top of the slope, which
+|  is thickness / tan(angle) into the material - the same slope the flutes
+|  cut. One profile and toolpath per thickness and angle on the sheet.
+|
+|  Rails: the edge end reaches G_dovetailRailEdgeExtension bit diameters past
+|  the part's edge (waste), the deep end stops G_dovetailRailDeepTrim bit
+|  diameters short of the socket's bottom, so the bit's edge ends on it, as
+|  the last flute did. Both in Simple_Box_Creator_dev.lua.
+|                                                               -- by Claude 12/11/2026
+]]
+
+  G_dovetailRailLayerName    = "Dovetail Rails"
+  G_dovetailProfileLayerName = "Dovetail Profile"
+  G_dovetailMouldingName     = "Dovetail Moulding"
+
+  -- On V13 and later the dovetail walls are cut by a moulding toolpath; older
+  -- versions, or with G_useMouldingApi off (main file), keep the fluting
+  -- vectors / toolpath.                                    -- by Claude 12/11/2026
+  function UsesDovetailMoulding()
+    return UsesMouldingApi()
+  end
+
+  -- How far the slope reaches into the material at the top face.
+  function DovetailSlopeWidth(thickness, angle)
+    return thickness / math.tan(angle)
+  end
+
+  -- One rail along a socket wall. `wall` is the wall's point on the part's
+  -- edge, `into` the unit direction into the material (away from the socket).
+  -- The wall is moved `clearance` into the material, as the flutes were.
+  local function DovetailRail(wall, out, into, clearance, t0, t1)
+    local ax = wall.x + clearance*into.x + t0*out.x
+    local ay = wall.y + clearance*into.y + t0*out.y
+    local bx = wall.x + clearance*into.x + t1*out.x
+    local by = wall.y + clearance*into.y + t1*out.y
+    -- the right of a direction (dx, dy) is (dy, -dx): it has to be `into`
+    local dx, dy = bx - ax, by - ay
+    if dy*into.x - dx*into.y < 0 then
+      ax, ay, bx, by = bx, by, ax, ay
+    end
+    return MakeLine(Point2D(ax, ay), Point2D(bx, by))
+  end
+
+  --[[ AddDovetailMouldingVectorsForFaces
+  | Rails and profiles for the faces on one sheet. Returns a list of groups,
+  | one per thickness and angle: { thickness, angle, rails = {cad objects},
+  | profile = cad object }. Empty when no face has sockets.
+  ]]
+  function AddDovetailMouldingVectorsForFaces(job, faces, tool_diameter)
+    local groups, by_key = {}, {}
+    local rail_layer = nil
+    local clearance  = G_dovetailMouldingClearance or 0
+    local edge_ext   = (G_dovetailRailEdgeExtension or 0) * tool_diameter
+    local deep_trim  = (G_dovetailRailDeepTrim or 0) * tool_diameter
+    for i = 1, #faces do
+      local sockets = faces[i].flute_sockets
+      if sockets and #sockets > 0 then
+        rail_layer = rail_layer or job.LayerManager:GetLayerWithName(G_dovetailRailLayerName)
+        for j = 1, #sockets do
+          local socket = sockets[j]
+          local key = string.format("%.5f|%.5f", socket.thickness, socket.angle)
+          local g = by_key[key]
+          if g == nil then
+            g = { thickness = socket.thickness, angle = socket.angle, rails = {} }
+            by_key[key] = g
+            groups[#groups + 1] = g
+          end
+          local along = Vector2D(socket.along.x, socket.along.y)
+          local out   = Vector2D(socket.out.x, socket.out.y)
+          along:Normalize()
+          out:Normalize()
+          local t1 = socket.thickness - deep_trim
+          if t1 <= 0 then t1 = socket.thickness end
+          -- the material is before the socket's start and after its end
+          local walls = {
+            DovetailRail(socket.start_pt, out, Vector2D(-along.x, -along.y), clearance, -edge_ext, t1),
+            DovetailRail(socket.end_pt,   out, along,                        clearance, -edge_ext, t1)
+          }
+          for k = 1, 2 do
+            local cad = CreateCadContour(walls[k])
+            rail_layer:AddObject(cad, true)
+            g.rails[#g.rails + 1] = cad
+          end
+        end
+      end
+    end
+
+    -- The profiles, left of the job (outside the material), stacked upwards.
+    if #groups > 0 then
+      local profile_layer = job.LayerManager:GetLayerWithName(G_dovetailProfileLayerName)
+      local x_right = job.MinX - 4*tool_diameter
+      local y = job.MinY
+      for i = 1, #groups do
+        local g = groups[i]
+        local width = DovetailSlopeWidth(g.thickness, g.angle)
+        -- lowest (through) at the rail, highest at the top of the slope
+        local line = MakeLine(Point2D(x_right - width, y), Point2D(x_right, y + g.thickness))
+        g.profile = CreateCadContour(line)
+        profile_layer:AddObject(g.profile, true)
+        y = y + g.thickness + 2*tool_diameter
+      end
+    end
+    return groups
+  end
+
+  --[[ CreateDovetailMouldingToolpaths
+  | One toolpath per group from AddDovetailMouldingVectorsForFaces, cut with the
+  | box's bit alone, so without a clearance pass. Returns the problems as a list
+  | of strings (empty when all went).
+  ]]
+  function CreateDovetailMouldingToolpaths(job, groups, tool, sheet_name)
+    local problems = {}
+    for i = 1, #groups do
+      local g = groups[i]
+      local name = G_dovetailMouldingName
+      if #groups > 1 then
+        name = name .. " " .. i
+      end
+      local objects = {}
+      for k = 1, #g.rails do
+        objects[#objects + 1] = g.rails[k]
+      end
+      objects[#objects + 1] = g.profile   -- the last one selected is the profile
+      if SelectExactObjects(job, objects) then
+        local id, reason = CreateMouldingToolpathFromSelection(name, tool, nil)
+        if id == nil then
+          problems[#problems + 1] = string.format("%s%s: %s", name,
+            sheet_name and (" (sheet " .. sheet_name .. ")") or "", reason)
+        end
+      end
+    end
+    job.Selection:Clear()
+    return problems
   end
 
 --[[  ----------------- CreateFlutingToolpath -----------------

@@ -14,6 +14,9 @@
 --                 recalculated; plus a "Finger Clearance" cut across the
 --                 throat of each gap between fingers. (Until 12/8/2026 the two
 --                 directions had layers, profiles and templates of their own.)
+--                 On V13 with G_useMouldingApi on, the toolpath is made through
+--                 the API instead of the template
+--                 (CreateFingerMouldingToolpath).         -- by Claude 12/11/2026
 -- Either way the finger sides are first moved by the allowance
 -- (ApplyFingerSideAllowance).                                 -- by Claude 12/8/2026
 --   "MouldingBallNose" - the same moulding, but its toolpaths are cut with a
@@ -346,14 +349,22 @@ end
 |  - a socket is a gap of its own: across its bottom;
 |  - between two fingers next to each other on the same edge (parallel, drawn
 |    the same way, bases in line): across the bottom of the gap between them.
-| The gaps at the ends of an edge (between the part's corner and its first or
-| last finger) have only one inside corner and get none.
+|  - the gaps at the ends of an edge (between the part's corner, or a strip
+|    such as the lid groove's, and the first or last finger): along the whole
+|    floor of that gap, found on the part's outline - the span that leaves the
+|    finger's base corner at right angles to the finger, away from it. Only
+|    when `outlines` is given (see EndGapLines).        -- by Claude 12/11/2026
+|    (Until 12/11/2026 these got none, and the parts didn't fit there.)
 | Takes the finger sides after ApplyFingerSideAllowance.      -- by Claude 12/8/2026
 | end_extension: each end of the line is moved that much further out past the
 | finger side (negative pulls it in); 0 or nil = side to side. A line that
 | comes out no longer than 0 is left out.                     -- by Claude 12/8/2026
+| outlines: the faces' outlines, entry i for group i (GetAllFingerSideOutlines);
+| allowance: what ApplyFingerSideAllowance moved the finger sides by;
+| end_gap_length: how long an end gap's line is where the gap runs out to the
+| part's outside corner (see EndGapLine); nil = the whole floor.
 ]]
-function FingerClearanceLines(fingerSideContours, offset, end_extension)
+function FingerClearanceLines(fingerSideContours, offset, end_extension, outlines, allowance, end_gap_length)
   local lines = {}
   local ext = end_extension or 0
   local function Add(p1, p2, b)
@@ -367,7 +378,10 @@ function FingerClearanceLines(fingerSideContours, offset, end_extension)
         Point2D(p2.x + ox + ux*ext, p2.y + oy + uy*ext))
     end
   end
-  for _, list in ipairs(FingerSidePairs(fingerSideContours)) do
+  for g, list in ipairs(FingerSidePairs(fingerSideContours)) do
+    -- which finger bases got a line: [k] = { [1] = base1, [2] = base2 }
+    local covered = {}
+    for k = 1, #list do covered[k] = {} end
     for k, p in ipairs(list) do
       local base1, base2 = PairBases(p)
       if not p.is_finger then
@@ -379,12 +393,95 @@ function FingerClearanceLines(fingerSideContours, offset, end_extension)
           local gx, gy = next_base.x - base2.x, next_base.y - base2.y
           if math.abs(gx*p.dir.x + gy*p.dir.y) < 0.0001 then
             Add(base2, next_base, p.b)
+            covered[k][2] = true
+            covered[k + 1][1] = true
+          end
+        end
+      end
+    end
+    -- the gaps at the ends of an edge: every finger base still without a line
+    local outline = outlines and outlines[g]
+    if outline ~= nil then
+      for k, p in ipairs(list) do
+        if p.is_finger then
+          local base1, base2 = PairBases(p)
+          if not covered[k][1] then
+            EndGapLine(Add, outline, base1, base2, p.b, allowance, end_gap_length)
+          end
+          if not covered[k][2] then
+            EndGapLine(Add, outline, base2, base1, p.b, allowance, end_gap_length)
           end
         end
       end
     end
   end
   return lines
+end
+
+-- The Finger Clearance for the gap at the end of an edge, beside a finger's
+-- base corner `base` (`other` = the finger's other base corner, so the gap lies
+-- away from it). The floor of the gap is the outline span that leaves the
+-- corner at right angles to the finger, away from it. What needs clearing is
+-- where the parts' fingers meet in an inside corner:
+--  - the floor ends in another inside corner (the outline turns back out
+--    towards the part's edge there, e.g. the sliding lid's strip): both
+--    corners, so the line runs the floor's whole length, like a gap between
+--    two fingers;
+--  - the floor runs out to the part's outside corner: only the finger's own
+--    corner, so the line is `short_length` long (capped at the floor's length)
+--    from the finger side - nothing to clear out at the part's corner.
+-- `base` has been moved by the allowance (about allowance x 1.4 from the drawn
+-- corner), hence the tolerance. No such span (the edge just goes on as a
+-- straight line, or the finger is at the part's very corner): no line.
+--                                                 -- by Claude 12/11/2026
+function EndGapLine(Add, outline, base, other, b, allowance, short_length)
+  local ax, ay = base.x - other.x, base.y - other.y
+  local alen = math.sqrt(ax*ax + ay*ay)
+  if alen < 0.000001 then return end
+  ax, ay = ax/alen, ay/alen
+  local tol = 2*math.abs(allowance or 0) + 0.001
+
+  local spans = {}
+  local pos = outline:GetHeadPosition()
+  while pos ~= nil do
+    local span
+    span, pos = outline:GetNext(pos)
+    spans[#spans + 1] = { s = span.StartPoint2D, e = span.EndPoint2D }
+  end
+  local n = #spans
+
+  for i = 1, n do
+    local s, e = spans[i].s, spans[i].e
+    -- either end of the span may be the corner
+    for pass = 1, 2 do
+      local corner, far = s, e
+      if pass == 2 then corner, far = e, s end
+      local dx, dy = far.x - corner.x, far.y - corner.y
+      local len = math.sqrt(dx*dx + dy*dy)
+      if len > 0.000001
+          and math.abs(corner.x - base.x) < tol and math.abs(corner.y - base.y) < tol
+          and (dx*ax + dy*ay)/len > 0.9999 then
+        -- the span that leaves the far end, as the outline goes on from there
+        local nx, ny
+        if pass == 1 then
+          local nxt = spans[(i % n) + 1]
+          nx, ny = nxt.e.x - nxt.s.x, nxt.e.y - nxt.s.y
+        else
+          local prv = spans[((i - 2) % n) + 1]
+          nx, ny = prv.s.x - prv.e.x, prv.s.y - prv.e.y
+        end
+        local nlen = math.sqrt(nx*nx + ny*ny)
+        -- turning out towards the edge (against b, the way to the base): inside corner
+        local inside_corner = nlen > 0.000001 and (-(nx*b.x + ny*b.y))/nlen > 0.5
+        local length = len
+        if not inside_corner and short_length ~= nil and short_length > 0 then
+          length = math.min(len, short_length)
+        end
+        Add(base, Point2D(base.x + ax*length, base.y + ay*length), b)
+        return
+      end
+    end
+  end
 end
 
 --[[  ---------------- AddFingerClearance ----------------
@@ -394,8 +491,11 @@ end
 |                                                              -- by Claude 12/8/2026
 ]]
 -- end_extension: see FingerClearanceLines.                    -- by Claude 12/8/2026
-function AddFingerClearance(job, options, fingerSideContours, offset, depth, make_toolpath, end_extension)
-  local lines = FingerClearanceLines(fingerSideContours, offset, end_extension)
+-- outlines: GetAllFingerSideOutlines for the same faces, for the gaps at the
+-- ends of an edge (FingerClearanceLines).                     -- by Claude 12/11/2026
+-- end_gap_length: see FingerClearanceLines.                   -- by Claude 12/11/2026
+function AddFingerClearance(job, options, fingerSideContours, offset, depth, make_toolpath, end_extension, outlines, end_gap_length)
+  local lines = FingerClearanceLines(fingerSideContours, offset, end_extension, outlines, options.allowance, end_gap_length)
   if #lines == 0 then return end
   local layer = job.LayerManager:GetLayerWithName(G_fingerClearanceLayerName)
   local objects = {}
@@ -411,7 +511,8 @@ end
 
 -- Each line as a vector of its own on the layer (not grouped), so the
 -- template's layer selection takes every rail.
-local function AddRails(job, lines, layer_name, trim)
+-- The vectors are also added to the list `objects`.           -- by Claude 12/11/2026
+local function AddRails(job, lines, layer_name, trim, objects)
   -- Each line is reversed (same place, other end first): as the finger code
   -- draws them they start at the wrong end for their layer's name - in VCarve
   -- the InsideOut lines started at the box's outside edge.   -- by Claude 12/1/2026
@@ -440,7 +541,9 @@ local function AddRails(job, lines, layer_name, trim)
       end
     end
     if line then
-      layer:AddObject(CreateCadContour(line), true)
+      local rail = CreateCadContour(line)
+      layer:AddObject(rail, true)
+      objects[#objects + 1] = rail
     end
   end
 end
@@ -465,14 +568,17 @@ end
 | (an OutsideIn Profile, 0 degrees anti-clockwise to 90, was dropped 12/8/2026)
 |                                                              -- by Claude 12/1/2026
 | The profile sits to the left of the job, outside the material, on every
-| sheet with finger sides. Returns true when any finger sides were added.
+| sheet with finger sides. Returns the vectors added, the rails first and the
+| profile last (the order a moulding toolpath wants them selected in), or nil
+| when the sheet has no finger sides.
 |                                                              -- by Claude 12/1/2026
 ]]
 function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
   local inside_out, outside_in = SplitFingerSides(fingerSideContours)
   if #inside_out == 0 and #outside_in == 0 then
-    return false
+    return nil
   end
+  local objects = {}
   -- The two sides of each finger run opposite ways (checked in VCarve
   -- 12/1/2026: reversing the rails of the swapped version made the roundover
   -- right, which is this).                                    -- by Claude 12/1/2026
@@ -482,16 +588,17 @@ function AddFingerSideMouldingVectors(job, fingerSideContours, radius)
   -- Both directions on the one Finger Rail layer, each still running its own
   -- way, so the one profile and template do all of them (tried by hand in
   -- VCarve). No OutsideIn layers any more.                   -- by Claude 12/8/2026
-  AddRails(job, outside_in, G_fingerRailLayerName, trim)
-  AddRails(job, inside_out, G_fingerRailLayerName, trim)
+  AddRails(job, outside_in, G_fingerRailLayerName, trim, objects)
+  AddRails(job, inside_out, G_fingerRailLayerName, trim, objects)
 
   -- the one arc, left of the job's bottom left corner (where the InsideOut arc
   -- always was)                                               -- by Claude 12/8/2026
   local y = job.MinY + radius
   local profile_centre = Point2D(job.MinX - 6*radius, y)
-  job.LayerManager:GetLayerWithName(G_fingerProfileLayerName):AddObject(
-    CreateCadContour(QuarterArc(profile_centre, radius, 180, true)), true)
-  return true
+  local profile = CreateCadContour(QuarterArc(profile_centre, radius, 180, true))
+  job.LayerManager:GetLayerWithName(G_fingerProfileLayerName):AddObject(profile, true)
+  objects[#objects + 1] = profile
+  return objects
 end
 
 -- An id (toolpath, sheet) as a string, so ids can be compared and used as table
@@ -533,6 +640,20 @@ local function AllToolpaths(tpm)
   return list
 end
 
+-- True when the sheet has toolpaths, or when that can't be told (a toolpath's
+-- sheet, or the list itself, can't be read).                  -- by Claude 12/11/2026
+function SheetMayHaveToolpaths(sheet_id)
+  local wanted = IdKey(sheet_id)
+  local ok, found = pcall(function()
+    for _, tp in ipairs(AllToolpaths(ToolpathManager())) do
+      local key = ToolpathSheetKey(tp)
+      if key == nil or key == wanted then return true end
+    end
+    return false
+  end)
+  return not ok or found
+end
+
 -- Stepover of a toolpath's bit as a fraction of its diameter (both are in the
 -- tool's own units), or nil when it can't be read.            -- by Claude 12/2/2026
 local function ToolpathStepoverFraction(tp)
@@ -566,6 +687,41 @@ local function CopyToolWithStepover(tool, fraction)
     copy.Stepover = tool.Stepover
   end
   return copy
+end
+
+--[[  ---------------- CreateFingerMouldingToolpath ----------------
+| V13 with G_useMouldingApi on: the active sheet's finger moulding toolpath,
+| made through the API instead of the template, with the same settings as the
+| dovetail moulding (CreateMouldingToolpathFromSelection).
+| objects: what AddFingerSideMouldingVectors returned for the sheet.
+| The box's bit cuts it alone, at G_fingerMouldingStepover of its diameter, with
+| no clearance pass. moulding_tool (Ball nose): when given, that bit finishes at
+| its own stepover, and the box's bit (the one that cuts the Finger Clearance)
+| is the area clearance tool.
+|                                                              -- by Claude 12/11/2026
+]]
+function CreateFingerMouldingToolpath(job, objects, box_tool, moulding_tool, sheet_name)
+  if #objects < 2 then return true end   -- only the profile: every rail was shorter than the trim
+  local clear_tool, finish_tool = nil, nil
+  if Tool_ok(moulding_tool) then
+    clear_tool, finish_tool = box_tool, moulding_tool
+  else
+    finish_tool = CopyToolWithStepover(box_tool, G_fingerMouldingStepover)
+  end
+
+  local id, reason = nil, "the rails and profile could not be selected"
+  if SelectExactObjects(job, objects) then
+    id, reason = CreateMouldingToolpathFromSelection("Finger Moulding", finish_tool, clear_tool)
+  end
+  job.Selection:Clear()
+  if id == nil then
+    DisplayMessageBox("The finger moulding toolpath could not be made on sheet " ..
+      tostring(sheet_name) .. ":\n" .. tostring(reason) ..
+      "\n\nThe rails and profile are on the \"" .. G_fingerRailLayerName ..
+      "\" and \"" .. G_fingerProfileLayerName .. "\" layers, to make it by hand.")
+    return false
+  end
+  return true
 end
 
 --[[  ---------------- CheckMouldingToolpathSheets ----------------

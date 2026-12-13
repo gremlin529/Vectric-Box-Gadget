@@ -7,7 +7,89 @@
 
 function IsNonNeg(x) return type(x)=="number" and x>=0 end
 
-SheetHandlingCodes = { Single = 1, ["As needed"] = 2, Individual = 3 }
+-- The running application's version (such as 12.5 or 13.0), or nil. Read
+-- through rawget: GetAppVersion is in the V13 API guide, and strict mode
+-- raises an error on a missing global.                        -- by Claude 12/11/2026
+function AppVersionNumber()
+  local get_version = rawget(_G, "GetAppVersion")
+  if type(get_version) ~= "function" then
+    return nil
+  end
+  local ok, v = pcall(get_version)
+  if ok then
+    return tonumber(v)
+  end
+  return nil
+end
+
+-- True on VCarve / Aspire 13 and later. Features V13 has are offered by version,
+-- not by probing their calls (a probe hid Assembled on real VCarve 13); probes
+-- are only for naming a missing call in a message.            -- by Claude 12/11/2026
+function IsV13OrLater()
+  local version = AppVersionNumber()
+  return version ~= nil and version >= 13.0
+end
+
+-- True when moulding toolpaths are made through the V13 API
+-- (CreateMouldingToolpathFromSelection): G_useMouldingApi in the main file is on
+-- and this is version 13 or later. Otherwise dovetail sockets get the fluting
+-- toolpath and finger edges the moulding template.            -- by Claude 12/11/2026
+function UsesMouldingApi()
+  return G_useMouldingApi and IsV13OrLater()
+end
+
+-- One moulding toolpath for the selected vectors (rails first, the profile
+-- selected last), for the dovetail walls and the finger edges alike. clear_tool
+-- nil: "Use larger area clearance tool" is off and finish_tool does it all (only
+-- one bit). Given (a second bit): it roughs first, leaving
+-- G_mouldingRoughingAllowance of its diameter, then finish_tool does the
+-- finishing pass. Returns the id, or nil and the reason.
+--                                                             -- by Claude 12/11/2026
+function CreateMouldingToolpathFromSelection(name, finish_tool, clear_tool)
+  if rawget(_G, "MouldingParameterData") == nil then
+    return nil, "MouldingParameterData is missing"
+  end
+  local ok, id, reason = pcall(function()
+    local data = MouldingParameterData()
+    data.StartDepth = 0.0
+    data.VaryStepover = true   -- smoother slope (seen in VCarve) -- by Claude 12/11/2026
+    data.UseSharpCorners = false
+    data.DoRamping = false
+    data.AutomaticBoundaryOffset = true
+    if clear_tool ~= nil then
+      data.RoughingAllowance = (G_mouldingRoughingAllowance or 0) *
+        ConvertUnitsFrom(clear_tool.ToolDia, clear_tool, MaterialBlock())
+    end
+    return ToolpathManager():CreateMouldingToolpath(
+      name, finish_tool, clear_tool, data, GeometrySelector(), true, true)
+  end)
+  if not ok then
+    return nil, tostring(id)
+  end
+  if id == nil then
+    return nil, reason or "no reason given"
+  end
+  return id
+end
+
+SheetHandlingCodes = { Single = 1, ["As needed"] = 2, Individual = 3, Assembled = 4 }
+
+-- Sheet handling "Assembled" (VCarve 13+, Assembly.xlua): every part on a sheet of
+-- its own, as Individual, then simulated and put together in the Assembly View.
+-- Individual and Assembled lay the parts out the same way.    -- by Claude 12/11/2026
+function UsesIndividualSheets(options)
+  return options.sheetHandling == "Individual" or options.sheetHandling == "Assembled"
+end
+
+-- The sheet handling this host can do: Assembled falls back to Individual where
+-- there is no Assembly View (VCarve 12, or an edition without it), e.g. a value
+-- saved by VCarve 13 and read back by 12.                     -- by Claude 12/11/2026
+function SheetHandlingForHost(value)
+  if value == "Assembled" and not AssemblyAvailable() then
+    return "Individual"
+  end
+  return value
+end
 
 function AddDialogDropDownList(dialog, id, selected, values)
   dialog:AddDropDownList(id, selected)

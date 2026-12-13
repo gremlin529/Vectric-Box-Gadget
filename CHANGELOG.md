@@ -2,6 +2,54 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-11
+
+- **Moulding toolpaths through the V13 API: finger edges too, and a switch** (not yet run in VCarve)
+  New `G_useMouldingApi` in `Simple_Box_Creator_dev.lua` (default true), effective on version 13 and later (`UsesMouldingApi`, Helpers.xlua). Off, or on older versions, the dovetails get the fluting toolpath and the finger edges the template, as before.
+  - **Finger edges:** with it on, Moulding and Ball nose no longer load `Finger Moulding.ToolpathTemplate`. Each sheet's "Finger Moulding" toolpath is made from the same rails and profile by `CreateFingerMouldingToolpath` (FingerSides.xlua), before that sheet's cutouts, so they aren't held back. The check for a missing template is skipped.
+  - **Settings:** the same as the dovetail moulding, from the shared `CreateMouldingToolpathFromSelection` (Helpers.xlua): Vary Stepover and the automatic boundary offset on, sharp corners and ramping off.
+  - **Bit:** the box's bit at `G_fingerMouldingStepover` (10% of its diameter). Ball nose finishes with its own bit and stepover.
+  - **Area clearance tool:** off when there is only one bit (dovetails and Moulding). With Ball nose it is the box's cutting bit, leaving `G_mouldingRoughingAllowance` (0.1 bit diameters) for the ball nose. It replaces `G_dovetailMouldingRoughingAllowance`.
+
+- **Individual / Assembled: an empty starting sheet is used** (not yet run in VCarve)
+  When the sheet the gadget starts on has no objects and no toolpaths, it takes one of the parts and is renamed after it, instead of being left over empty. It takes the first part cut from the full material thickness, because new sheets copy the starting sheet. If there is none, it takes the last part. `ActiveSheetIsEmpty` and `SheetRenameUnique` are new in SheetArrangement.xlua, `SheetMayHaveToolpaths` in FingerSides.xlua. Version 13 counts the objects on the sheet (`SheetEntry.ObjectCount`); on older versions every layer in the job has to be empty. If the sheet can't be renamed, a new one is made as before.
+
+- **Assembled: can't switch to the Assembly View when done**
+  The V13 API has no call for it. `SimulationManager:ShowSimulation` shows the toolpath preview, and `VectricJob:CaptureView` only writes a picture of the assembly to a file.
+
+- **Machining & Layout: wider fields**
+  The Allowance, Part Spacing and Clamping Margin boxes and the Dogbones, Sheet handling and Part Layout dropdowns are 20px wider (115px; `stylesheets/layout-css-8.css`, and 105px in the page's IE7-only style, where padding and borders come on top). The Joint Widths boxes (Dovetail Angle, Side / Lid / Bottom joints) get the same 115px labels and boxes (new `joint-widths` class), so they line up with the Machining & Layout ones. The Joint Widths panel is now titled **Joints**, since it holds the Dovetail Angle too. Not yet checked in IE7 (mshta).
+
+- **Dovetails: socket walls cut by a moulding toolpath on VCarve 13** (not yet run in VCarve)
+  On version 13 and later (`IsV13OrLater`, new in Helpers.xlua, by `GetAppVersion`; Assembly.xlua uses it too) the fluting vectors and "Fluting Dovetails" toolpath are replaced by a "Dovetail Moulding" toolpath (`ToolpathManager:CreateMouldingToolpath`, Dovetails.xlua). Each socket wall gets a rail on "Dovetail Rails", running with the material on its right, from `G_dovetailRailEdgeExtension` bit diameters past the edge to `G_dovetailRailDeepTrim` short of the socket's bottom, `G_dovetailMouldingClearance` (the flutes' 0.02) into the material. The profile on "Dovetail Profile", left of the job, is one line from the rail (through) up to thickness / tan(angle) into the material, so the wall gets the dovetail angle with any bit. One profile and toolpath per thickness and angle on a sheet. The cutting bit does it alone, with no clearance pass. Vary Stepover is on (`VaryStepover`), which gave a smoother wall in VCarve. There is no diagonal dogbone flute: the passes run along the wall, so each one reaches the socket's bottom. If the toolpath can't be made, a message gives the reason and the vectors stay. Older versions keep the flutes.
+  - **To check in VCarve:** that the profile's low end is taken as the rail side (as with the Finger Profile arc), that the wall slopes the right way, and whether the bit cuts past the rails' ends (the deep trim assumes it reaches one radius past).
+
+- **Moulding: Finger Clearance in the gaps at the ends of an edge** (not yet run in VCarve)
+  `FingerClearanceLines` (FingerSides.xlua) left out the gaps between a part's corner, or a strip such as the sliding lid's, and the first or last finger of an edge. Those inside corners then stopped the parts going together. Any finger base corner without a line now gets one (`EndGapLine`). It runs along the floor of that gap: the outline span that leaves the corner at right angles to the finger, away from it. It is offset and extended like the other clearance lines, on the same layer and toolpath.
+  - **Where the floor ends in another inside corner** (the outline turns back out towards the edge, e.g. the sliding lid's strip): both corners need clearing, so the line runs the whole floor.
+  - **Where the floor runs out to the part's outside corner:** only the finger's own corner, where the parts' fingers meet, needs clearing. The line is then `G_fingerClearanceEndGapLength` bit diameters long (1.0, never longer than the gap), not out to the corner. The outlines come from the new `GetAllFingerSideOutlines` (CreateFaces.xlua), passed in through `AddFingerClearance`. The span walk uses `GetHeadPosition` / `GetNext`, which VCarve 12 has too.
+
+- **Grooved dividers on a dovetail box: no grooves in Front / Back** (not yet run in VCarve)
+  With dovetails, Front and Back are cut from their outside face, so the grooves for the along dividers ended up on the outside. Found in the assembly. `DividerAlongFloats` (Dividers.xlua) is true for Grooved dividers with dovetail joints, and then:
+  - `DividerJoints` treats Front / Back as not jointed, so they get no grooves and the along dividers get no tongues there.
+  - `MakeGroovedDividerFace` makes the along dividers the Clearance shorter at each end, as Loose insert does. They stand up by half lapping with the across dividers, which keep their grooves in Left / Right, the bottom and the lid.
+  - `ValidateDividers` requires at least one across divider: Direction Along alone is an error. The clearance is checked as for Loose insert, against the along dividers' notches only (`DividerLooseMaxClearance` takes an axis).
+  - The page shows the Clearance box in this case too, with an updated tooltip. The isometric view draws the along dividers short of Front / Back, with no groove in Back.
+
+- **Assembly: sliding lid / bottom shown slid out**
+  A Grooved lid or bottom is placed 2/3 of the box depth out through the Back (`G_assemblySlideOut` in Assembly.xlua), so the inside of the box can be seen.
+
+- **Dovetails: "AddObject needs a CadObject" on a sheet without dovetail sockets**
+  `AddFlutingVectorsForFaces` (Dovetails.xlua) made a fluting group for every face, including faces with an empty `flute_sockets` table (dividers; a lid or bottom without dovetail sockets). An empty group gives no CadObject, so `AddObject` failed. Seen with Assembled, where such a face has a sheet of its own. Such faces are now skipped, and a nil group is never added. A sheet with nothing to flute simply gets no Fluting toolpath.
+
+- **Sheet handling: Assembled (VCarve 13 and later)** (not yet run in VCarve)
+  A fourth Sheet handling choice. Each part goes on its own sheet, as with Individual. After all toolpaths are made, every part's sheet is simulated with `SimulationManager:AddSheetToAssembly`, which also removes the waste. Each part is then placed where it belongs in the box with `AssemblyManager:AddPiece`, and the pieces are grouped as "Simple Box". The box sits at the origin, or to the right of anything already in the assembly. New file `Assembly.xlua`, added to `Release.config.json`.
+  - **Placement:** `TransformFace` carries two points of each part's drawing through the layout (`frame_o` / `frame_x`). The mesh is matched to the outline by their centres, and the top of the mesh is taken as the face the part is cut from. Each part's drawing is mapped into the box using the gadget's existing conventions (see the header of Assembly.xlua) and turned into a `Matrix3D` with `PointAlignmentTransform`.
+  - **Assumptions:** Front and Back are taken to be cut from their inside face, so their x runs from Right / Left. With dovetails they are cut from their outside face instead.
+  - **Availability:** offered on version 13 and later, decided by `GetAppVersion()` in `AssemblyAvailable()`. The new calls are checked when the assembly is built, and a missing one is named in the message. A `HasMember` check against the class hid the option on VCarve 13. The page takes the option out when Lua reports it unavailable (hidden `AssemblyAvailable` field). A saved Assembled falls back to Individual on older versions (`SheetHandlingForHost`).
+  - **Problems:** the whole step runs under `pcall`. Any part that could not be simulated or placed is listed in one message, and the sheets and toolpaths stay.
+  - The page's script still compiles under JScript (ES3). Not checked in mshta.
+
 ### 2026-12-10
 
 - **Machining & Layout alignment**: aligned its edit fields and dropdowns with Sheet handling, and made the dropdown styling consistent.
