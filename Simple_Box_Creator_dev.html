@@ -5221,6 +5221,12 @@
       // shows of the grooves is drawn per divider below.          -- by Claude 11/26/2026
       var dvGroove = dvs.groove;
       if (dvGroove) { dvSide = []; dvBot = []; dvLid = []; }
+      // ... and on a dovetail box a Fingers bottom / lid is cut from its outside
+      // face: no groove in it, no tongue into it (DividerJoints) -- by Claude 12/12/2026
+      if (dvGroove && dividerAlongFloats()) {
+        if (bType === "Fingers") { dJB = false; }
+        if (lid.type === "Fingers") { dJL = false; }
+      }
       // Loose insert: no fingers and no grooves - plain slabs, half lapped where
       // they cross                                         -- by Claude 12/04/2026 (hardi)
       if (dvs.loose) { dvSide = []; dvBot = []; dvLid = []; dJB = false; dJL = false; dJLeft = false; dJRight = false; }

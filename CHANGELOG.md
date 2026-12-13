@@ -2,6 +2,27 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-12 (releases/12_8, PR #110 review fixes)
+
+Fixes for the Copilot review on PR #110. None of these has been run in VCarve yet. Most only show with dividers spaced unevenly, so check them in the V13 Assembled preview with one divider moved off centre.
+
+- **Divider slot outlines kept with "vectors only"** (not yet run in VCarve)
+  With no toolpaths, the bit isn't checked against the divider slots. If it was wider than them, no slot tool path fitted, and `AddDividerSlotVectors` (Dividers.xlua) returned before putting the slot outlines on the Box layer. The outlines now always go on.
+
+- **Grooved dividers: no grooves in a dovetail box's Fingers bottom / lid** (not yet run in VCarve)
+  That bottom or lid is turned over to fit the walls' angled tails, so its cut face is on the outside, and the groove would have been pocketed there. `DividerJoints` now gives it no groove, and the divider no tongue into it; the divider just stands on the bottom / stops under the lid. Flat / Inset panels keep their grooves. The preview matches. New `DividerPanelCutFromOutside` (Dividers.xlua), the same test as `PanelCutFromOutside` in Assembly.xlua.
+
+- **Along dividers: Front / Back slots and grooves were mirrored on box-joint boxes** (not yet run in VCarve)
+  `EndX` (in `AddDividerSlotsToFaces`) always ran Front's x from Left, which is only right for dovetail ends (cut from the outside). Box-joint ends are cut inside face up, so Front runs from Right and Back from Left, as in `FacePlacement` (Assembly.xlua).
+
+- **Dovetail box with a Fingers bottom / lid: divider slots at the wrong end** (not yet run in VCarve)
+  That bottom or lid is turned over, so its drawing's y runs the other way from the usual: Front at y = depth on the bottom, at y = 0 on the lid. The across slots and the along dividers' finger slots now go through the new `PanelY`, which flips them for that case.
+
+- **Moulding / Ball nose finger edges: material too thin for the bit is refused** (not yet run in VCarve)
+  The rails are pulled back from each finger's inside corner by `G_mouldingRailInsideTrim` (half) cutting-bit diameters. With material no thicker than that (e.g. 1/8" stock, 1/4" bit), every rail was dropped and the parts were cut out with the finger edges never machined. The dialog now says so (DisplayDialog.xlua).
+
+- **AGENTS.md** now says, as CLAUDE.md does, that a Fingers bottom or lid on a dovetail box is cut from its outside face.
+
 ### 2026-12-11
 
 - **Moulding toolpaths through the V13 API: finger edges too, and a switch** (not yet run in VCarve)

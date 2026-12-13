@@ -853,10 +853,15 @@ function AddDividerSlotVectors(job, options, main_faces, offset_radius, box_laye
       end
     end
   end
+  -- The outlines go on whether or not any tool path fits: with "vectors only" the
+  -- bit isn't checked against the slots, and the outlines are still wanted.
+  --                                                         -- by Claude 12/12/2026
+  if not blind and slot_outlines:GetHeadPosition() ~= nil then
+    AddCadListToJob(job, slot_outlines, box_layer_name)
+  end
   if slot_count == 0 then
     return nil
   end
-  if not blind then AddCadListToJob(job, slot_outlines, box_layer_name) end
   return AddCadListToJob(job, slot_paths, G_dividerSlotLayerName)
 end
 
@@ -1095,6 +1100,14 @@ function DividerJoints(options, facesToMake)
     j.end1 = false
     j.end2 = false
   end
+  -- Grooved with dovetails: a Fingers bottom / lid is cut from its outside face
+  -- too (DividerPanelCutFromOutside), so no groove there and no tongue on the
+  -- divider - it just stands on the bottom / stops under the lid.
+  --                                                         -- by Claude 12/12/2026
+  if DividerUsesGrooves(options) then
+    if DividerPanelCutFromOutside(options, bt) then j.bottom = false end
+    if DividerPanelCutFromOutside(options, lt) then j.lid = false end
+  end
   return j
 end
 
@@ -1107,6 +1120,15 @@ end
 --                                                             -- by Claude 12/11/2026
 function DividerAlongFloats(options)
   return DividerUsesGrooves(options) and (options.dovetailJoint and true or false)
+end
+
+-- A Fingers bottom / lid on a dovetail box is turned over to take the walls'
+-- angled tails, so its cut face ends up on the outside (PanelCutFromOutside in
+-- Assembly.xlua - keep the two the same). Turned about the Left-Right axis:
+-- its drawing's y runs the other way from the usual (bottom: Front at
+-- y = depth; lid: Front at y = 0).                           -- by Claude 12/12/2026
+function DividerPanelCutFromOutside(options, joint_type)
+  return (options.dovetailJoint and joint_type == FaceJointType.Fingers) and true or false
 end
 
 -- Fingers along an edge `length` long, `width` wide, evenly spaced with a gap
@@ -1673,7 +1695,10 @@ end
 |
 |  Left wall: its x runs from Front (x = 0) to Back. Right wall: from Back to
 |  Front (see MakeSideFace). Bottom: Front at y = 0. Lid: drawn inside face up,
-|  so Front is at y = depth (see MakeInsetContours).
+|  so Front is at y = depth (see MakeInsetContours). A Fingers bottom / lid on a
+|  dovetail box is turned over, so the other way round (PanelY below). Front /
+|  Back: see EndX below. All of these must agree with FacePlacement in
+|  Assembly.xlua.                                             -- by Claude 12/12/2026
 |
 ]]
 function AddDividerSlotsToFaces(faces, options, facesToMake)
@@ -1704,11 +1729,29 @@ function AddDividerSlotsToFaces(faces, options, facesToMake)
   local along_lid_spans = DividerFingerSpans(inner_d, fw.lid)
   local wall_bottom = SideWallBottomZ(options)
 
-  -- Front / Back: their drawing has y = z, and Front's x runs from Left (x = 0),
-  -- Back's from Right (see MakeEndFace).                -- by Claude 11/27/2026 (hardi)
+  -- Front / Back: their drawing has y = z, and x as seen from the face that is
+  -- cut. Dovetail ends are cut from the outside: Front's x runs from Left
+  -- (x = 0), Back's from Right. Box-joint ends are cut inside face up: the
+  -- other way round (Front from Right, Back from Left). It only shows with
+  -- along dividers spaced unevenly.                    -- by Claude 11/27/2026 (hardi)
+  -- box joints were mirrored                            -- by Claude 12/12/2026
+  local ends_from_outside = options.dovetailJoint and true or false
   local function EndX(face_is_end1, x_box)
-    if face_is_end1 then return sp.x + x_box end
+    if face_is_end1 == ends_from_outside then return sp.x + x_box end
     return sp.x + options.width - x_box - td
+  end
+  -- Bottom / lid: the drawing's y range for box y0..y1 (from Front's outer
+  -- face). Front is at y = 0 on the bottom and at y = depth on the lid (drawn
+  -- inside face up) - each the other way round when the panel is cut from its
+  -- outside face (DividerPanelCutFromOutside). x is the same either way (Left
+  -- at x = 0).                                             -- by Claude 12/12/2026
+  local bottom_flipped = DividerPanelCutFromOutside(options, options.bottomType)
+  local lid_flipped = not DividerPanelCutFromOutside(options, options.lidType)
+  local function PanelY(flipped, y0, y1)
+    if flipped then
+      return sp.y + options.depth - y1, sp.y + options.depth - y0
+    end
+    return sp.y + y0, sp.y + y1
   end
   local function EndHeight(is_end1)
     local h = is_end1 and options.end1Height or options.end2Height
@@ -1788,8 +1831,8 @@ function AddDividerSlotsToFaces(faces, options, facesToMake)
         end
       elseif (face.facetype == FaceType.Bottom and j.bottom) then
         for k = 1, n do
-          local ya = sp.y + positions[k] - half_play
-          AddGroove(face, sp.x + t - run, ya, sp.x + options.width - t + run, ya + gw)
+          local ya, yb = PanelY(bottom_flipped, positions[k] - half_play, positions[k] - half_play + gw)
+          AddGroove(face, sp.x + t - run, ya, sp.x + options.width - t + run, yb)
         end
         for k = 1, n_along do   -- by Claude 11/27/2026 (hardi)
           local xa = sp.x + along_positions[k] - half_play
@@ -1797,8 +1840,8 @@ function AddDividerSlotsToFaces(faces, options, facesToMake)
         end
       elseif (face.facetype == FaceType.Lid and j.lid) then
         for k = 1, n do
-          local ya = sp.y + options.depth - positions[k] - td - half_play
-          AddGroove(face, sp.x + t - run, ya, sp.x + options.width - t + run, ya + gw)
+          local ya, yb = PanelY(lid_flipped, positions[k] - half_play, positions[k] - half_play + gw)
+          AddGroove(face, sp.x + t - run, ya, sp.x + options.width - t + run, yb)
         end
         for k = 1, n_along do   -- by Claude 11/27/2026 (hardi)
           local xa = sp.x + along_positions[k] - half_play
@@ -1851,31 +1894,35 @@ function AddDividerSlotsToFaces(faces, options, facesToMake)
         end
       end
     elseif (face.facetype == FaceType.Bottom and j.bottom) then
+      -- y through PanelY: flipped when the bottom is turned over -- by Claude 12/12/2026
       for k = 1, n do
-        local ya = sp.y + positions[k]
+        local ya, yb = PanelY(bottom_flipped, positions[k], positions[k] + td)
         for s = 1, #bottom_spans do
-          AddSlot(face, sp.x + t + bottom_spans[s][1], ya, sp.x + t + bottom_spans[s][2], ya + td)
+          AddSlot(face, sp.x + t + bottom_spans[s][1], ya, sp.x + t + bottom_spans[s][2], yb)
         end
       end
-      for k = 1, n_along do   -- Front at y = 0 -- by Claude 11/27/2026 (hardi)
+      for k = 1, n_along do   -- by Claude 11/27/2026 (hardi)
         local xa = sp.x + along_positions[k]
         for s = 1, #along_bottom_spans do
-          AddSlot(face, xa, sp.y + t + along_bottom_spans[s][1], xa + td, sp.y + t + along_bottom_spans[s][2])
+          local ya, yb = PanelY(bottom_flipped, t + along_bottom_spans[s][1], t + along_bottom_spans[s][2])
+          AddSlot(face, xa, ya, xa + td, yb)
         end
       end
     elseif (face.facetype == FaceType.Lid and j.lid) then
+      -- y through PanelY: not flipped when the lid is turned over -- by Claude 12/12/2026
       for k = 1, n do
-        local ya = sp.y + options.depth - positions[k] - td
+        local ya, yb = PanelY(lid_flipped, positions[k], positions[k] + td)
         -- x as on the bottom (Left at x = 0), only Front / Back are flipped on
         -- the lid; the spans can be uneven now (crossings) -- by Claude 11/27/2026 (hardi)
         for s = 1, #lid_spans do
-          AddSlot(face, sp.x + t + lid_spans[s][1], ya, sp.x + t + lid_spans[s][2], ya + td)
+          AddSlot(face, sp.x + t + lid_spans[s][1], ya, sp.x + t + lid_spans[s][2], yb)
         end
       end
-      for k = 1, n_along do   -- Front at y = depth on the lid -- by Claude 11/27/2026 (hardi)
+      for k = 1, n_along do   -- by Claude 11/27/2026 (hardi)
         local xa = sp.x + along_positions[k]
         for s = 1, #along_lid_spans do
-          AddSlot(face, xa, sp.y + options.depth - t - along_lid_spans[s][2], xa + td, sp.y + options.depth - t - along_lid_spans[s][1])
+          local ya, yb = PanelY(lid_flipped, t + along_lid_spans[s][1], t + along_lid_spans[s][2])
+          AddSlot(face, xa, ya, xa + td, yb)
         end
       end
     end

@@ -1668,6 +1668,23 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
       DisplayMessageBox("No moulding tool selected or tool diameter is invalid.\n\nClick 'Ball Nose' under Tools and pick a valid ball nose bit.")
       return false
     end
+    -- Moulding / Ball nose: each finger side's rail is pulled back from the
+    -- inside corner by G_mouldingRailInsideTrim cutting-bit diameters (AddRails,
+    -- FingerSides.xlua). Finger sides are the material thickness long, so
+    -- material no thicker than that trim leaves no rails at all and the finger
+    -- edges would go unmachined while the parts are still cut out.
+    --                                                         -- by Claude 12/12/2026
+    if (not options.no_toolpath) and UsesMouldingFingerEdges(options) then
+      local rail_trim = (G_mouldingRailInsideTrim or 0) * tool_diameter
+      if rail_trim > 0 and options.thickness <= rail_trim + 0.000001 then
+        DisplayMessageBox(string.format(
+          "The material (%." .. G_decimalPlaces .. "f) is too thin for Moulding / Ball nose finger edges with this cutting bit (%." .. G_decimalPlaces .. "f): " ..
+          "the moulding stops %." .. G_decimalPlaces .. "f short of each finger's inside corner, which leaves nothing of the finger sides to machine.\n\n" ..
+          "Pick a smaller cutting bit, or set Dogbones to Normal or Roundover Bit.",
+          options.thickness, tool_diameter, rail_trim))
+        return false
+      end
+    end
     if roundover_needed then
       if not Tool_ok(options.roundover_tool) then
         DisplayMessageBox("No roundover tool selected or tool diameter is invalid.\n\nClick 'Select Roundover Tool' and pick a valid tool.")
