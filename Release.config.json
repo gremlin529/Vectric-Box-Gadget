@@ -5,10 +5,14 @@
     "AppendVersionToFileNames": true,
     "FilesToRelease": [
         "CreateFaces.xlua",
+        "Dividers.xlua",
         "Helpers.xlua",
         "Dovetails.xlua",
         "SheetArrangement.xlua",
         "DisplayDialog.xlua",
+        "FingerSides.xlua",
+        "Assembly.xlua",
+        "Templates",
         "stylesheets",
         "images"
     ]
