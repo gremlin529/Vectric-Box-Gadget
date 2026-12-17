@@ -2017,7 +2017,7 @@
     var respaced = false;
     if (dividerAcrossOn() && !dividerSpacingMode()) { dividerSpaceEvenly(); respaced = true; }
     if (dividerAlongOn() && !dividerAlongSpacingMode()) { dividerAlongSpaceEvenly(); respaced = true; }
-    if (respaced) { onDividerFieldChanged(); }   // validate after respacing, not before -- by Claude 12/16/2026
+    onDividerFieldChanged();   // validate after respacing or in Spacing mode (no respacing) -- by Claude 12/16/2026
   }
 
   // (also each Space box's onchange - after the calculator has computed it - so
@@ -6107,10 +6107,16 @@
     var inputs = document.getElementsByTagName("input");
     for (var i = 0; i < inputs.length; i++) {
       if ((inputs[i].type === "text" || inputs[i].type === "number") && inputs[i].select) {
-        inputs[i].attachEvent("onfocus", function() {
-          var el = event.srcElement;
+        var selectInputText = function(e) {
+          var ev = e || window.event;
+          var el = ev.target || ev.srcElement;
           setTimeout(function() { el.select(); }, 0);
-        });
+        };
+        if (inputs[i].attachEvent) {
+          inputs[i].attachEvent("onclick", selectInputText);
+        } else if (inputs[i].addEventListener) {
+          inputs[i].addEventListener("click", selectInputText, false);
+        }
       }
     }
 
