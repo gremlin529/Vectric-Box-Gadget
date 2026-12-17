@@ -172,6 +172,8 @@
 <script type="text/javascript">
   setTimeout(function () { document.body.style.visibility = "visible"; }, 3000);
 </script>
+<!-- Load ISO Geometry module - shared with v13 -- by Claude 12/16/2026 -->
+<script type="text/javascript" src="iso-geometry.js"></script>
 <div id="page-wrapper">
 
   <!-- ── Header: diagram + description ──────────────────────────────── -->
@@ -964,6 +966,8 @@
     <input type="text" id="InvalidLidThickness" value=""/>
     <input type="text" id="InvalidLidGrooveClearance" value=""/>
     <input type="text" id="InvalidLidGripWidth" value=""/>
+    <input type="text" id="InvalidLidGripOverhang" value=""/>   <!-- missing validation -- by Claude 12/16/2026 -->
+    <input type="text" id="InvalidLidGripRadius" value=""/>   <!-- missing validation -- by Claude 12/16/2026 -->
     <input type="text" id="InvalidBottomGrooveDepth" value=""/>
     <input type="text" id="InvalidLidGrooveDepth" value=""/>
     <input type="text" id="WarnBottomGrooveOffset" value=""/>
@@ -2004,6 +2008,7 @@
     }
     updateDividerSection();
     dividerSpaceEvenly();
+    onDividerFieldChanged();   // trigger validation after respacing -- by Claude 12/16/2026
   }
 
   // Thickness: the spaces are spread evenly again for the new thickness (rows and
@@ -2012,7 +2017,7 @@
     var respaced = false;
     if (dividerAcrossOn() && !dividerSpacingMode()) { dividerSpaceEvenly(); respaced = true; }
     if (dividerAlongOn() && !dividerAlongSpacingMode()) { dividerAlongSpaceEvenly(); respaced = true; }
-    if (!respaced) { onDividerFieldChanged(); }
+    onDividerFieldChanged();   // validate after respacing or in Spacing mode (no respacing) -- by Claude 12/16/2026
   }
 
   // (also each Space box's onchange - after the calculator has computed it - so
@@ -2362,6 +2367,9 @@
         var evenSizes = dividerGridSizes(A.lay, A.n);
         setFieldText(A.rest, dgFmt(evenSizes[A.n]));
       }
+      syncDividerSpacesList();
+      updateDividerInfo();
+      onGeometryFieldChanged();   // trigger validation after spacing -- by Claude 12/16/2026
       return;
     }
     var n = A.n, sizes = dividerGridSizes(A.lay, n);
@@ -2863,6 +2871,7 @@
     }
     updateDividerSection();
     dividerAlongSpaceEvenly();
+    onDividerFieldChanged();   // trigger validation after respacing -- by Claude 12/16/2026
   }
 
   // Width/Depth/Height/joint widths/dovetail angle/allowance are plain number
@@ -3441,6 +3450,8 @@
     "InvalidLidThickness":      "LidThicknessField",
     "InvalidLidGrooveClearance": "LidGrooveClearanceField",
     "InvalidLidGripWidth":      "LidGripWidthField",
+    "InvalidLidGripOverhang":   "LidGripOverhangField",   // missing validation -- by Claude 12/16/2026
+    "InvalidLidGripRadius":     "LidGripRadiusField",   // missing validation -- by Claude 12/16/2026
     "InvalidBottomGrooveDepth": "BottomGrooveDepthField",
     "InvalidLidGrooveDepth":    "LidGrooveDepthField",
     "InvalidLidHoleSize":       "LidHoleSizeField",
@@ -6092,6 +6103,27 @@
     var zoomVal = zoomSelect ? zoomLevelValue(zoomSelect) : "Auto";
     document.body.style.zoom = (zoomVal === "Auto") ? dpiToZoom() : zoomVal;
 
+    // Select all text on initial focus for easier editing. Use focus (not click) so
+    // subsequent clicks can position the caret and drags can select substrings -- by Claude 12/17/2026
+    var inputs = document.getElementsByTagName("input");
+    for (var i = 0; i < inputs.length; i++) {
+      if ((inputs[i].type === "text" || inputs[i].type === "number") && inputs[i].select) {
+        var selectInputText = function(e) {
+          var ev = e || window.event;
+          var el = ev.target || ev.srcElement;
+          if (!el.getAttribute("data-focused")) {
+            el.setAttribute("data-focused", "true");
+            setTimeout(function() { el.select(); }, 0);
+          }
+        };
+        if (inputs[i].attachEvent) {
+          inputs[i].attachEvent("onfocus", selectInputText);
+        } else if (inputs[i].addEventListener) {
+          inputs[i].addEventListener("focus", selectInputText, false);
+        }
+      }
+    }
+
     // Dark mode: Lua registry restores the checkbox state. If it has never been
     // saved (first run), the checkbox will be unchecked - we default to dark on.
     var darkMode = document.getElementById("DarkMode");
@@ -6156,6 +6188,23 @@
     }, 30);
   }, 100);
 
+  // Register ISO functions with the external module -- by Claude 12/16/2026
+  if (window.SBC && window.SBC.ISO) {
+    window.SBC.ISO.registerFunctions({
+      init: isoInit, start: isoStart, update: isoUpdate, draw: isoDraw,
+      faceSettings: isoFaceSettings, lidSettings: isoLidSettings,
+      dovetailFlare: isoDovetailFlare, clipZ: isoClipZ,
+      cornerPattern: isoCornerPattern, cornerFingers: isoCornerFingers,
+      edgeFingers: isoEdgeFingers, dividerSettings: isoDividerSettings,
+      dividerSpans: isoDividerSpans, jointWidth: isoJointWidth,
+      gripOutline: isoGripOutline, fixShift: isoFixShift,
+      piece: isoPiece, boxesOverlap: isoBoxesOverlap,
+      piecesOverlap: isoPiecesOverlap, batchHit: isoBatchHit,
+      batchAdd: isoBatchAdd, batchPieces: isoBatchPieces,
+      zoomFix: isoZoomFix, num: isoNum, fmt: isoFmt,
+      updateMaterialInfo: updateMaterialInfo
+    });
+  }
 </script>
 </body>
 </html>

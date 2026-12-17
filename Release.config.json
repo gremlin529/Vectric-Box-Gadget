@@ -12,6 +12,7 @@
         "DisplayDialog.xlua",
         "FingerSides.xlua",
         "Assembly.xlua",
+        "iso-geometry.js",
         "Templates",
         "stylesheets",
         "images"
