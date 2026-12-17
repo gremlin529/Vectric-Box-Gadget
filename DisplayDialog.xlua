@@ -984,10 +984,14 @@ end
 -- is attached to the input that can fix it, so the OK validator does not reveal
 -- a new error only after the user submits the dialog.
 local function ValidateGroovedPanelDimensionsLive(dialog, options)
-  local bottom_offset, bottom_thickness, bottom_clearance = "", "", ""
-  local lid_offset, lid_thickness, lid_clearance = "", "", ""
+  local bottom_offset, bottom_thickness, bottom_clearance, bottom_width = "", "", "", ""
+  local lid_offset, lid_thickness, lid_clearance, lid_width, lid_grip_overhang, lid_grip_width, lid_grip_radius = "", "", "", "", "", "", ""
 
   if options.bottomType == FaceJointType.Grooved then
+    -- bottom groove width must be > 0 -- by Claude 12/16/2026
+    if not IsNonNeg(options.bottomGrooveWidth) or options.bottomGrooveWidth <= 0 then
+      bottom_width = "Groove width must be greater than 0."
+    end
     if not IsNonNeg(options.bottomGrooveOffsetInput) then
       bottom_offset = "Groove offset must be 0 or greater."
     elseif IsNonNeg(options.bottomGrooveWidth) and options.bottomGrooveWidth > 0
@@ -1015,6 +1019,10 @@ local function ValidateGroovedPanelDimensionsLive(dialog, options)
   end
 
   if options.lidType == FaceJointType.Grooved then
+    -- lid groove width must be > 0 -- by Claude 12/16/2026
+    if not IsNonNeg(options.lidGrooveWidth) or options.lidGrooveWidth <= 0 then
+      lid_width = "Lid groove width must be greater than 0."
+    end
     if not IsNonNeg(options.lidGrooveOffsetInput) then
       lid_offset = "Lid groove offset must be 0 or greater."
     elseif IsNonNeg(options.lidGrooveWidth) and options.lidGrooveWidth > 0
@@ -1037,14 +1045,32 @@ local function ValidateGroovedPanelDimensionsLive(dialog, options)
     elseif IsNonNeg(options.lidGrooveDepth) and options.lidGrooveClearance >= options.lidGrooveDepth then
       lid_clearance = string.format("Lid clearance %.2f must be less than the lid groove depth %.2f.", options.lidGrooveClearance, options.lidGrooveDepth)
     end
+    -- Lid grip validation: overhang, width, radius -- by Claude 12/16/2026
+    local handle = LidGripHasTab(options)
+    if handle then
+      if not IsNonNeg(options.lidGripOverhang) then
+        lid_grip_overhang = "Grip overhang must be 0 or greater."
+      end
+      if not IsNonNeg(options.lidGripWidth) then
+        lid_grip_width = "Grip width must be 0 or greater."
+      end
+      if options.lidGripShape == "Rounded" and not IsNonNeg(options.lidGripRadius) then
+        lid_grip_radius = "Grip corner radius must be 0 or greater."
+      end
+    end
   end
 
   SetDialogText(dialog, "InvalidBottomGrooveOffset", bottom_offset)
   SetDialogText(dialog, "InvalidBottomThickness", bottom_thickness)
   SetDialogText(dialog, "InvalidBottomGrooveClearance", bottom_clearance)
+  SetDialogText(dialog, "InvalidBottomGrooveWidth", bottom_width)   -- missing check -- by Claude 12/16/2026
   SetDialogText(dialog, "InvalidLidGrooveOffset", lid_offset)
   SetDialogText(dialog, "InvalidLidThickness", lid_thickness)
   SetDialogText(dialog, "InvalidLidGrooveClearance", lid_clearance)
+  SetDialogText(dialog, "InvalidLidGrooveWidth", lid_width)   -- missing check -- by Claude 12/16/2026
+  SetDialogText(dialog, "InvalidLidGripOverhang", lid_grip_overhang)   -- missing check -- by Claude 12/16/2026
+  SetDialogText(dialog, "InvalidLidGripWidth", lid_grip_width)   -- missing check -- by Claude 12/16/2026
+  SetDialogText(dialog, "InvalidLidGripRadius", lid_grip_radius)   -- missing check -- by Claude 12/16/2026
 end
 
 -- Thin wall strip outside a groove: below the bottom groove (to the walls' bottom
@@ -1395,6 +1421,8 @@ function DisplayDialog(script_path, options, sideDoveTail, bottomDoveTail, lidDo
   dialog:AddTextField("InvalidLidThickness", "")
   dialog:AddTextField("InvalidLidGrooveClearance", "")
   dialog:AddTextField("InvalidLidGripWidth", "")       -- Added by Claude 10/26/2026
+  dialog:AddTextField("InvalidLidGripOverhang", "")    -- missing validation -- by Claude 12/16/2026
+  dialog:AddTextField("InvalidLidGripRadius", "")      -- missing validation -- by Claude 12/16/2026
   dialog:AddTextField("InvalidBottomGrooveDepth", "")  -- Added by Claude 10/28/2026
   dialog:AddTextField("InvalidLidGrooveDepth", "")     -- Added by Claude 10/28/2026
   dialog:AddTextField("WarnBottomGrooveOffset", "")    -- warnings (orange, not blocking) -- by Claude 10/28/2026

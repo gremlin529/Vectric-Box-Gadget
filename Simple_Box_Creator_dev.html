@@ -964,6 +964,8 @@
     <input type="text" id="InvalidLidThickness" value=""/>
     <input type="text" id="InvalidLidGrooveClearance" value=""/>
     <input type="text" id="InvalidLidGripWidth" value=""/>
+    <input type="text" id="InvalidLidGripOverhang" value=""/>   <!-- missing validation -- by Claude 12/16/2026 -->
+    <input type="text" id="InvalidLidGripRadius" value=""/>   <!-- missing validation -- by Claude 12/16/2026 -->
     <input type="text" id="InvalidBottomGrooveDepth" value=""/>
     <input type="text" id="InvalidLidGrooveDepth" value=""/>
     <input type="text" id="WarnBottomGrooveOffset" value=""/>
@@ -2004,6 +2006,7 @@
     }
     updateDividerSection();
     dividerSpaceEvenly();
+    onDividerFieldChanged();   // trigger validation after respacing -- by Claude 12/16/2026
   }
 
   // Thickness: the spaces are spread evenly again for the new thickness (rows and
@@ -2012,7 +2015,7 @@
     var respaced = false;
     if (dividerAcrossOn() && !dividerSpacingMode()) { dividerSpaceEvenly(); respaced = true; }
     if (dividerAlongOn() && !dividerAlongSpacingMode()) { dividerAlongSpaceEvenly(); respaced = true; }
-    if (!respaced) { onDividerFieldChanged(); }
+    if (respaced) { onDividerFieldChanged(); }   // validate after respacing, not before -- by Claude 12/16/2026
   }
 
   // (also each Space box's onchange - after the calculator has computed it - so
@@ -2362,6 +2365,9 @@
         var evenSizes = dividerGridSizes(A.lay, A.n);
         setFieldText(A.rest, dgFmt(evenSizes[A.n]));
       }
+      syncDividerSpacesList();
+      updateDividerInfo();
+      onGeometryFieldChanged();   // trigger validation after spacing -- by Claude 12/16/2026
       return;
     }
     var n = A.n, sizes = dividerGridSizes(A.lay, n);
@@ -2863,6 +2869,7 @@
     }
     updateDividerSection();
     dividerAlongSpaceEvenly();
+    onDividerFieldChanged();   // trigger validation after respacing -- by Claude 12/16/2026
   }
 
   // Width/Depth/Height/joint widths/dovetail angle/allowance are plain number
@@ -3441,6 +3448,8 @@
     "InvalidLidThickness":      "LidThicknessField",
     "InvalidLidGrooveClearance": "LidGrooveClearanceField",
     "InvalidLidGripWidth":      "LidGripWidthField",
+    "InvalidLidGripOverhang":   "LidGripOverhangField",   // missing validation -- by Claude 12/16/2026
+    "InvalidLidGripRadius":     "LidGripRadiusField",   // missing validation -- by Claude 12/16/2026
     "InvalidBottomGrooveDepth": "BottomGrooveDepthField",
     "InvalidLidGrooveDepth":    "LidGrooveDepthField",
     "InvalidLidHoleSize":       "LidHoleSizeField",
