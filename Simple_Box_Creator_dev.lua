@@ -1144,8 +1144,10 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
           -- and notched the tab's inner corners. Offset the lid normally instead,
           -- everything else exactly as before.                -- by Claude 10/26/2026
           local dogbone_contours, plain_contours = ContourGroup(true), ContourGroup(true)
+          local no_dogbone = {}   -- dividers' half-lap notch corners -- by Claude 12/17/2026 (hardi)
           for i = 1, #group_faces do
             local face = group_faces[i]
+            for _, p in ipairs(face.lap_corners or {}) do no_dogbone[#no_dogbone + 1] = p end
             if group_faces[i].facetype == FaceType.Lid and group_faces[i].jointtype == FaceJointType.Grooved then
               plain_contours:AddTail(face.contour:Clone())
             elseif dogbone_all or IsFingerDividerFace(group_faces[i], options) then
@@ -1164,7 +1166,7 @@ function CreateBoxToolpaths(job, options, faces, required_sheets, computedFacesT
             end
           end
           if dogbone_contours:GetHeadPosition() ~= nil then
-            AppendAll(CreateDogboneProfile(dogbone_contours, offset_radius))
+            AppendAll(CreateDogboneProfile(dogbone_contours, offset_radius, no_dogbone))
           end
           if plain_contours:GetHeadPosition() ~= nil then
             AppendAll(plain_contours:Offset(offset_radius, 0, 1, true))
