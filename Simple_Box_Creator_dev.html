@@ -172,6 +172,8 @@
 <script type="text/javascript">
   setTimeout(function () { document.body.style.visibility = "visible"; }, 3000);
 </script>
+<!-- Load ISO Geometry module - shared with v13 -- by Claude 12/16/2026 -->
+<script type="text/javascript" src="iso-geometry.js"></script>
 <div id="page-wrapper">
 
   <!-- ── Header: diagram + description ──────────────────────────────── -->
@@ -6165,6 +6167,23 @@
     }, 30);
   }, 100);
 
+  // Register ISO functions with the external module -- by Claude 12/16/2026
+  if (window.SBC && window.SBC.ISO) {
+    window.SBC.ISO.registerFunctions({
+      init: isoInit, start: isoStart, update: isoUpdate, draw: isoDraw,
+      faceSettings: isoFaceSettings, lidSettings: isoLidSettings,
+      dovetailFlare: isoDovetailFlare, clipZ: isoClipZ,
+      cornerPattern: isoCornerPattern, cornerFingers: isoCornerFingers,
+      edgeFingers: isoEdgeFingers, dividerSettings: isoDividerSettings,
+      dividerSpans: isoDividerSpans, jointWidth: isoJointWidth,
+      gripOutline: isoGripOutline, fixShift: isoFixShift,
+      piece: isoPiece, boxesOverlap: isoBoxesOverlap,
+      piecesOverlap: isoPiecesOverlap, batchHit: isoBatchHit,
+      batchAdd: isoBatchAdd, batchPieces: isoBatchPieces,
+      zoomFix: isoZoomFix, num: isoNum, fmt: isoFmt,
+      updateMaterialInfo: updateMaterialInfo
+    });
+  }
 </script>
 </body>
 </html>
