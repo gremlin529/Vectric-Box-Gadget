@@ -1,2 +1,2 @@
 Version=12.8
-SubVersion=RC1
+SubVersion=RC2

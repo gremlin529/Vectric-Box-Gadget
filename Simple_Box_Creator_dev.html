@@ -6103,6 +6103,17 @@
     var zoomVal = zoomSelect ? zoomLevelValue(zoomSelect) : "Auto";
     document.body.style.zoom = (zoomVal === "Auto") ? dpiToZoom() : zoomVal;
 
+    // Select all text on click for easier editing -- by Claude 12/16/2026
+    var inputs = document.getElementsByTagName("input");
+    for (var i = 0; i < inputs.length; i++) {
+      if ((inputs[i].type === "text" || inputs[i].type === "number") && inputs[i].select) {
+        inputs[i].attachEvent("onfocus", function() {
+          var el = event.srcElement;
+          setTimeout(function() { el.select(); }, 0);
+        });
+      }
+    }
+
     // Dark mode: Lua registry restores the checkbox state. If it has never been
     // saved (first run), the checkbox will be unchecked - we default to dark on.
     var darkMode = document.getElementById("DarkMode");
