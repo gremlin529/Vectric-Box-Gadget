@@ -122,6 +122,14 @@ function TransformFace(face, xform)
   -- The divider slots / grooves this face carries (Dividers.xlua) -- by Claude 11/26/2026
   TransformDividerContours(face, xform)
 
+  -- A divider's half-lap notch corners, kept free of dogbones (Dividers.xlua,
+  -- DividerLapCorners)                                    -- by Claude 12/17/2026 (hardi)
+  if (face.lap_corners ~= nil) then
+    for i = 1, #face.lap_corners do
+      face.lap_corners[i] = xform * face.lap_corners[i]
+    end
+  end
+
   -- Sheet handling Assembled: where the face's drawing origin and a point one
   -- unit along its x axis have been moved to (Assembly.xlua) -- by Claude 12/11/2026
   if (face.frame_o ~= nil) then

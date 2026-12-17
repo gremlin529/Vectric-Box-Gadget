@@ -220,7 +220,21 @@
 | dogbone relief - then back, before continuing to the next corner.
 |
 ]]
-  function BuildOffsetDogboneContour(contour, radius)
+  -- skip: optional list of Point2D - concave corners at (within a hair of) one of
+  -- these get no dogbone, e.g. a divider's half-lap notch corners (Dividers.xlua,
+  -- DividerLapCorners).                                    -- by Claude 12/17/2026 (hardi)
+  local function NearAnyPoint(p, pts)
+    if pts == nil then return false end
+    for k = 1, #pts do
+      local q = pts[k]
+      if math.abs(p.x - q.x) < 0.0001 and math.abs(p.y - q.y) < 0.0001 then
+        return true
+      end
+    end
+    return false
+  end
+
+  function BuildOffsetDogboneContour(contour, radius, skip)
     -- Gather the polygon's vertices in order.
     local points = {}
     local span_pos = contour:GetHeadPosition()
@@ -329,7 +343,7 @@
 
           AddPoint(sharp)
 
-          if cross < 0 then
+          if cross < 0 and not NearAnyPoint(vertex, skip) then
             -- Concave corner: splice in the dogbone relief, poking further
             -- into the material past the sharp corner, then back out.
             local dogbone_tip = sharp + (shift - radius)*bisector
@@ -350,7 +364,7 @@
 | Create the dogboned profile
 | offset_radius = tool_radius - allowance
 ]]
-  function CreateDogboneProfile(contour_group, offset_radius)
+  function CreateDogboneProfile(contour_group, offset_radius, skip)   -- skip: by Claude 12/17/2026 (hardi)
     local filleted_contour_group = ContourGroup(true)
 
     local ctr_pos = contour_group:GetHeadPosition()
@@ -358,7 +372,7 @@
     while ctr_pos ~= nil do
       contour, ctr_pos = contour_group:GetNext(ctr_pos)
       if contour.IsCCW then
-        local offset_contour = BuildOffsetDogboneContour(contour, offset_radius)
+        local offset_contour = BuildOffsetDogboneContour(contour, offset_radius, skip)
         if offset_contour ~= nil then
           filleted_contour_group:AddTail(offset_contour)
         end
