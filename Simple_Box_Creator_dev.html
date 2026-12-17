@@ -6103,19 +6103,23 @@
     var zoomVal = zoomSelect ? zoomLevelValue(zoomSelect) : "Auto";
     document.body.style.zoom = (zoomVal === "Auto") ? dpiToZoom() : zoomVal;
 
-    // Select all text on click for easier editing -- by Claude 12/16/2026
+    // Select all text on initial focus for easier editing. Use focus (not click) so
+    // subsequent clicks can position the caret and drags can select substrings -- by Claude 12/17/2026
     var inputs = document.getElementsByTagName("input");
     for (var i = 0; i < inputs.length; i++) {
       if ((inputs[i].type === "text" || inputs[i].type === "number") && inputs[i].select) {
         var selectInputText = function(e) {
           var ev = e || window.event;
           var el = ev.target || ev.srcElement;
-          setTimeout(function() { el.select(); }, 0);
+          if (!el.getAttribute("data-focused")) {
+            el.setAttribute("data-focused", "true");
+            setTimeout(function() { el.select(); }, 0);
+          }
         };
         if (inputs[i].attachEvent) {
-          inputs[i].attachEvent("onclick", selectInputText);
+          inputs[i].attachEvent("onfocus", selectInputText);
         } else if (inputs[i].addEventListener) {
-          inputs[i].addEventListener("click", selectInputText, false);
+          inputs[i].addEventListener("focus", selectInputText, false);
         }
       }
     }
