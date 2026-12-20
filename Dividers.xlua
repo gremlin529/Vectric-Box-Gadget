@@ -1475,7 +1475,9 @@ function MakeGroovedDividerFace(options, facesToMake, index, axis)
   LineToIfNeeded(contour, Point2D(xl, yb))
   LineToIfNeeded(contour, Point2D(xl, yb - gB))
 
-  return Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, nil)
+  local face = Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, nil)
+  face.lap_corners = DividerLapCorners(f, sp, ymid - 0.5*run, ymid + 0.5*run)   -- by Claude 12/17/2026 (hardi)
+  return face
 end
 
 --[[  -------------- Loose insert --------------------------------------------------
@@ -1588,7 +1590,9 @@ function MakeLooseDividerFace(options, facesToMake, index, axis)
   LineToIfNeeded(contour, Point2D(xl, yb))
   AddMiddleOfLastSpanToList(contour, tablist)
 
-  return Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, nil)
+  local face = Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, nil)
+  face.lap_corners = DividerLapCorners(f, sp, ymid - 0.5*run, ymid + 0.5*run)   -- by Claude 12/17/2026 (hardi)
+  return face
 end
 
 --[[  -------------- MakeDividerFace --------------------------------------------------
@@ -1662,12 +1666,30 @@ function MakeDividerFace(options, facesToMake, index, axis)
   -- no roundover for a divider's fingers (both faces would need it): their slots
   -- and sockets are always dogboned instead                -- by Claude 12/04/2026
   fingerSides = nil
-  return Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, fingerSides)
+  local face = Face(contour, nil, {}, tablist, f.name, FaceType.Divider, FaceJointType.Fingers, {}, fingerSides)
+  face.lap_corners = DividerLapCorners(f, sp, y1 - notch_depth, y0 + notch_depth)   -- by Claude 12/17/2026 (hardi)
+  return face
 end
 
 -- A Finger divider (fingers through slots), as opposed to a Grooved one. These are
 -- dogboned whatever the Dogbones setting: their cutout (CreateBoxToolpaths) and the
 -- slots they go into (AddDividerSlotVectors).                 -- by Claude 12/2/2026
+-- The inside corners at the bottom of a divider's half-lap notches. They need
+-- no dogbone: each notch runs DividerGrooveRunOn past the middle, so the
+-- crossing divider's corner never reaches them - a dogbone there only cuts a
+-- hole into the part. Kept on the face (face.lap_corners, moved along in
+-- TransformFace) and handed to CreateDogboneProfile, which leaves those corners
+-- plain.                                                 -- by Claude 12/17/2026 (hardi)
+function DividerLapCorners(f, sp, y_top_notch, y_bottom_notch)
+  local pts = {}
+  for _, c in ipairs(f.crossings) do
+    local y = f.notch_bottom and y_bottom_notch or y_top_notch
+    pts[#pts + 1] = Point2D(sp.x + c[1], y)
+    pts[#pts + 1] = Point2D(sp.x + c[2], y)
+  end
+  return pts
+end
+
 function IsFingerDividerFace(face, options)
   return face.facetype == FaceType.Divider and not DividerUsesGrooves(options)
 end

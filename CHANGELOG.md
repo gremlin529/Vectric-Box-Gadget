@@ -2,6 +2,13 @@
 
 Changes made to the Simple Box Creator gadget on the `users/hardiagithub/...` branches, newest first. Commit hashes are given where available.
 
+### 2026-12-17 (no dogbones in the dividers' half-lap notches)
+
+Branch `users/hardiagithub/lap-no-dogbones`, off `users/gremlin/Validation` (`c0fab40`, 12.8 RC2 + review fixes).
+
+- **Half-lap notches of the dividers without dogbones**
+  Where dividers cross they are notched halfway, and each notch runs `DividerGrooveRunOn` past the middle, so the crossing divider's corner never reaches the notch's inside corners. Still, wherever the dividers were dogboned (Dovetail, Dogbones on, and finger dividers always) those corners got a dogbone too - a small hole cut into the divider for nothing. The divider builders now keep those corners on the face (`face.lap_corners`, `DividerLapCorners` in Dividers.xlua; moved along in `TransformFace`), and `CreateDogboneProfile` / `BuildOffsetDogboneContour` (Dovetails.xlua) take an optional list of corners to leave plain. Everything else - the box joints, dovetails and the dividers' own fingers - is dogboned as before.
+
 ### 2026-12-12 (releases/12_8, PR #110 review fixes)
 
 Fixes for the Copilot review on PR #110. None of these has been run in VCarve yet. Most only show with dividers spaced unevenly, so check them in the V13 Assembled preview with one divider moved off centre.
