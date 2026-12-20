@@ -1,2 +1,2 @@
-Version=12.7
-SubVersion=Alpha1
+Version=12.8
+SubVersion=RC2

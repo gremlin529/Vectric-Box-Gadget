@@ -21,6 +21,7 @@ FaceType = {
   Lid = 2,
   Side = 3,
   End = 4
+  -- Divider = 5 is added by Dividers.xlua -- by Claude 11/26/2026
 }
 
 local unit_x = Vector2D(1,0)
@@ -118,6 +119,16 @@ function TransformFace(face, xform)
     face.hole_contours:Transform(xform)
   end
 
+  -- The divider slots / grooves this face carries (Dividers.xlua) -- by Claude 11/26/2026
+  TransformDividerContours(face, xform)
+
+  -- Sheet handling Assembled: where the face's drawing origin and a point one
+  -- unit along its x axis have been moved to (Assembly.xlua) -- by Claude 12/11/2026
+  if (face.frame_o ~= nil) then
+    face.frame_o = xform * face.frame_o
+    face.frame_x = xform * face.frame_x
+  end
+
   -- Transform the bottom panel's own rabbet band (Falz), only present when
   -- "Bottom aus gleichem Material" is on -- by Claude 9/21/2026
   if (face.rabbet_contours ~= nil) then
@@ -173,6 +184,19 @@ function GetAllFingerSides(faces)
   return fingerSideArray
 end
 
+-- The outlines of the faces GetAllFingerSides takes finger sides from, in the
+-- same order (entry i belongs to group i) - for the Finger Clearance at the
+-- ends of an edge (FingerClearanceLines).                     -- by Claude 12/11/2026
+function GetAllFingerSideOutlines(faces)
+  local outlines = {}
+  for i=1,#faces do
+    if (faces[i].fingerSides ~= nil) then
+      outlines[#outlines + 1] = faces[i].contour
+    end
+  end
+  return outlines
+end
+
 --[[  -------------- CreatePocketToolpathForFaces --------------------------------------------------
 |
 |  Shared body for every "pocket a band of contours carried on the faces"
@@ -197,8 +221,11 @@ end
 |  Extracted from the three near-identical copies by Claude 10/9/2026
 |
 ]]
-local function CreatePocketToolpathForFaces(job, options, faces, tool, layer_name,
-    toolpath_name, contour_picker, depth_for)
+-- pocket_allowance (optional): the pocket's own allowance instead of the usual
+-- -options.allowance - the divider grooves already have the allowance drawn into
+-- their width. Global (was local) so Dividers.xlua can use it.  -- by Claude 11/26/2026
+function CreatePocketToolpathForFaces(job, options, faces, tool, layer_name,
+    toolpath_name, contour_picker, depth_for, pocket_allowance)
 
   -- Create cad contours from every face carrying a band of this kind, so they
   -- can all be selected together on the one layer.
@@ -242,6 +269,9 @@ local function CreatePocketToolpathForFaces(job, options, faces, tool, layer_nam
   pocket_data.start_depth = 0
   pocket_data.CutDepth = cut_depth
   pocket_data.Allowance = -options.allowance
+  if pocket_allowance ~= nil then
+    pocket_data.Allowance = pocket_allowance   -- by Claude 11/26/2026
+  end
   pocket_data.DoRaster = false
   pocket_data.DoRamping = true
   pocket_data.RampDistance = 0.3*options.height
@@ -397,6 +427,7 @@ function CreateLidFingerHoleToolpath(job, options, faces, tool, layer_name)
       return face.hole_depth
     end)
 end
+
 
 --[[  -------------- Grooved (sliding) lid helpers --------------------------------------------------
 |
